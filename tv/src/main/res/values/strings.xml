@@ -1,0 +1,80 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Zapla TV</string>
+    <!-- Yasal metinlerdeki yer tutucular: lansmandan önce güncellenir (docs/RELEASE.md) -->
+    <string name="legal_publisher" translatable="false">Zapla</string>
+    <string name="legal_contact" translatable="false">destek@zapla.app</string>
+    <string name="legal_date">Draft — set at launch</string>
+    <string name="legal_title">Privacy &amp; legal</string>
+    <string name="legal_privacy">Privacy</string>
+    <string name="legal_terms">Terms</string>
+    <string name="legal_licenses">Licenses</string>
+
+    <!-- UI (default language: English) -->
+    <string name="tv_waiting_tag">WAITING FOR A CAST</string>
+    <string name="tv_idle">A video sent from your phone starts here</string>
+    <string name="tv_ready">READY</string>
+    <string name="tv_continue">CONTINUE WATCHING</string>
+    <string name="tv_no_network">No network — connect your TV to Wi‑Fi</string>
+    <string name="tv_address">Network address  %1$s</string>
+    <string name="tv_how">Open the %1$s app on your phone; this TV is found automatically.</string>
+    <string name="tv_enter_code">Enter this code on your phone:</string>
+    <string name="tv_overlay_on">●  Casts open even when another app is on screen</string>
+    <string name="tv_overlay_ask">Open casts even when another app is on screen</string>
+    <string name="tv_overlay_unsupported">This device doesn’t support the permission screen — keep this screen open to receive casts</string>
+    <string name="tv_no_history">Nothing to continue yet. Videos you watch continue here from where you left off.</string>
+    <string name="tv_language">Language</string>
+    <string name="lang_title">Language</string>
+    <string name="lang_choose_title">Choose your language</string>
+    <string name="lang_system">System default</string>
+    <string name="lang_system_sub">Follows your device language</string>
+    <string name="lang_untranslated">Not translated yet · shown in English</string>
+    <string name="lang_translated">Translated</string>
+    <string name="selected">Selected</string>
+    <string name="svc_channel">Cast receiver</string>
+    <string name="svc_ready">%1$s TV is ready</string>
+    <string name="pin_toast">%1$s pairing code:  %2$s</string>
+    <string name="phone_paired">Phone paired ✓</string>
+    <string name="cast_arrived">A cast arrived from your phone — open %1$s TV</string>
+    <string name="on_air">●  ON AIR</string>
+    <string name="preparing">Preparing the video…</string>
+    <string name="resume_from">Continuing from %1$s</string>
+    <string name="site_refused">The site didn’t give this video to the TV (%1$s).\n\nPlay the video on your phone again and send it right away, or choose another source from the list.</string>
+    <string name="switching_quality">Changing quality… %1$s</string>
+    <string name="play_failed">Couldn’t play the video\n\n%1$s\n\nTry choosing another video source on your phone.</string>
+    <string name="no_audio">This source has no audio.\nChoose the “Main playlist” source on your phone and send it again.</string>
+    <string name="audio_unsupported">This video’s audio format (%1$s) isn’t supported on this device.</string>
+    <string name="track_audio_n">Audio %1$d</string>
+    <string name="track_sub_n">Subtitles %1$d</string>
+    <string name="track_forced">" · forced"</string>
+    <string name="track_channels">" · %1$d channels"</string>
+    <string name="quality_option_n">Quality option %1$d</string>
+    <string name="sleep_now">Sleep timer: turning off</string>
+    <string name="sleep_off">Sleep timer off</string>
+    <string name="sleep_in">Sleep timer: turning off in %1$d min</string>
+    <string name="aspect_is">Aspect ratio: %1$s</string>
+    <string name="aspect_zoom">Zoom</string>
+    <string name="aspect_stretch">Stretch</string>
+    <string name="aspect_fit">Fit</string>
+    <string name="sub_size_changed">Subtitle size changed</string>
+    <string name="sub_pos_changed">Subtitle position changed</string>
+    <string name="delay_only_files">Delay can only be adjusted for separate subtitle files</string>
+    <string name="sub_delay_is">Subtitle delay: %1$s s</string>
+    <string name="quality_auto">Quality: Auto</string>
+    <string name="quality_is">Quality: %1$s</string>
+    <string name="subs_off">Subtitles off</string>
+    <string name="audio_is">Audio: %1$s</string>
+    <string name="subs_is">Subtitles: %1$s</string>
+    <string name="speed_is">Speed: %1$s×</string>
+    <string name="probe_html">a web page came back instead of a video</string>
+    <string name="sub_file">" (file)"</string>
+    <string name="time_hm">%1$d h %2$d min</string>
+    <string name="time_m">%1$d min</string>
+    <!-- backup player (libVLC) -->
+    <string name="vlc_badge">●  ON AIR  ·  WIDE FORMAT SUPPORT</string>
+    <string name="vlc_failed">This video couldn’t be played.\n\nThe source may not allow playback on the TV. Choose another source on your phone and send it again.</string>
+    <string name="vlc_playing">▶  Playing</string>
+    <string name="vlc_paused">❚❚  Paused</string>
+    <string name="type_service_label">Zapla TV keyboard (phone)</string>
+    <string name="type_service_desc">When you use your phone as a keyboard, types what you write into the focused text box on the TV, accented letters included. It does not read, store or send anything on the screen.</string>
+</resources>

@@ -1,0 +1,1037 @@
+package com.zapla.tv;
+
+import android.app.Activity;
+import android.content.Context;
+import android.content.Intent;
+import android.media.AudioManager;
+import android.net.Uri;
+import android.os.Bundle;
+import android.text.TextUtils;
+import android.view.Gravity;
+import android.view.KeyEvent;
+import android.view.View;
+import android.view.WindowManager;
+import android.widget.FrameLayout;
+import android.widget.LinearLayout;
+import android.widget.TextView;
+
+import androidx.annotation.OptIn;
+import androidx.media3.common.C;
+import androidx.media3.common.MediaItem;
+import androidx.media3.common.MediaMetadata;
+import androidx.media3.common.MimeTypes;
+import androidx.media3.common.PlaybackException;
+import androidx.media3.common.Player;
+import androidx.media3.common.util.UnstableApi;
+import androidx.media3.datasource.DefaultHttpDataSource;
+import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory;
+import androidx.media3.ui.PlayerView;
+
+import org.json.JSONObject;
+
+import java.util.HashMap;
+import java.util.Locale;
+import java.util.Map;
+
+/** Telefondan gönderilen video akışını tam ekran oynatır. */
+@OptIn(markerClass = UnstableApi.class)
+public class PlayerActivity extends Activity {
+    private static PlayerActivity current;
+    private static volatile String lastError = "";
+
+    private ExoPlayer player;
+    private PlayerView view;
+    private TextView title, message, notice, qualityBadge;
+    private static volatile String qualityNow = "";
+
+    // Ayrı kalite listeleri (ana liste olmayan siteler): kaldığı yerden geçiş için son yükleme bilgileri
+    private final java.util.List<String> videoAlts = new java.util.ArrayList<>();
+    private final Map<String, String> altLabels = new java.util.concurrent.ConcurrentHashMap<>();
+    private final Map<String, String> measured = new java.util.concurrent.ConcurrentHashMap<>();
+    private String currentUrl, lastHint, lastUa;
+    private DefaultHttpDataSource.Factory lastHttp;
+    private Map<String, String> lastProps;
+    private java.util.List<MediaItem.SubtitleConfiguration> lastSubs;
+    private java.util.List<String[]> lastAudios;
+    private long pendingSeekMs = -1;
+    private Probe lastProbe;
+
+    /** Genişliğe göre ad: 1920x800 gibi sinema oranlı videolar da 1080p sayılır. */
+    static String qualityName(int w, int h) {
+        if (w <= 0 && h <= 0) return "";
+        int x = Math.max(w, h * 16 / 9);
+        return x >= 3200 ? "4K" : x >= 2400 ? "1440p" : x >= 1800 ? "1080p" : x >= 1200 ? "720p" : x >= 800 ? "480p" : Math.max(h, 1) + "p";
+    }
+
+    private void updateQualityBadge(int w, int h) {
+        String q = qualityName(w, h);
+        qualityNow = q;
+        if (currentUrl != null && !q.isEmpty()) measured.put(currentUrl, q);
+        qualityBadge.setText(q);
+        qualityBadge.setVisibility(q.isEmpty() ? View.GONE : View.VISIBLE);
+    }
+    private static volatile String audioInfo = "";
+
+    private void showNotice(String s) {
+        notice.setText(s);
+        notice.setVisibility(View.VISIBLE);
+        notice.removeCallbacks(hideNotice);
+        notice.postDelayed(hideNotice, 10000);
+    }
+
+    private final Runnable hideNotice = () -> notice.setVisibility(View.GONE);
+
+    /** Hangi izlerin geldiğini kaydeder; ses yoksa ya da desteklenmiyorsa ekranda söyler. */
+    private void checkTracks(androidx.media3.common.Tracks tracks) {
+        StringBuilder log = new StringBuilder();
+        boolean hasAudio = false, audioOk = false, hasVideo = false, videoOk = false;
+        String audioMime = "";
+        for (androidx.media3.common.Tracks.Group g : tracks.getGroups()) {
+            for (int i = 0; i < g.length; i++) {
+                androidx.media3.common.Format f = g.getTrackFormat(i);
+                log.append(f.sampleMimeType).append('(').append(f.codecs).append(g.isTrackSupported(i) ? ",ok" : ",DESTEKSİZ").append(") ");
+                if (g.getType() == C.TRACK_TYPE_VIDEO && (f.roleFlags & C.ROLE_FLAG_TRICK_PLAY) == 0) {
+                    hasVideo = true;
+                    if (g.isTrackSupported(i)) videoOk = true;
+                }
+                if (g.getType() == C.TRACK_TYPE_AUDIO) {
+                    hasAudio = true;
+                    audioMime = String.valueOf(f.sampleMimeType);
+                    if (g.isTrackSupported(i)) audioOk = true;
+                }
+            }
+        }
+        android.util.Log.i("Zapla", "izler: " + log);
+        audioInfo = !hasAudio ? "yok" : audioOk ? "var" : "desteksiz " + audioMime;
+        if (tracks.getGroups().isEmpty()) return;
+        // Görüntü ya da ses biçimi bu oynatıcıda çözülemiyor: FFmpeg tabanlı yedek oynatıcıya geç
+        if ((hasVideo && !videoOk) || (hasAudio && !audioOk)) { switchToVlc("desteklenmeyen iz: " + log); return; }
+        if (!hasAudio) showNotice(L.t("Bu kaynakta ses yok.\nTelefonda “Ana liste” kaynağını seçip tekrar gönderin.", "This source has no sound.\nPick the “Main list” source on your phone and send it again."));
+        else if (!audioOk) showNotice(L.t("Bu videonun ses biçimi (" + audioMime + ") cihazda desteklenmiyor.", "This device can't play the video's sound format (" + audioMime + ")."));
+    }
+    private String titleText = "";
+
+    @Override
+    protected void attachBaseContext(android.content.Context base) {
+        android.content.Context c = Lang.wrap(base);
+        L.ctx = c;
+        super.attachBaseContext(c);
+    }
+
+    @Override
+    protected void onCreate(Bundle state) {
+        super.onCreate(state);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        if (Ui.serifMedium == null) Ui.init(this, Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels));
+
+        FrameLayout root = new FrameLayout(this);
+        root.setBackgroundColor(0xFF000000);
+        view = new PlayerView(this);
+        view.setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS);
+        view.setControllerShowTimeoutMs(HIDE_MS);
+        view.setControllerHideOnTouch(true);
+        // Duraklatınca kontroller "süresiz" açık kalmasın; gizlemeyi kendi zamanlayıcımız da garanti eder
+        view.setControllerAutoShow(false);
+        view.setKeepContentOnPlayerReset(false);
+        // TV'de uzaktan okunur altyazı: büyük, yarı saydam arka planlı
+        if (view.getSubtitleView() != null) {
+            view.getSubtitleView().setStyle(new androidx.media3.ui.CaptionStyleCompat(
+                    0xFFFFFFFF, 0x99000000, 0x00000000, androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW, 0xFF000000,
+                    Ui.sans600));
+            view.getSubtitleView().setFractionalTextSize(0.058f);
+            view.getSubtitleView().setBottomPaddingFraction(0.07f);
+            view.getSubtitleView().setApplyEmbeddedStyles(false);
+        }
+        root.addView(view, new FrameLayout.LayoutParams(-1, -1));
+        view.post(() -> { applySubStyle(-1, -1); setAspect(-1, false); });   // kayıtlı altyazı boyutu/konumu
+
+        LinearLayout top = new LinearLayout(this);
+        infoBar = top;
+        top.setOrientation(LinearLayout.VERTICAL);
+        top.setPadding(Ui.px(80), Ui.px(56), Ui.px(80), Ui.px(40));
+        top.setBackground(new android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xB3000000, 0x00000000}));
+        TextView brand = Ui.text(this, Ui.sans700, 18, 0xFFFFFFFF);
+        brand.setText(L.t("●  YAYINDA", "●  LIVE"));
+        brand.setLetterSpacing(.12f);
+        brand.setShadowLayer(0, 0, 0, 0);
+        brand.setPadding(Ui.px(14), Ui.px(7), Ui.px(14), Ui.px(7));
+        brand.setBackground(Ui.rounded(10, Ui.RED, 0));
+        title = Ui.text(this, Ui.sans700, 46, 0xFFFFFFFF);
+        title.setSingleLine(true);
+        title.setEllipsize(TextUtils.TruncateAt.END);
+        title.setPadding(0, Ui.px(16), 0, 0);
+        View bar = view.findViewById(androidx.media3.ui.R.id.exo_progress);
+        if (bar instanceof androidx.media3.ui.DefaultTimeBar) {
+            androidx.media3.ui.DefaultTimeBar tb = (androidx.media3.ui.DefaultTimeBar) bar;
+            tb.setPlayedColor(Ui.RED);
+            tb.setScrubberColor(0xFFFFFFFF);
+            tb.setBufferedColor(0x66FFFFFF);
+        }
+        LinearLayout brandRow = new LinearLayout(this);
+        brandRow.setGravity(Gravity.CENTER_VERTICAL);
+        brandRow.addView(brand);
+        qualityBadge = Ui.text(this, Ui.sans700, 18, Ui.INK);
+        qualityBadge.setShadowLayer(0, 0, 0, 0);
+        qualityBadge.setBackground(Ui.rounded(10, 0xCC23272E, 0));
+        qualityBadge.setPadding(Ui.px(14), Ui.px(7), Ui.px(14), Ui.px(7));
+        qualityBadge.setVisibility(View.GONE);
+        LinearLayout.LayoutParams qlp = new LinearLayout.LayoutParams(-2, -2);
+        qlp.leftMargin = Ui.px(16);
+        brandRow.addView(qualityBadge, qlp);
+        top.addView(brandRow);
+        top.addView(title);
+        root.addView(top, new FrameLayout.LayoutParams(-1, -2, Gravity.TOP));
+        view.setControllerVisibilityListener((PlayerView.ControllerVisibilityListener) v -> {
+            top.animate().alpha(v == View.VISIBLE ? 1f : 0f).setDuration(250).start();
+            if (v == View.VISIBLE) bumpHide();
+        });
+
+        message = Ui.text(this, Ui.sans600, 28, Ui.INK);
+        message.setGravity(Gravity.CENTER);
+        message.setVisibility(View.GONE);
+        message.setPadding(Ui.px(120), 0, Ui.px(120), 0);
+        root.addView(message, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
+
+        notice = Ui.text(this, Ui.sans600, 22, Ui.INK);
+        notice.setBackground(Ui.rounded(18, 0xF01A1D22, 0));
+        notice.setPadding(Ui.px(28), Ui.px(18), Ui.px(28), Ui.px(18));
+        notice.setVisibility(View.GONE);
+        FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+        nlp.setMargins(0, Ui.px(56), Ui.px(80), 0);
+        root.addView(notice, nlp);
+
+        buildNextCard(root);
+        setContentView(root);
+        view.postDelayed(nextTick, 1000);
+        current = this;
+        load(getIntent());
+    }
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        setIntent(intent);
+        load(intent);
+    }
+
+    private void load(Intent intent) {
+        String url = intent.getStringExtra("url");
+        if (url == null) { finish(); return; }
+        // Önceki videonun konumunu, başlık yeni videoya geçmeden ÖNCE kaydet (yoksa eski kayıt yeni adı alır)
+        saveHistory();
+        titleText = intent.getStringExtra("title");
+        if (titleText == null || titleText.isEmpty()) titleText = Uri.parse(url).getHost();
+        title.setText(titleText);
+        message.setVisibility(View.GONE);
+        lastError = "";
+
+        Map<String, String> headers = CastService.asMap(intent.getSerializableExtra("headers"));
+        String ua = headers.remove("User-Agent");
+        if (ua == null) ua = headers.remove("user-agent");
+        if (ua == null) ua = "Mozilla/5.0 (Linux; Android 12) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120 Mobile Safari/537.36";
+        Map<String, String> props = new HashMap<>();
+        for (Map.Entry<String, String> e : headers.entrySet()) {
+            String k = e.getKey();
+            if (k.equalsIgnoreCase("range") || k.equalsIgnoreCase("accept-encoding")) continue;
+            props.put(k, e.getValue());
+        }
+        // Java'nın varsayılan "Accept: text/html, ..." başlığını gören bazı video sunucuları (ör. streambox)
+        // video yerine "security error" sayfası verir; tarayıcı oynatıcıları gibi her türü kabul et.
+        if (props.keySet().stream().noneMatch(k -> k.equalsIgnoreCase("accept"))) props.put("Accept", "*/*");
+
+        DefaultHttpDataSource.Factory http = new DefaultHttpDataSource.Factory()
+                .setUserAgent(ua)
+                .setAllowCrossProtocolRedirects(true)
+                .setConnectTimeoutMs(15000)
+                .setReadTimeoutMs(20000)
+                .setDefaultRequestProperties(props);
+
+        final String hint = intent.getStringExtra("type");
+        final String fua = ua;
+        if (player != null) { player.release(); player = null; view.setPlayer(null); }   // önceki video dursun
+        message.setText(L.t("Video hazırlanıyor…", "Preparing the video…"));
+        message.setVisibility(View.VISIBLE);
+        final int token = ++loadToken;
+        // Akışın gerçek türünü ilk baytlarından anla (bazı siteler HLS'i .txt / uzantısız verir)
+        final String subsJson = intent.getStringExtra("subtitles");
+        // Ayrı ses listeleri (ör. Türkçe dublaj + orijinal): hepsi birleştirilir, Ses/Dublaj'dan seçilir
+        final java.util.List<String> audioUrls = new java.util.ArrayList<>();
+        try {
+            String aj = intent.getStringExtra("audioUrls");
+            if (aj != null && !aj.isEmpty()) {
+                org.json.JSONArray arr = new org.json.JSONArray(aj);
+                for (int i = 0; i < arr.length(); i++) if (!arr.optString(i).isEmpty()) audioUrls.add(arr.optString(i));
+            }
+        } catch (Exception ignored) { }
+        String single = intent.getStringExtra("audioUrl");
+        if (single != null && !single.isEmpty() && !audioUrls.contains(single)) audioUrls.add(single);
+
+        // Aynı filmin diğer kalite listeleri (ana liste vermeyen siteler)
+        videoAlts.clear();
+        altLabels.clear();
+        measured.clear();
+        videoAlts.add(url);
+        try {
+            String vj = intent.getStringExtra("videoUrls");
+            if (vj != null && !vj.isEmpty()) {
+                org.json.JSONArray arr = new org.json.JSONArray(vj);
+                for (int i = 0; i < arr.length(); i++) { String v = arr.optString(i); if (!v.isEmpty() && !videoAlts.contains(v)) videoAlts.add(v); }
+            }
+        } catch (Exception ignored) { }
+        historyExtras = History.extrasOf(intent);
+        historyKey = History.keyOf(intent.getStringExtra("page"), titleText);
+        findNextEpisode(intent.getStringExtra("page"), token);
+        Index.add(this, intent, historyKey, titleText);
+        // Kaldığı yer video süresi belli olunca (ilk STATE_READY) aranır: aynı sayfadaki farklı bölümler süreyle ayrılır
+        pendingSeekMs = -1;
+        resumeCheck = !intent.getBooleanExtra("fromStart", false);   // "Baştan başlat"
+        startFromBeginning = true;
+        lastHttp = http; lastHint = hint; lastUa = fua; lastProps = props;
+        final java.util.List<String> alts = new java.util.ArrayList<>(videoAlts);
+
+        new Thread(() -> {
+            Probe p = Probe.run(url, fua, props);
+            final Probe probe = p;
+            if (alts.size() > 1) for (String a : alts) {
+                int kbps = Probe.estimateKbps(a, fua, props);
+                if (kbps > 0) altLabels.put(a, Probe.qualityFromKbps(kbps));
+                android.util.Log.i("Zapla", "kalite seçeneği: " + a + " ≈ " + kbps + " kbps");
+            }
+            java.util.List<MediaItem.SubtitleConfiguration> subs = Subs.fetch(this, subsJson, fua, props);
+            java.util.List<String[]> audios = new java.util.ArrayList<>();
+            for (String a : audioUrls) {
+                Probe ap = Probe.run(a, fua, props);
+                String path = Uri.parse(a).getPath() == null ? "" : Uri.parse(a).getPath().toLowerCase(Locale.ROOT);
+                // Türü içerikten; anlaşılamazsa yalnızca adres GERÇEKTEN .m4a/.mp4/.aac ile bitiyorsa dosya say
+                String m = ap.mime != null ? ap.mime
+                        : (path.endsWith(".m4a") || path.endsWith(".mp4") || path.endsWith(".aac") || path.endsWith(".mp3")) ? "" : MimeTypes.APPLICATION_M3U8;
+                android.util.Log.i("Zapla", "ses listesi: " + a + " | " + ap);
+                if (!ap.blocked) audios.add(new String[]{a, m});
+            }
+            runOnUiThread(() -> { if (token == loadToken && !isFinishing()) start(url, http, probe, hint, subs, audios); });
+        }).start();
+    }
+
+    private int loadToken = 0;
+
+    private void start(String url, DefaultHttpDataSource.Factory http, Probe probe, String hint,
+                       java.util.List<MediaItem.SubtitleConfiguration> subs, java.util.List<String[]> audios) {
+        android.util.Log.i("Zapla", "oynat: " + url + " | " + probe);
+        currentUrl = url;
+        lastProbe = probe;
+        speedNow = 1f;
+        lastSubs = subs;
+        lastAudios = audios;
+        qualityBadge.setVisibility(View.GONE);
+        if (probe.blocked) {
+            String why = probe.code >= 400 ? "HTTP " + probe.code : probe.note;
+            lastError = why;
+            message.setText(L.t("Site bu videoyu TV'ye vermedi (", "The site didn't give this video to the TV (") + why + ").\n\n"
+                    + L.t("Telefonda videoyu tekrar oynatıp hemen ardından gönderin ya da listeden başka bir kaynak seçin.", "Play the video on your phone again and send it right after, or pick another source from the list."));
+            message.setVisibility(View.VISIBLE);
+            return;
+        }
+        String mime = probe.mime;
+        if (mime == null && hint != null) {
+            if (hint.equals("hls")) mime = MimeTypes.APPLICATION_M3U8;
+            else if (hint.equals("dash")) mime = MimeTypes.APPLICATION_MPD;
+        }
+        if (mime == null) {
+            String lower = url.toLowerCase(Locale.ROOT);
+            if (lower.contains("m3u8")) mime = MimeTypes.APPLICATION_M3U8;
+            else if (lower.contains(".mpd")) mime = MimeTypes.APPLICATION_MPD;
+        }
+        final String finalMime = mime;
+
+        if (player != null) player.release();
+        player = new ExoPlayer.Builder(this)
+                .setMediaSourceFactory(new DefaultMediaSourceFactory(new androidx.media3.datasource.DefaultDataSource.Factory(this, http)))
+                .setSeekBackIncrementMs(10_000)
+                .setSeekForwardIncrementMs(10_000)
+                .build();
+        view.setPlayer(player);
+        // Türkçe ses öncelikli; Türkçe altyazı yalnızca ses Türkçe değilse kendiliğinden açılır
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                .setPreferredAudioLanguage("tr")
+                .setPreferredTextLanguage("tr")
+                .build());
+        final boolean[] retried = {false};
+        player.addListener(new Player.Listener() {
+            @Override public void onPlayerError(PlaybackException error) {
+                // Dosya sanıp açamadıysak bir kez de HLS olarak dene
+                if (!retried[0] && finalMime == null && error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED) {
+                    retried[0] = true;
+                    player.setMediaItem(new MediaItem.Builder().setUri(url).setMimeType(MimeTypes.APPLICATION_M3U8).build());
+                    player.prepare();
+                    return;
+                }
+                showError(error);
+            }
+            @Override public void onPlaybackStateChanged(int s) {
+                if (s == Player.STATE_READY) {
+                    startAmbi();
+                    bumpHide();   // yükleme bitti: birkaç sn sonra kontroller ve bilgi şeridi kaybolsun
+                    message.setVisibility(View.GONE);
+                    if (!resumeFromHistory()) fixStartPosition();
+                }
+            }
+            @Override public void onTracksChanged(androidx.media3.common.Tracks tracks) { checkTracks(tracks); }
+            @Override public void onVideoSizeChanged(androidx.media3.common.VideoSize vs) { updateQualityBadge(vs.width, vs.height); }
+        });
+
+        MediaItem.Builder item = new MediaItem.Builder()
+                .setUri(url)
+                .setMediaMetadata(new MediaMetadata.Builder().setTitle(titleText).build());
+        if (finalMime != null) item.setMimeType(finalMime);
+        if (!subs.isEmpty()) item.setSubtitleConfigurations(subs);
+        if (!audios.isEmpty()) {
+            // Görüntü ve ses(ler) ayrı listelerde: hepsini tek yayında birleştir
+            android.util.Log.i("Zapla", "birleştiriliyor: görüntü + " + audios.size() + " ses listesi");
+            DefaultMediaSourceFactory f = new DefaultMediaSourceFactory(new androidx.media3.datasource.DefaultDataSource.Factory(this, http));
+            androidx.media3.exoplayer.source.MediaSource[] parts = new androidx.media3.exoplayer.source.MediaSource[audios.size() + 1];
+            parts[0] = f.createMediaSource(item.build());
+            for (int i = 0; i < audios.size(); i++) {
+                MediaItem.Builder ai = new MediaItem.Builder().setUri(audios.get(i)[0]);
+                if (!audios.get(i)[1].isEmpty()) ai.setMimeType(audios.get(i)[1]);
+                parts[i + 1] = f.createMediaSource(ai.build());
+            }
+            player.setMediaSource(new androidx.media3.exoplayer.source.MergingMediaSource(true, true, parts));
+        } else {
+            player.setMediaItem(item.build());
+        }
+        if (pendingSeekMs > 0) { player.seekTo(pendingSeekMs); pendingSeekMs = -1; }   // kalite değişti: kaldığı yerden
+        player.prepare();
+        player.setPlayWhenReady(true);
+        showControls();
+    }
+
+    private boolean startFromBeginning, resumeCheck;
+    private String historyKey;
+
+    /** Daha önce yarım bırakıldıysa kaldığı yerin 10 sn öncesinden devam eder; hiç izlenmediyse baştan. */
+    private boolean resumeFromHistory() {
+        if (!resumeCheck || player == null) return false;
+        resumeCheck = false;
+        long d = player.getDuration();
+        long saved = History.positionFor(this, historyKey, d == C.TIME_UNSET ? 0 : d);
+        if (saved <= 0) return false;
+        startFromBeginning = false;
+        player.seekTo(Math.max(0, saved - 10_000));
+        showNotice(L.t("Kaldığınız yerden devam: ", "Resuming from ") + History.time(saved));
+        return true;
+    }
+
+    /**
+     * Bazı siteler filmi "bitiş işareti" (EXT-X-ENDLIST) olmayan HLS listesiyle verir. Oynatıcı bunu canlı yayın
+     * sanıp en sondan başlatıyordu. Liste uzunsa (>10 dk) gerçek canlı yayın değildir: baştan başlat.
+     */
+    private void fixStartPosition() {
+        if (!startFromBeginning || player == null) return;
+        startFromBeginning = false;
+        if (!player.isCurrentMediaItemLive() && !player.isCurrentMediaItemDynamic()) return;
+        long window = player.getDuration();
+        if (window != C.TIME_UNSET && window > 10 * 60_000L && player.getCurrentPosition() > 30_000) {
+            android.util.Log.i("Zapla", "bitiş işaretsiz liste: baştan başlatılıyor (" + window / 1000 + " sn)");
+            player.seekTo(0);
+        }
+    }
+
+    /** Ayrı kalite listesine geç: ses dilleri ve altyazılar korunur, kaldığı yerden devam eder. */
+    private void switchSource(String url) {
+        if (url.equals(currentUrl) || player == null) return;
+        pendingSeekMs = player.getCurrentPosition();
+        final int token = ++loadToken;
+        String label = altLabels.containsKey(url) ? altLabels.get(url) : "";
+        showNotice(L.t("Kalite değiştiriliyor… ", "Changing quality… ") + label);
+        new Thread(() -> {
+            Probe p = Probe.run(url, lastUa, lastProps);
+            runOnUiThread(() -> { if (token == loadToken && !isFinishing()) start(url, lastHttp, p, lastHint, lastSubs, lastAudios); });
+        }).start();
+    }
+
+    private boolean vlcTried;
+
+    /** Ağ/erişim hataları dışındaki her hatada (biçim, kodek, ayrıştırma) VLC denenir; site vermiyorsa VLC de açamaz. */
+    private static boolean vlcCanHelp(PlaybackException e) {
+        int c = e.errorCode;
+        if (c >= 6000) return false;   // DRM
+        return c != PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
+                && c != PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
+                && c != PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
+                && c != PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND
+                && c != PlaybackException.ERROR_CODE_IO_NO_PERMISSION;
+    }
+
+    /** Aynı videoyu (başlık, sayfa, başlıklar, ses/altyazı dosyaları ve konumla) VLC oynatıcıda açar. */
+    private void switchToVlc(String why) {
+        if (vlcTried || currentUrl == null || isFinishing()) return;
+        vlcTried = true;
+        android.util.Log.i("Zapla", "VLC'ye geçiliyor: " + why);
+        long pos = player != null ? player.getCurrentPosition() : 0;
+        Intent i = new Intent(this, VlcActivity.class).putExtras(getIntent()).putExtra("url", currentUrl)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        if (pos > 5000) i.putExtra("startMs", pos);
+        if (player != null) { player.release(); player = null; view.setPlayer(null); }
+        startActivity(i);
+        finish();
+    }
+
+    private void showError(PlaybackException e) {
+        if (vlcCanHelp(e) && !vlcTried) { switchToVlc(e.getErrorCodeName()); return; }
+        String detail = e.getErrorCodeName();
+        Throwable c = e.getCause();
+        if (c != null && c.getMessage() != null) detail += "\n" + c.getMessage();
+        lastError = detail;
+        message.setText(L.t("Video oynatılamadı\n\n", "Couldn't play the video\n\n") + detail + L.t("\n\nTelefonda başka bir video kaynağı seçmeyi deneyin.", "\n\nTry another video source on your phone."));
+        message.setVisibility(View.VISIBLE);
+    }
+
+    private static final int HIDE_MS = 3000;
+
+    /** Kontrolleri birkaç saniye hareketsizlikten sonra (oynarken de duraklatılmışken de) gizler. */
+    private final Runnable hideControls = new Runnable() {
+        @Override public void run() {
+            if (view == null) return;
+            // Ayarlar/iz seçimi penceresi açıksa pencere odağı onda: kapanana kadar bekle
+            if (!hasWindowFocus()) { view.postDelayed(this, HIDE_MS); return; }
+            if (player == null || player.getPlaybackState() == Player.STATE_IDLE
+                    || player.getPlaybackState() == Player.STATE_ENDED) return;
+            if (view.isControllerFullyVisible()) view.hideController();
+            // Üst bilgi şeridi (YAYINDA + başlık) görünürlük olayı kaçsa bile mutlaka kaybolsun
+            if (infoBar != null && infoBar.getAlpha() > 0f) infoBar.animate().alpha(0f).setDuration(250).start();
+        }
+    };
+
+    private View infoBar;
+
+    private void bumpHide() {
+        view.removeCallbacks(hideControls);
+        view.postDelayed(hideControls, HIDE_MS);
+    }
+
+    private void showControls() {
+        view.showController();
+        bumpHide();
+    }
+
+    // ------------------------------------------------------------------ sıradaki bölüm
+    private LinearLayout nextCard;
+    private TextView nextShow, nextEp, nextCount;
+    private volatile String nextPage, nextTitle;
+    private long endedAt;
+
+    private void buildNextCard(FrameLayout root) {
+        nextCard = new LinearLayout(this);
+        nextCard.setOrientation(LinearLayout.VERTICAL);
+        nextCard.setPadding(Ui.px(36), Ui.px(30), Ui.px(36), Ui.px(32));
+        nextCard.setBackground(Ui.rounded(26, 0xF2121418, 0x26FFFFFF));
+        nextCard.setElevation(Ui.px(24));
+        TextView eb = Ui.text(this, Ui.sans700, 18, Ui.RED);
+        eb.setText(L.t("SIRADAKİ BÖLÜM", "NEXT EPISODE"));
+        eb.setLetterSpacing(.22f);
+        eb.setShadowLayer(0, 0, 0, 0);
+        nextCard.addView(eb);
+        nextShow = Ui.text(this, Ui.sans700, 36, 0xFFFFFFFF);
+        nextShow.setSingleLine(true);
+        nextShow.setEllipsize(TextUtils.TruncateAt.END);
+        nextShow.setPadding(0, Ui.px(12), 0, 0);
+        nextCard.addView(nextShow);
+        nextEp = Ui.text(this, Ui.sans600, 24, Ui.INK);
+        nextEp.setPadding(0, Ui.px(6), 0, 0);
+        nextCard.addView(nextEp);
+        LinearLayout row = new LinearLayout(this);
+        row.setGravity(Gravity.CENTER_VERTICAL);
+        TextView go = Ui.text(this, Ui.sans700, 22, Ui.DARK);
+        go.setText(L.t("OK   \u25B6   Oynat", "OK   \u25B6   Play"));
+        go.setShadowLayer(0, 0, 0, 0);
+        go.setPadding(Ui.px(26), Ui.px(14), Ui.px(26), Ui.px(15));
+        go.setBackground(Ui.rounded(30, 0xFFFFFFFF, 0));
+        row.addView(go);
+        nextCount = Ui.text(this, Ui.sans600, 20, Ui.INK_DIM);
+        nextCount.setShadowLayer(0, 0, 0, 0);
+        nextCount.setPadding(Ui.px(20), 0, 0, 0);
+        row.addView(nextCount);
+        LinearLayout.LayoutParams rl = new LinearLayout.LayoutParams(-2, -2);
+        rl.topMargin = Ui.px(22);
+        nextCard.addView(row, rl);
+        nextCard.setVisibility(View.GONE);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Ui.px(560), -2, Gravity.BOTTOM | Gravity.END);
+        lp.setMargins(0, 0, Ui.px(80), Ui.px(150));
+        root.addView(nextCard, lp);
+    }
+
+    /** Dizi bölümüyse sıradaki bölüm sitede aranır (adres kalıbından; sayfa gerçekten var mı diye denetlenir). */
+    private void findNextEpisode(String page, int token) {
+        nextPage = null;
+        nextTitle = null;
+        endedAt = 0;
+        if (nextCard != null) nextCard.setVisibility(View.GONE);
+        if (page == null || Library.seriesKey(page) == null) return;
+        new Thread(() -> {
+            JSONObject n = Library.nextEpisode(this, page);
+            if (n == null) return;
+            runOnUiThread(() -> {
+                if (token != loadToken) return;
+                nextPage = n.optString("page");
+                nextTitle = n.optString("title");
+                Library.Name nm = Library.parse(nextTitle);
+                nextShow.setText(nm.show);
+                nextEp.setText(nm.episode.isEmpty() ? Library.host(nextPage) : nm.episode);
+            });
+        }).start();
+    }
+
+    /** Jenerikte (son 2,5 dk) kart görünür; bölüm bitince 10 sn sonra sıradaki kendiliğinden başlar. */
+    private final Runnable nextTick = new Runnable() {
+        @Override public void run() {
+            view.postDelayed(this, 1000);
+            if (player == null || nextPage == null || nextPage.isEmpty()) { nextCard.setVisibility(View.GONE); return; }
+            long d = player.getDuration(), p = player.getCurrentPosition();
+            boolean ended = player.getPlaybackState() == Player.STATE_ENDED;
+            boolean credits = d != C.TIME_UNSET && d > 10 * 60_000L && d - p < 150_000;
+            if (!ended) endedAt = 0;
+            if (ended && endedAt == 0) endedAt = System.currentTimeMillis();
+            boolean show = ended || credits;
+            if (show && nextCard.getVisibility() != View.VISIBLE) {
+                nextCard.setVisibility(View.VISIBLE);
+                nextCard.setAlpha(0f);
+                nextCard.setTranslationY(Ui.px(30));
+                nextCard.animate().alpha(1f).translationY(0).setDuration(300).start();
+            } else if (!show) nextCard.setVisibility(View.GONE);
+            if (ended) {
+                long left = 10 - (System.currentTimeMillis() - endedAt) / 1000;
+                if (left <= 0) { goNext(); return; }
+                nextCount.setText(L.t(left + " sn içinde başlıyor", "Starts in " + left + " s"));
+            } else nextCount.setText(L.t("Geri: çık", "Back: exit"));
+        }
+    };
+
+    /** Sıradaki bölümü ana ekran açar (sayfa TV'de okunur); bu bölüm izlendi olarak kaydedilir. */
+    private void goNext() {
+        String page = nextPage, title = nextTitle;
+        if (page == null || page.isEmpty()) return;
+        view.removeCallbacks(nextTick);
+        saveHistory();
+        ReadyActivity.allowedNext = page;
+        startActivity(new Intent(this, ReadyActivity.class).setAction(ReadyActivity.ACTION_PLAY_NEXT)
+                .putExtra("page", page).putExtra("title", title).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        finish();
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        int k = e.getKeyCode();
+        // Sıradaki bölüm kartı görünürken OK: sıradakine geç
+        if (nextCard != null && nextCard.getVisibility() == View.VISIBLE && !view.isControllerFullyVisible()
+                && (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER)) {
+            if (e.getAction() == KeyEvent.ACTION_UP) goNext();
+            return true;
+        }
+        // Geri: kontroller açık olsa da olmasa da oynatıcıdan tek basışta çık
+        if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE) {
+            if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled()) finish();
+            return true;
+        }
+        // Oynatma sırasında OK tuşu: duraklat/devam (kontroller kapalıyken)
+        if (e.getAction() == KeyEvent.ACTION_DOWN && player != null && !view.isControllerFullyVisible()) {
+            if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER) {
+                player.setPlayWhenReady(!player.getPlayWhenReady());
+                showControls();
+                return true;
+            }
+            if (k == KeyEvent.KEYCODE_DPAD_RIGHT) { player.seekForward(); showControls(); return true; }
+            if (k == KeyEvent.KEYCODE_DPAD_LEFT) { player.seekBack(); showControls(); return true; }
+        }
+        boolean r = super.dispatchKeyEvent(e);
+        if (view.isControllerFullyVisible()) bumpHide();   // her tuş basışı süreyi yeniler
+        return r;
+    }
+
+    // ------------------------------------------------------------------ Ambilight (Sedir akıllı ampulü)
+    private final android.graphics.Bitmap ambiBmp = android.graphics.Bitmap.createBitmap(32, 18, android.graphics.Bitmap.Config.ARGB_8888);
+    private int ambiFails;
+    private boolean ambiOn;
+
+    private void startAmbi() {
+        if (ambiOn) return;
+        ambiOn = true;
+        ambiFails = 0;
+        view.removeCallbacks(ambiTick);
+        view.postDelayed(ambiTick, 1500);
+    }
+
+    private void stopAmbi() {
+        if (!ambiOn) return;
+        ambiOn = false;
+        view.removeCallbacks(ambiTick);
+        try { sendBroadcast(new android.content.Intent("app.sedir.home.AMBI").setPackage("app.sedir.home").putExtra("end", true)); } catch (Exception ignored) { }
+    }
+
+    /** İki saniyede bir görüntüden küçük bir örnek alır; baskın (doygunluğa göre ağırlıklı) rengi Sedir'e yollar. */
+    private final Runnable ambiTick = new Runnable() {
+        @Override public void run() {
+            if (!ambiOn || player == null) return;
+            view.postDelayed(this, 2000);
+            if (!player.isPlaying()) return;
+            View sv = view.getVideoSurfaceView();
+            if (!(sv instanceof android.view.SurfaceView) || android.os.Build.VERSION.SDK_INT < 24) return;
+            android.view.SurfaceView surf = (android.view.SurfaceView) sv;
+            if (!surf.getHolder().getSurface().isValid()) return;
+            try {
+                android.view.PixelCopy.request(surf, ambiBmp, r -> {
+                    if (r != android.view.PixelCopy.SUCCESS) { if (++ambiFails > 4) { ambiOn = false; view.removeCallbacks(ambiTick); } return; }
+                    int c = dominant(ambiBmp);
+                    try { sendBroadcast(new android.content.Intent("app.sedir.home.AMBI").setPackage("app.sedir.home").putExtra("rgb", c)); } catch (Exception ignored) { }
+                }, new android.os.Handler(android.os.Looper.getMainLooper()));
+            } catch (Exception e) { ambiFails++; }
+        }
+    };
+
+    private static int dominant(android.graphics.Bitmap b) {
+        float r = 0, g = 0, bl = 0, w = 0, lum = 0;
+        float[] hsv = new float[3];
+        int n = 0;
+        for (int y = 0; y < b.getHeight(); y++)
+            for (int x = 0; x < b.getWidth(); x++) {
+                int p = b.getPixel(x, y);
+                android.graphics.Color.colorToHSV(p, hsv);
+                float k = .05f + hsv[1] * hsv[2];
+                r += android.graphics.Color.red(p) * k; g += android.graphics.Color.green(p) * k; bl += android.graphics.Color.blue(p) * k; w += k;
+                lum += hsv[2];
+                n++;
+            }
+        if (w <= 0) return 0xFF000000;
+        int col = android.graphics.Color.rgb(Math.round(r / w), Math.round(g / w), Math.round(bl / w));
+        android.graphics.Color.colorToHSV(col, hsv);
+        hsv[2] = Math.max(.08f, Math.min(1f, lum / n * 1.4f));   // sahnenin genel aydınlığı
+        return android.graphics.Color.HSVToColor(hsv);
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        stopAmbi();
+        saveHistory();   // ana ekran yenilenmeden önce kaydedilsin
+    }
+
+    @Override
+    protected void onStart() { super.onStart(); CastService.visibleScreens++; }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+        CastService.visibleScreens = Math.max(0, CastService.visibleScreens - 1);
+        // Oynatıcıdan çıkılınca (Geri, Ana ekran, başka uygulama) tamamen kapan: yalnızca konum hatırlanır,
+        // bellekte oynatıcı ya da görüntü tutulmaz.
+        saveHistory();
+        if (player != null) { player.release(); player = null; view.setPlayer(null); }
+        if (!isFinishing()) finishAndRemoveTask();
+        CastService.idle(this);
+    }
+
+    private JSONObject historyExtras;
+
+    private void saveHistory() {
+        if (player == null || historyExtras == null) return;
+        long d = player.getDuration();
+        History.save(this, historyKey == null ? titleText : historyKey, titleText, player.getCurrentPosition(),
+                d == C.TIME_UNSET ? 0 : d, historyExtras);
+        Index.progress(this, historyKey, player.getCurrentPosition(), d == C.TIME_UNSET ? 0 : d);
+    }
+
+    @Override
+    protected void onDestroy() {
+        view.removeCallbacks(nextTick);
+        if (current == this) current = null;
+        if (player != null) { player.release(); player = null; }
+        super.onDestroy();
+    }
+
+    // ------------------------------------------------------------------ uzaktan kumanda
+    static JSONObject status() {
+        JSONObject o = new JSONObject();
+        try {
+            PlayerActivity a = current;
+            ExoPlayer p = a == null ? null : a.player;
+            o.put("active", p != null);
+            if (p != null) {
+                // ExoPlayer ana iş parçacığından okunmalı; değerleri o an için kopyala
+                final long[] v = new long[3];
+                final boolean[] playing = new boolean[1];
+                final Object lock = new Object();
+                final boolean[] done = new boolean[1];
+                a.runOnUiThread(() -> {
+                    v[0] = p.getCurrentPosition();
+                    long d = p.getDuration();
+                    v[1] = d == C.TIME_UNSET ? 0 : d;
+                    v[2] = p.getPlaybackState();
+                    playing[0] = p.getPlayWhenReady();
+                    synchronized (lock) { done[0] = true; lock.notifyAll(); }
+                });
+                synchronized (lock) { if (!done[0]) lock.wait(1000); }
+                o.put("position", v[0] / 1000.0);
+                o.put("duration", v[1] / 1000.0);
+                o.put("playing", playing[0]);
+                o.put("buffering", v[2] == Player.STATE_BUFFERING);
+                o.put("title", a.titleText);
+                o.put("audio", audioInfo);
+                o.put("quality", qualityNow);
+                o.put("speed", speedNow);
+                o.put("sleepMin", sleepAt > 0 ? Math.max(0, (sleepAt - System.currentTimeMillis()) / 60000) : 0);
+                o.put("subDelay", a.subDelaySec);
+                o.put("aspect", aspectNow);
+            }
+            o.put("error", lastError);
+        } catch (Exception ignored) { }
+        return o;
+    }
+
+    /** Ana iş parçacığında çalıştırıp sonucu bekler (ExoPlayer yalnızca oradan okunabilir). */
+    private static <T> T onUi(PlayerActivity a, java.util.concurrent.Callable<T> job) throws Exception {
+        java.util.concurrent.FutureTask<T> t = new java.util.concurrent.FutureTask<>(job);
+        a.runOnUiThread(t);
+        return t.get(2, java.util.concurrent.TimeUnit.SECONDS);
+    }
+
+    private static final Locale TR = new Locale("tr");
+
+    private static String trackLabel(androidx.media3.common.Format f, int type, int n) {
+        boolean hasLang = f.language != null && !f.language.equals("und") && !f.language.isEmpty();
+        String lang = hasLang ? new Locale(f.language).getDisplayLanguage(TR) : "";
+        String langEn = hasLang ? new Locale(f.language).getDisplayLanguage(Locale.ENGLISH) : "";
+        String label = f.label != null ? f.label.trim() : "";
+        // Etiket sadece dil adıysa (ör. "English") tekrar etme; Türkçe dil adını göster
+        boolean labelIsLang = label.isEmpty() || label.equalsIgnoreCase(langEn) || label.equalsIgnoreCase(lang)
+                || label.equalsIgnoreCase(f.language == null ? "" : f.language);
+        if (!lang.isEmpty() && label.toLowerCase(TR).startsWith(lang.toLowerCase(TR))) return label;   // "Türkçe (dosya)"
+        String name = !lang.isEmpty() ? lang + (labelIsLang ? "" : " · " + label)
+                : !label.isEmpty() ? label : (type == C.TRACK_TYPE_AUDIO ? L.t("Ses ", "Audio ") : L.t("Altyazı ", "Subtitles ")) + n;
+        if ((f.selectionFlags & C.SELECTION_FLAG_FORCED) != 0) name += L.t(" · zorunlu", " · forced");
+        if (type == C.TRACK_TYPE_AUDIO && f.channelCount > 2) name += " · " + (f.channelCount == 6 ? "5.1" : f.channelCount + L.t(" kanal", " channels"));
+        if (type == C.TRACK_TYPE_AUDIO && f.sampleMimeType != null) {
+            if (f.sampleMimeType.equals(MimeTypes.AUDIO_AC3)) name += " · Dolby Digital";
+            else if (f.sampleMimeType.equals(MimeTypes.AUDIO_E_AC3) || f.sampleMimeType.equals(MimeTypes.AUDIO_E_AC3_JOC)) name += " · Dolby Digital Plus";
+            else if (f.sampleMimeType.equals(MimeTypes.AUDIO_DTS)) name += " · DTS";
+        }
+        return name;
+    }
+
+    /** {audio:[{label,selected}], text:[{label,selected}], textOff:bool} — listedeki sıra seçim için kullanılır. */
+    static JSONObject tracks() {
+        JSONObject o = new JSONObject();
+        PlayerActivity a = current;
+        if (a == null || a.player == null) return o;
+        try {
+            return onUi(a, () -> {
+                JSONObject r = new JSONObject();
+                org.json.JSONArray au = new org.json.JSONArray(), tx = new org.json.JSONArray();
+                boolean anyText = false;
+                for (androidx.media3.common.Tracks.Group g : a.player.getCurrentTracks().getGroups()) {
+                    int type = g.getType();
+                    if (type != C.TRACK_TYPE_AUDIO && type != C.TRACK_TYPE_TEXT) continue;
+                    for (int i = 0; i < g.length; i++) {
+                        if (!g.isTrackSupported(i)) continue;
+                        androidx.media3.common.Format f = g.getTrackFormat(i);
+                        if (type == C.TRACK_TYPE_TEXT && MimeTypes.APPLICATION_CEA608.equals(f.sampleMimeType) && f.language == null) continue;
+                        org.json.JSONArray arr = type == C.TRACK_TYPE_AUDIO ? au : tx;
+                        boolean sel = g.isTrackSelected(i);
+                        if (type == C.TRACK_TYPE_TEXT && sel) anyText = true;
+                        arr.put(new JSONObject().put("label", trackLabel(f, type, arr.length() + 1)).put("selected", sel));
+                    }
+                }
+                r.put("audio", au).put("text", tx).put("textOff", !anyText);
+
+                // Kalite: ana listedeki çözünürlükler ya da ayrı kalite listeleri
+                org.json.JSONArray vq = new org.json.JSONArray();
+                java.util.List<int[]> vt = a.videoTracks();
+                if (vt.size() > 1) {
+                    boolean auto = !a.player.getTrackSelectionParameters().overrides.keySet().stream()
+                            .anyMatch(tg -> tg.type == C.TRACK_TYPE_VIDEO);
+                    for (int[] t : vt) {
+                        androidx.media3.common.Tracks.Group g = a.player.getCurrentTracks().getGroups().get(t[0]);
+                        androidx.media3.common.Format f = g.getTrackFormat(t[1]);
+                        String l = qualityName(f.width, f.height) + (f.bitrate > 0 ? " · " + String.format(Locale.US, "%.1f", f.bitrate / 1e6).replace('.', ',') + " Mbps" : "");
+                        if (f.width >= 3200) l += L.t(" (TV'niz 1080p gösterir)", " (your TV shows 1080p)");
+                        vq.put(new JSONObject().put("label", l).put("selected", !auto && g.isTrackSelected(t[1])));
+                    }
+                    r.put("videoAuto", auto).put("videoMode", "tracks");
+                } else if (a.videoAlts.size() > 1) {
+                    for (int i = 0; i < a.videoAlts.size(); i++) {
+                        String u = a.videoAlts.get(i);
+                        String l = a.measured.containsKey(u) ? a.measured.get(u) : "";
+                        String est = a.altLabels.containsKey(u) ? a.altLabels.get(u) : "";
+                        if (l.isEmpty()) l = est.isEmpty() ? L.t("Kalite seçeneği ", "Quality option ") + (i + 1) : est;
+                        else if (!est.isEmpty()) l += est.substring(est.indexOf(" · "));
+                        vq.put(new JSONObject().put("label", l).put("selected", u.equals(a.currentUrl)));
+                    }
+                    r.put("videoAuto", false).put("videoMode", "sources");
+                }
+                r.put("video", vq).put("quality", qualityNow);
+                return r;
+            });
+        } catch (Exception e) {
+            return o;
+        }
+    }
+
+    static String fmt(double v) {
+        String s = String.format(Locale.US, "%.2f", v).replaceAll("0+$", "").replaceAll("\\.$", "");
+        return s.replace('.', ',');
+    }
+
+    // ---------------- uyku zamanlayıcı
+    private final Runnable sleepTask = () -> { showNotice(L.t("Uyku zamanlayıcı: kapatılıyor", "Sleep timer: closing")); view.postDelayed(this::finish, 2500); };
+    private static volatile long sleepAt = 0;
+    private static volatile float speedNow = 1f;
+
+    private void setSleep(int minutes) {
+        view.removeCallbacks(sleepTask);
+        if (minutes <= 0) { sleepAt = 0; showNotice(L.t("Uyku zamanlayıcı kapalı", "Sleep timer off")); return; }
+        sleepAt = System.currentTimeMillis() + minutes * 60_000L;
+        view.postDelayed(sleepTask, minutes * 60_000L);
+        showNotice(L.t("Uyku zamanlayıcı: " + minutes + " dk sonra kapanacak", "Sleep timer: closes in " + minutes + " min"));
+    }
+
+    // ---------------- ekran oranı (kalıcı): 0 sığdır, 1 yakınlaştır, 2 ekrana yay
+    void setAspect(int mode, boolean announce) {
+        android.content.SharedPreferences sp = getSharedPreferences("player", MODE_PRIVATE);
+        if (mode < 0) mode = sp.getInt("aspect", 0); else sp.edit().putInt("aspect", mode).apply();
+        int m = mode == 1 ? androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                : mode == 2 ? androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FILL
+                : androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT;
+        view.setResizeMode(m);
+        aspectNow = mode;
+        if (announce) showNotice(L.t("Ekran oranı: ", "Aspect: ") + (mode == 1 ? L.t("Yakınlaştır", "Zoom") : mode == 2 ? L.t("Ekrana yay", "Stretch") : L.t("Sığdır", "Fit")));
+    }
+
+    private static volatile int aspectNow = 0;
+
+    // ---------------- altyazı görünümü (kalıcı)
+    void applySubStyle(float size, float pos) {
+        android.content.SharedPreferences sp = getSharedPreferences("player", MODE_PRIVATE);
+        if (size > 0) sp.edit().putFloat("subSize", size).apply();
+        if (pos >= 0) sp.edit().putFloat("subPos", pos).apply();
+        if (view.getSubtitleView() != null) {
+            view.getSubtitleView().setFractionalTextSize(sp.getFloat("subSize", 0.058f));
+            view.getSubtitleView().setBottomPaddingFraction(sp.getFloat("subPos", 0.07f));
+        }
+        if (size > 0 || pos >= 0) showNotice(size > 0 ? L.t("Altyazı boyutu değişti", "Subtitle size changed") : L.t("Altyazı konumu değişti", "Subtitle position changed"));
+    }
+
+    private double subDelaySec = 0;
+
+    /** Harici altyazıyı kaydır; dosya yeniden okunsun diye yayın aynı yerden yeniden hazırlanır. */
+    private void subDelay(double sec) {
+        subDelaySec = sec;
+        int n = Subs.shift(this, sec);
+        if (n == 0) { showNotice(L.t("Gecikme yalnızca ayrı altyazı dosyalarında ayarlanabilir", "Delay can only be set for separate subtitle files")); return; }
+        pendingSeekMs = player.getCurrentPosition();
+        start(currentUrl, lastHttp, lastProbe, lastHint, lastSubs, lastAudios);
+        showNotice(L.t("Altyazı gecikmesi: ", "Subtitle delay: ") + (sec > 0 ? "+" : "") + fmt(sec) + L.t(" sn", " s"));
+    }
+
+    /** Desteklenen görüntü izleri (grup, iz), çözünürlüğe göre yüksekten düşüğe. */
+    private java.util.List<int[]> videoTracks() {
+        java.util.List<int[]> out = new java.util.ArrayList<>();
+        java.util.List<androidx.media3.common.Tracks.Group> gs = player.getCurrentTracks().getGroups();
+        for (int gi = 0; gi < gs.size(); gi++) {
+            androidx.media3.common.Tracks.Group g = gs.get(gi);
+            if (g.getType() != C.TRACK_TYPE_VIDEO) continue;
+            for (int i = 0; i < g.length; i++) {
+                androidx.media3.common.Format f = g.getTrackFormat(i);
+                // ileri sarma önizlemesi (I-frame) izleri gerçek kalite seçeneği değil
+                if (g.isTrackSupported(i) && f.height > 0 && (f.roleFlags & C.ROLE_FLAG_TRICK_PLAY) == 0) out.add(new int[]{gi, i});
+            }
+        }
+        out.sort((x, y) -> {
+            androidx.media3.common.Format fx = gs.get(x[0]).getTrackFormat(x[1]), fy = gs.get(y[0]).getTrackFormat(y[1]);
+            return fy.height != fx.height ? fy.height - fx.height : fy.bitrate - fx.bitrate;
+        });
+        return out;
+    }
+
+    /** Kalite seç: index -1 = otomatik (yalnızca ana liste). */
+    private void selectVideo(int index) {
+        java.util.List<int[]> vt = videoTracks();
+        if (vt.size() > 1) {
+            if (index < 0) {
+                player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                        .clearOverridesOfType(C.TRACK_TYPE_VIDEO).build());
+                showNotice(L.t("Kalite: Otomatik", "Quality: Auto"));
+                return;
+            }
+            if (index >= vt.size()) return;
+            androidx.media3.common.Tracks.Group g = player.getCurrentTracks().getGroups().get(vt.get(index)[0]);
+            int t = vt.get(index)[1];
+            player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                    .setOverrideForType(new androidx.media3.common.TrackSelectionOverride(g.getMediaTrackGroup(), t))
+                    .build());
+            showNotice(L.t("Kalite: ", "Quality: ") + qualityName(g.getTrackFormat(t).width, g.getTrackFormat(t).height));
+        } else if (index >= 0 && index < videoAlts.size()) {
+            switchSource(videoAlts.get(index));
+        }
+    }
+
+    /** type: "audio" | "text"; index: tracks() listesindeki sıra; text için -1 = kapat */
+    private static void select(PlayerActivity a, String which, int index) {
+        ExoPlayer p = a.player;
+        int want = which.equals("audio") ? C.TRACK_TYPE_AUDIO : C.TRACK_TYPE_TEXT;
+        if (want == C.TRACK_TYPE_TEXT && index < 0) {
+            p.setTrackSelectionParameters(p.getTrackSelectionParameters().buildUpon()
+                    .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build());
+            a.showNotice(L.t("Altyazı kapalı", "Subtitles off"));
+            return;
+        }
+        int n = 0;
+        for (androidx.media3.common.Tracks.Group g : p.getCurrentTracks().getGroups()) {
+            if (g.getType() != want) continue;
+            for (int i = 0; i < g.length; i++) {
+                if (!g.isTrackSupported(i)) continue;
+                androidx.media3.common.Format f = g.getTrackFormat(i);
+                if (want == C.TRACK_TYPE_TEXT && MimeTypes.APPLICATION_CEA608.equals(f.sampleMimeType) && f.language == null) continue;
+                if (n++ == index) {
+                    p.setTrackSelectionParameters(p.getTrackSelectionParameters().buildUpon()
+                            .setTrackTypeDisabled(want, false)
+                            .setOverrideForType(new androidx.media3.common.TrackSelectionOverride(g.getMediaTrackGroup(), i))
+                            .build());
+                    a.showNotice((want == C.TRACK_TYPE_AUDIO ? L.t("Ses: ", "Audio: ") : L.t("Altyazı: ", "Subtitles: ")) + trackLabel(f, want, index + 1));
+                    return;
+                }
+            }
+        }
+    }
+
+    static void control(Context ctx, String action, double value) {
+        if (action.equals("volup") || action.equals("voldown")) {
+            AudioManager am = ctx.getSystemService(AudioManager.class);
+            am.adjustStreamVolume(AudioManager.STREAM_MUSIC,
+                    action.equals("volup") ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI);
+            return;
+        }
+        PlayerActivity a = current;
+        if (a == null) return;
+        if (action.equals("stop")) { a.finish(); return; }   // video yüklenmemiş olsa da (hata ekranı) kapat
+        if (a.player == null) return;
+        ExoPlayer p = a.player;
+        switch (action) {
+            case "toggle": p.setPlayWhenReady(!p.getPlayWhenReady()); break;
+            case "play": p.play(); break;
+            case "pause": p.pause(); break;
+            case "seek": p.seekTo((long) (value * 1000)); break;
+            case "seekby": p.seekTo(Math.max(0, p.getCurrentPosition() + (long) (value * 1000))); break;
+            case "audio": select(a, "audio", (int) value); return;
+            case "text": select(a, "text", (int) value); return;
+            case "video": a.selectVideo((int) value); return;
+            case "speed": speedNow = (float) value; p.setPlaybackSpeed((float) value); a.showNotice(L.t("Hız: ", "Speed: ") + fmt(value) + "x"); return;
+            case "sleep": a.setSleep((int) value); return;
+            case "subsize": a.applySubStyle((float) value, -1); return;
+            case "subpos": a.applySubStyle(-1, (float) value); return;
+            case "subdelay": a.subDelay(value); return;
+            case "aspect": a.setAspect((int) value, true); return;
+            case "stop": a.finish(); return;
+        }
+        a.showControls();
+    }
+}

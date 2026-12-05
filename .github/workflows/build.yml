@@ -1,0 +1,43 @@
+name: build
+on:
+  push: { branches: [main], tags: ['v*'] }
+  pull_request:
+jobs:
+  apks:
+    runs-on: ubuntu-latest
+    permissions: { contents: write }
+    # releases are published only when the signing key is set; otherwise APKs are built and kept as artifacts
+    env: { HAS_KEY: "${{ secrets.SIGNING_KEY_BASE64 != '' }}" }
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with: { distribution: temurin, java-version: '21', cache: gradle }
+      # the runner image already has the Android SDK (ANDROID_HOME); Gradle fetches missing platforms
+      # Release signing: the base64 keystore and its passwords live in the repository secrets, never in git.
+      # Without them (forks, pull requests) the APKs are signed with a throwaway debug key.
+      - name: Signing key
+        env: { KEY_B64: '${{ secrets.SIGNING_KEY_BASE64 }}' }
+        if: env.KEY_B64 != ''
+        run: |
+          echo "$KEY_B64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          echo "SEDIR_STORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+      - name: Build and test
+        env:
+          SEDIR_STORE_PASSWORD: ${{ secrets.SIGNING_STORE_PASSWORD }}
+          SEDIR_KEY_ALIAS: ${{ secrets.SIGNING_KEY_ALIAS }}
+          SEDIR_KEY_PASSWORD: ${{ secrets.SIGNING_KEY_PASSWORD }}
+        run: chmod +x gradlew && ./gradlew :tv:testDebugUnitTest :phone:assembleRelease :tv:assembleRelease
+      - name: Collect
+        run: |
+          mkdir out
+          cp phone/build/outputs/apk/release/*.apk out/Zapla.apk
+          cp tv/build/outputs/apk/release/*.apk out/Zapla-TV.apk
+          (cd out && sha256sum *.apk > SHA256SUMS.txt)
+      - uses: actions/upload-artifact@v4
+        with: { name: zapla-apks, path: out }
+      - name: Release notes
+        if: startsWith(github.ref, 'refs/tags/v') && env.HAS_KEY == 'true'
+        run: awk -v v="${GITHUB_REF_NAME#v}" '$0 ~ "^## "v" " || $0 == "## "v {p=1; next} /^## / {p=0} p' CHANGELOG.md > notes.md
+      - if: startsWith(github.ref, 'refs/tags/v') && env.HAS_KEY == 'true'
+        uses: softprops/action-gh-release@v2
+        with: { files: out/*, body_path: notes.md }

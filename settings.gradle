@@ -1,0 +1,10 @@
+pluginManagement {
+    repositories { google(); mavenCentral(); gradlePluginPortal() }
+}
+dependencyResolutionManagement {
+    repositoriesMode.set(RepositoriesMode.FAIL_ON_PROJECT_REPOS)
+    repositories { google(); mavenCentral(); maven { url 'https://jitpack.io' } }
+}
+rootProject.name = "Zapla"
+include ':phone'   // Zapla: send videos from the phone, remote control
+include ':tv'      // Zapla TV: player, cast receiver and library

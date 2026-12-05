@@ -1,0 +1,29 @@
+// Yayın imzası. Anahtar depoya GİRMEZ: kökteki keystore.properties (git'e eklenmez) ya da ortam değişkenleri.
+//   storeFile=C:/anahtarlar/sedir-upload.jks
+//   storePassword=...
+//   keyAlias=sedir
+//   keyPassword=...
+// Yoksa yayın derlemesi hata ayıklama anahtarıyla imzalanır (yalnızca yerel deneme; mağazaya yüklenemez).
+def props = new Properties()
+def f = rootProject.file('keystore.properties')
+if (f.exists()) f.withInputStream { props.load(it) }
+def v = { String k, String env -> props.getProperty(k) ?: System.getenv(env) }
+
+android {
+    signingConfigs {
+        upload {
+            def store = v('storeFile', 'SEDIR_STORE_FILE')
+            if (store) {
+                storeFile file(store)
+                storePassword v('storePassword', 'SEDIR_STORE_PASSWORD')
+                keyAlias v('keyAlias', 'SEDIR_KEY_ALIAS')
+                keyPassword v('keyPassword', 'SEDIR_KEY_PASSWORD')
+            }
+        }
+    }
+    buildTypes {
+        release {
+            signingConfig v('storeFile', 'SEDIR_STORE_FILE') ? signingConfigs.upload : signingConfigs.debug
+        }
+    }
+}

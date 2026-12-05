@@ -1,0 +1,169 @@
+package com.zapla.tv;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+
+import org.json.JSONArray;
+import org.json.JSONObject;
+
+import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
+import java.io.InputStream;
+import java.net.HttpURLConnection;
+import java.net.URL;
+import java.net.URLEncoder;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Optional genre, poster and summary from TMDB (themoviedb.org) for catalog shows. Runs only when the
+ * user entered their own free TMDB API key; Zapla ships with none. Only the show name and year are sent.
+ * This product uses the TMDB API but is not endorsed or certified by TMDB.
+ */
+final class Tmdb {
+    private static final ExecutorService io = Executors.newSingleThreadExecutor();
+    private static final String API = "https://api.themoviedb.org/3/";
+    private static final String IMG = "https://image.tmdb.org/t/p/w342";
+    /** Runs on the main thread when new metadata arrived (the catalog screen refreshes). */
+    static volatile Runnable onChange;
+
+    private Tmdb() { }
+
+    private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("tmdb", Context.MODE_PRIVATE); }
+
+    static String key(Context c) { return prefs(c).getString("key", ""); }
+
+    static boolean enabled(Context c) { return !key(c).isEmpty(); }
+
+    /** Saves the key (empty turns TMDB off) and looks up every show that has no metadata yet. */
+    static void setKey(Context c, String key) {
+        String k = key == null ? "" : key.trim();
+        prefs(c).edit().putString("key", k).remove("genres_tv").remove("genres_movie").apply();
+        if (k.isEmpty()) return;
+        for (JSONObject o : Index.all(c)) lookupLater(c, o.optString("kind"), o.optString("show"), o.optInt("year"));
+    }
+
+    /** Checks a key with one request. Call off the main thread. */
+    static boolean test(String key) {
+        try { return get(API + "configuration?api_key=" + enc(key)) != null; } catch (Exception e) { return false; }
+    }
+
+    private static String metaKey(String kind, String show, int year) {
+        return "m:" + TitleParser.showKey(kind, show) + (TitleParser.FILM.equals(kind) && year > 0 ? "|" + year : "");
+    }
+
+    /** Cached metadata ({genres:[..], poster, overview, year}) or null. */
+    static JSONObject meta(Context c, String kind, String show, int year) {
+        String s = prefs(c).getString(metaKey(kind, show, year), null);
+        if (s == null || s.isEmpty()) return null;
+        try { return new JSONObject(s); } catch (Exception e) { return null; }
+    }
+
+    static void lookupLater(Context c, String kind, String show, int year) {
+        if (TitleParser.OTHER.equals(kind) || show == null || show.trim().isEmpty() || !enabled(c)) return;
+        Context app = c.getApplicationContext();
+        String mk = metaKey(kind, show, year);
+        if (prefs(app).contains(mk)) return;   // found before, or known to have no match
+        io.execute(() -> {
+            if (prefs(app).contains(mk)) return;
+            try {
+                JSONObject m = lookup(app, kind, show, year);
+                prefs(app).edit().putString(mk, m == null ? "" : m.toString()).apply();
+                Runnable r = onChange;
+                if (m != null && r != null) new android.os.Handler(android.os.Looper.getMainLooper()).post(r);
+            } catch (Exception e) {
+                android.util.Log.w("Zapla", "tmdb lookup", e);   // network trouble: try again next time
+            }
+        });
+    }
+
+    private static JSONObject lookup(Context c, String kind, String show, int year) throws Exception {
+        boolean tv = TitleParser.SERIES.equals(kind);
+        String lang = "tr".equals(L.t("tr", "en")) ? "tr-TR" : "en-US";
+        String q = API + "search/" + (tv ? "tv" : "movie") + "?api_key=" + enc(key(c)) + "&language=" + lang + "&query=" + enc(show)
+                + (!tv && year > 0 ? "&year=" + year : "");
+        JSONObject r = get(q);
+        JSONArray res = r == null ? null : r.optJSONArray("results");
+        if (res == null || res.length() == 0) return null;
+        JSONObject hit = res.getJSONObject(0);
+        JSONObject out = new JSONObject();
+        JSONArray names = new JSONArray();
+        JSONObject genres = genres(c, tv, lang);
+        JSONArray ids = hit.optJSONArray("genre_ids");
+        if (ids != null && genres != null) for (int i = 0; i < ids.length(); i++) {
+            String n = genres.optString(String.valueOf(ids.optInt(i)), "");
+            if (!n.isEmpty()) names.put(n);
+        }
+        out.put("genres", names);
+        String poster = hit.optString("poster_path", "");
+        if (!poster.isEmpty() && !"null".equals(poster)) out.put("poster", IMG + poster);
+        out.put("overview", hit.optString("overview", ""));
+        String date = hit.optString(tv ? "first_air_date" : "release_date", "");
+        if (date.length() >= 4) out.put("year", Integer.parseInt(date.substring(0, 4)));
+        out.put("tmdb", hit.optInt("id"));
+        return out;
+    }
+
+    /** Genre id → name, fetched once per language. */
+    private static JSONObject genres(Context c, boolean tv, String lang) throws Exception {
+        String pk = tv ? "genres_tv" : "genres_movie";
+        String s = prefs(c).getString(pk, null);
+        if (s != null) return new JSONObject(s);
+        JSONObject r = get(API + "genre/" + (tv ? "tv" : "movie") + "/list?api_key=" + enc(key(c)) + "&language=" + lang);
+        JSONArray a = r == null ? null : r.optJSONArray("genres");
+        if (a == null) return null;
+        JSONObject m = new JSONObject();
+        for (int i = 0; i < a.length(); i++) m.put(String.valueOf(a.getJSONObject(i).optInt("id")), a.getJSONObject(i).optString("name"));
+        prefs(c).edit().putString(pk, m.toString()).apply();
+        return m;
+    }
+
+    /** Poster image, cached on disk. Call off the main thread. */
+    static Bitmap poster(Context c, String url) {
+        if (url == null || !url.startsWith(IMG)) return null;
+        File dir = new File(c.getCacheDir(), "posters");
+        //noinspection ResultOfMethodCallIgnored
+        dir.mkdirs();
+        File f = new File(dir, Integer.toHexString(url.hashCode()) + ".jpg");
+        if (!f.exists()) {
+            try {
+                HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+                h.setConnectTimeout(8000);
+                h.setReadTimeout(15000);
+                try (InputStream in = h.getInputStream(); FileOutputStream out = new FileOutputStream(f)) {
+                    byte[] b = new byte[16384];
+                    int n;
+                    while ((n = in.read(b)) > 0) out.write(b, 0, n);
+                } finally { h.disconnect(); }
+            } catch (Exception e) {
+                //noinspection ResultOfMethodCallIgnored
+                f.delete();
+                return null;
+            }
+        }
+        return BitmapFactory.decodeFile(f.getPath());
+    }
+
+    private static JSONObject get(String url) throws Exception {
+        HttpURLConnection h = (HttpURLConnection) new URL(url).openConnection();
+        h.setConnectTimeout(8000);
+        h.setReadTimeout(12000);
+        try {
+            if (h.getResponseCode() != 200) return null;
+            try (InputStream in = h.getInputStream()) {
+                ByteArrayOutputStream out = new ByteArrayOutputStream();
+                byte[] b = new byte[8192];
+                int n;
+                while ((n = in.read(b)) > 0) out.write(b, 0, n);
+                return new JSONObject(out.toString("UTF-8"));
+            }
+        } finally { h.disconnect(); }
+    }
+
+    private static String enc(String s) {
+        try { return URLEncoder.encode(s, "UTF-8"); } catch (Exception e) { return ""; }
+    }
+}

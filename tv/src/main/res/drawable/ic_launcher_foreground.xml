@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Uyarlanabilir simge ön yüzü: 108dp tuval, iç 66dp güvenli alanda tally ışıklı tuş kapağı ve Z -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <path android:fillColor="#050607" android:pathData="M40,33h28a9,9 0,0 1,9 9v26a9,9 0,0 1,-9 9h-28a9,9 0,0 1,-9 -9v-26a9,9 0,0 1,9 -9z" />
+    <path android:fillColor="#2A2E35" android:pathData="M40,31h28a9,9 0,0 1,9 9v26a9,9 0,0 1,-9 9h-28a9,9 0,0 1,-9 -9v-26a9,9 0,0 1,9 -9z" />
+    <path android:fillColor="#FFFFFF" android:pathData="M43,43h22v5l-14,13h14v6h-23v-5l14,-13h-13z" />
+    <path android:fillColor="#FF3B30" android:pathData="M70,38m-3.6,0a3.6,3.6 0,1 1,7.2 0a3.6,3.6 0,1 1,-7.2 0" />
+</vector>

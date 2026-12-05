@@ -1,0 +1,212 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sedir · Bilgisayardan gönder</title>
+<style>
+  :root { --bg:#0b0c0e; --panel:#111316; --line:#23262b; --ink:#eef0f2; --dim:#8b9098; --red:#ff3b30; --green:#2fd06b; --amber:#ffb020; }
+  * { box-sizing:border-box; }
+  body { margin:0; min-height:100vh; background:var(--bg); color:var(--ink);
+         font:16px/1.5 "Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; display:flex; justify-content:center; }
+  main { width:min(720px, 100% - 40px); padding:56px 0 64px; }
+  header { display:flex; align-items:center; gap:14px; margin-bottom:36px; }
+  .brand { font-weight:800; letter-spacing:.32em; font-size:15px; }
+  .tv { margin-left:auto; display:flex; align-items:center; gap:10px; color:var(--dim); font-size:14px; }
+  .led { width:10px; height:10px; border-radius:50%; background:#444; box-shadow:0 0 0 3px #ffffff0a; flex:none; }
+  .led.on { background:var(--green); box-shadow:0 0 12px #2fd06b88; }
+  .led.work { background:var(--amber); box-shadow:0 0 12px #ffb02088; animation:blink 1s infinite; }
+  .led.err { background:var(--red); box-shadow:0 0 12px #ff3b3088; }
+  @keyframes blink { 50% { opacity:.35; } }
+  h1 { font-size:34px; line-height:1.15; margin:0 0 10px; font-weight:700; letter-spacing:-.01em; }
+  p.lead { color:var(--dim); margin:0 0 30px; max-width:56ch; }
+  .card { background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:26px; }
+  label.f { display:block; font-size:13px; color:var(--dim); letter-spacing:.08em; text-transform:uppercase; margin-bottom:10px; }
+  .row { display:flex; gap:12px; }
+  input[type=text], input[type=url] { flex:1; min-width:0; background:#0b0c0e; color:var(--ink); border:1px solid #2c3036;
+         border-radius:12px; padding:15px 16px; font:inherit; outline:none; }
+  input:focus { border-color:#5b616b; }
+  button { font:inherit; font-weight:700; border:0; border-radius:12px; padding:0 26px; cursor:pointer; color:#fff; background:var(--red);
+           box-shadow:inset 0 -3px 0 #0003; }
+  button:hover { filter:brightness(1.08); }
+  button:disabled { opacity:.5; cursor:default; }
+  button.ghost { background:#1c1f24; color:var(--ink); }
+  .opt { display:flex; align-items:center; gap:10px; margin-top:16px; color:var(--dim); font-size:15px; cursor:pointer; user-select:none; }
+  .opt input { width:18px; height:18px; accent-color:var(--red); }
+  .status { display:flex; align-items:flex-start; gap:12px; margin-top:22px; min-height:28px; }
+  .status .led { margin-top:7px; }
+  .status b { display:block; }
+  .status span { color:var(--dim); font-size:14px; }
+  .pin { width:150px; flex:none; letter-spacing:.5em; text-align:center; font-size:22px; }
+  .hidden { display:none !important; }
+  h2 { font-size:15px; letter-spacing:.08em; text-transform:uppercase; color:var(--dim); margin:40px 0 12px; font-weight:600; }
+  .tips { color:var(--dim); font-size:15px; }
+  .tips li { margin:6px 0; }
+  a.bm { display:inline-block; margin:6px 0 2px; padding:10px 16px; border-radius:10px; background:#1c1f24; color:var(--ink);
+         text-decoration:none; font-weight:700; border:1px dashed #3a3f46; }
+  .recent { margin-top:10px; }
+  .recent div { display:flex; gap:10px; padding:9px 0; border-top:1px solid var(--line); font-size:14px; color:var(--dim); }
+  .recent div b { color:var(--ink); font-weight:600; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="led on" id="tvLed"></div>
+    <div class="brand">SEDİR</div>
+    <div class="tv"><span id="tvName">TV aranıyor…</span></div>
+  </header>
+
+  <h1>Bilgisayardan TV'ye gönder</h1>
+  <p class="lead">Video ya da dizi bölümü bağlantısını yapıştırın. Bir dizinin bölümüyse Sedir diğer bölümleri ve sezonları bulup dizi ekranını açar.</p>
+
+  <section class="card hidden" id="pairCard">
+    <label class="f">Önce bu bilgisayarı eşleştirin</label>
+    <p class="tips" style="margin:0 0 16px">TV ekranında 4 haneli bir kod görünecek. O kodu buraya yazın. Bu bir kez yapılır.</p>
+    <div class="row">
+      <button id="pairStart" class="ghost" style="padding:14px 22px">TV'de kodu göster</button>
+      <input type="text" class="pin" id="pin" inputmode="numeric" maxlength="4" placeholder="····" autocomplete="off">
+      <button id="pairOk" style="padding:14px 22px">Eşleştir</button>
+    </div>
+    <div class="status"><div class="led" id="pairLed"></div><div><b id="pairText">Kod bekleniyor</b></div></div>
+  </section>
+
+  <section class="card hidden" id="sendCard">
+    <label class="f" for="url">Bağlantı</label>
+    <form class="row" id="form">
+      <input type="url" id="url" placeholder="https://… (ör. dizinin 1. sezon 1. bölümü)" autocomplete="off" required>
+      <button type="submit" id="go">Gönder</button>
+    </form>
+    <label class="opt"><input type="checkbox" id="playNow"> Dizi olsa da bölüm listesini açma, bu bölümü hemen oynat</label>
+    <div class="status"><div class="led" id="led"></div><div><b id="stText">Hazır</b><span id="stSub"></span></div></div>
+    <div class="recent" id="recent"></div>
+  </section>
+
+  <h2>Daha hızlı yollar</h2>
+  <ul class="tips">
+    <li><b>Yer imi:</b> bu düğmeyi tarayıcının yer imleri çubuğuna sürükleyin. Bir dizi sayfasındayken ona tıklayınca sayfa doğrudan Sedir'e gider.<br>
+      <a class="bm" id="bm" href="#">▶ Sedir'e gönder</a></li>
+    <li><b>Kısayol:</b> bu sayfayı yer imlerine ekleyin; adresi <code id="addr"></code></li>
+  </ul>
+</main>
+<script>
+(function () {
+  var $ = function (id) { return document.getElementById(id); };
+  var KEY = 'zaplaToken';
+  var token = localStorage.getItem(KEY) || '';
+
+  function api(method, path, body) {
+    var h = { 'X-Egemen-Token': token };
+    if (body) h['Content-Type'] = 'application/json';
+    return fetch(path, { method: method, headers: h, body: body ? JSON.stringify(body) : undefined })
+      .then(function (r) { return r.json().then(function (j) { j.__code = r.status; return j; }); });
+  }
+  function setLed(el, cls) { el.className = 'led' + (cls ? ' ' + cls : ''); }
+  function status(cls, text, sub) { setLed($('led'), cls); $('stText').textContent = text; $('stSub').textContent = sub || ''; }
+
+  $('addr').textContent = location.origin + '/';
+  $('bm').href = "javascript:void(location.href='" + location.origin + "/?u='+encodeURIComponent(location.href))";
+  $('bm').addEventListener('click', function (e) { e.preventDefault(); alert("Bu düğmeyi yer imleri çubuğuna sürükleyin."); });
+
+  function showPair(need) {
+    $('pairCard').classList.toggle('hidden', !need);
+    $('sendCard').classList.toggle('hidden', need);
+    if (!need) { $('url').focus(); maybeAuto(); }
+    else $('pin').focus();
+  }
+
+  api('GET', '/info').then(function (i) {
+    $('tvName').textContent = (i.name || 'TV') + (i.ready ? '' : ' · Sedir kapalı');
+    setLed($('tvLed'), i.ready ? 'on' : 'err');
+    if (!token) return showPair(true);
+    return api('GET', '/sendstatus').then(function (s) { showPair(s.__code === 401); });
+  }).catch(function () {
+    $('tvName').textContent = 'TV bulunamadı';
+    setLed($('tvLed'), 'err');
+  });
+
+  $('pairStart').onclick = function () {
+    api('POST', '/pair/start', {}).then(function () {
+      setLed($('pairLed'), 'work');
+      $('pairText').textContent = 'Kod TV ekranında — 60 saniye geçerli';
+      $('pin').focus();
+    });
+  };
+  function confirmPin() {
+    var pin = $('pin').value.replace(/\D/g, '');
+    if (pin.length !== 4) return;
+    api('POST', '/pair/confirm', { pin: pin }).then(function (r) {
+      if (r.ok && r.token) {
+        token = r.token; localStorage.setItem(KEY, token);
+        setLed($('pairLed'), 'on'); showPair(false);
+      } else { setLed($('pairLed'), 'err'); $('pairText').textContent = r.error || 'Kod yanlış'; }
+    });
+  }
+  $('pairOk').onclick = confirmPin;
+  $('pin').addEventListener('keydown', function (e) { if (e.key === 'Enter') confirmPin(); });
+
+  var recent = JSON.parse(localStorage.getItem('zaplaRecent') || '[]');
+  function drawRecent() {
+    $('recent').innerHTML = '';
+    recent.slice(0, 5).forEach(function (r) {
+      var d = document.createElement('div'), b = document.createElement('b'), s = document.createElement('span');
+      b.textContent = r.label; s.textContent = r.when;
+      b.title = r.url; b.style.cursor = 'pointer';
+      b.onclick = function () { $('url').value = r.url; $('url').focus(); };
+      d.appendChild(s); d.appendChild(b); $('recent').appendChild(d);
+    });
+  }
+  drawRecent();
+
+  var polling = 0;
+  function poll(id) {
+    var mine = ++polling, n = 0;
+    (function tick() {
+      if (mine !== polling) return;
+      api('GET', '/sendstatus').then(function (s) {
+        if (s.id !== id) return setTimeout(tick, 800);
+        var sub = s.series ? '  ·  ' + s.series + ' — ' + s.seasons + ' sezon, ' + s.episodes + ' bölüm' : '';
+        if (s.done) {
+          status(s.phase === 'error' ? 'err' : 'on', s.text, sub);
+          $('go').disabled = false;
+          if (s.series && recent[0]) { recent[0].label = s.series; localStorage.setItem('zaplaRecent', JSON.stringify(recent)); drawRecent(); }
+        } else {
+          status('work', s.text, sub);
+          if (++n < 240) setTimeout(tick, 700); else $('go').disabled = false;
+        }
+      }).catch(function () { setTimeout(tick, 1500); });
+    })();
+  }
+
+  function send(url) {
+    url = (url || '').trim();
+    if (!/^https?:\/\//i.test(url)) { status('err', 'Bağlantı http:// ya da https:// ile başlamalı'); return; }
+    $('go').disabled = true;
+    status('work', 'Gönderiliyor…');
+    api('POST', '/send', { url: url, play: $('playNow').checked }).then(function (r) {
+      if (r.__code === 401) { token = ''; localStorage.removeItem(KEY); showPair(true); $('go').disabled = false; return; }
+      if (!r.ok) { status('err', r.error || 'Gönderilemedi'); $('go').disabled = false; return; }
+      var label; try { label = decodeURIComponent(new URL(url).pathname).replace(/\/+$/, '').split('/').pop() || new URL(url).host; } catch (e) { label = url; }
+      recent = recent.filter(function (x) { return x.url !== url; });
+      recent.unshift({ url: url, label: label, when: new Date().toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' }) });
+      recent = recent.slice(0, 8);
+      localStorage.setItem('zaplaRecent', JSON.stringify(recent));
+      drawRecent();
+      poll(r.id);
+    }).catch(function () { status('err', 'TV yanıt vermedi'); $('go').disabled = false; });
+  }
+  $('form').addEventListener('submit', function (e) { e.preventDefault(); send($('url').value); });
+
+  var autoDone = false;
+  function maybeAuto() {
+    var u = new URLSearchParams(location.search).get('u');
+    if (!u || autoDone) return;
+    autoDone = true;
+    $('url').value = u;
+    history.replaceState(null, '', '/');
+    send(u);
+  }
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Şifresiz (http) bağlantı gerekli: telefon ile TV yerel ağda http ile konuşur ve
+  kullanıcının açtığı bazı siteler/video sunucuları hâlâ http kullanır.
+  Kullanıcı tarafından eklenen sertifikalara güvenilmez.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

@@ -1,0 +1,53 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'com.zapla.tv'
+    compileSdk {
+        version = release(36) { minorApiLevel = 1 }
+    }
+    buildToolsVersion '36.1.0'
+
+    defaultConfig {
+        applicationId 'com.zapla.tv'
+        minSdk 26
+        targetSdk 36
+        versionCode rootProject.ext.zaplaVersionCode
+        versionName rootProject.ext.zaplaVersionName
+        // libVLC native code: one ABI keeps the APK near 50 MB instead of 94. TV boxes are ARM and the
+        // 64-bit ones run 32-bit ARM code too.
+        ndk { abiFilters 'armeabi-v7a' }
+    }
+
+    buildTypes {
+        release {
+            minifyEnabled true
+            shrinkResources true
+            proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+    }
+
+    // Gizlilik politikası, kullanım koşulları ve lisanslar: kökteki legal/ klasörü (web'de de yayımlanacak metin)
+    sourceSets { main { assets.srcDirs += [rootProject.file('legal')] } }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+apply from: rootProject.file('signing.gradle')
+
+dependencies {
+    def media3 = '1.4.1'
+    implementation "androidx.media3:media3-exoplayer:$media3"
+    implementation "androidx.media3:media3-exoplayer-hls:$media3"
+    implementation "androidx.media3:media3-exoplayer-dash:$media3"
+    implementation "androidx.media3:media3-ui:$media3"
+    // backup player for every format/codec ExoPlayer can't open (FFmpeg based, LGPL-2.1+)
+    implementation 'org.videolan.android:libvlc-all:3.6.5'
+    // the hidden browser that finds the video on a series page without the phone (Grabber)
+    implementation 'androidx.webkit:webkit:1.11.0'
+    testImplementation 'junit:junit:4.13.2'
+}

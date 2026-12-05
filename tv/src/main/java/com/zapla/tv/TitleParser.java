@@ -1,0 +1,198 @@
+package com.zapla.tv;
+
+import java.util.Locale;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+
+/**
+ * Sorts a cast video into the catalog from its page title and address alone: a series episode
+ * (show, season, episode), a film (name, year) or something else. No network, no site lists.
+ */
+final class TitleParser {
+    static final String SERIES = "series", FILM = "film", OTHER = "other";
+
+    static final class Parsed {
+        String kind = OTHER, show = "";
+        int season, episode, year;
+
+        @Override public String toString() { return kind + "|" + show + "|" + season + "|" + episode + "|" + year; }
+    }
+
+    private TitleParser() { }
+
+    private static final int CI = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+
+    /** Season and episode in a title, most specific first. Group 1 = season, group 2 = episode. */
+    private static final Pattern[] SEASON_EPISODE = {
+            Pattern.compile("\\bS(\\d{1,2})\\s*[._-]?\\s*E(\\d{1,3})\\b", CI),
+            Pattern.compile("\\b(\\d{1,2})\\s*\\.?\\s*Sezon\\s*,?\\s*(\\d{1,4})\\s*\\.?\\s*B[öo]l[üu]m", CI),
+            Pattern.compile("\\bSezon\\s*(\\d{1,2})\\s*,?\\s*B[öo]l[üu]m\\s*(\\d{1,4})", CI),
+            Pattern.compile("\\bSeason\\s*(\\d{1,2})\\s*,?\\s*(?:Episode|Ep\\.?)\\s*(\\d{1,4})", CI),
+            Pattern.compile("(?<![\\d.])(\\d{1,2})x(\\d{1,3})\\b", CI),
+    };
+    /** Episode only (season 1). Group 1 = episode. */
+    private static final Pattern[] EPISODE = {
+            Pattern.compile("\\b(\\d{1,4})\\s*\\.\\s*B[öo]l[üu]m", CI),
+            Pattern.compile("\\bB[öo]l[üu]m\\s*(\\d{1,4})\\b", CI),
+            Pattern.compile("\\b(?:Episode|Ep\\.?)\\s*(\\d{1,4})\\b", CI),
+    };
+    /** The same in addresses: /dizi-adi-2-sezon-5-bolum, /show/season-2/episode-5, /show-s02e05. */
+    private static final Pattern[] URL_SEASON_EPISODE = {
+            Pattern.compile("[/-](\\d{1,2})-sezon-(\\d{1,4})-bolum", CI),
+            Pattern.compile("sezon-(\\d{1,2})/bolum-(\\d{1,4})", CI),
+            Pattern.compile("season-(\\d{1,2})[/-]episode-(\\d{1,4})", CI),
+            Pattern.compile("-s(\\d{1,2})e(\\d{1,3})\\b", CI),
+    };
+    private static final Pattern URL_EPISODE = Pattern.compile("[/-](\\d{1,4})-bolum\\b", CI);
+    private static final Pattern YEAR = Pattern.compile("(?<!\\d)(19[3-9]\\d|20[0-4]\\d)(?!\\d)");
+    private static final Pattern FILM_WORD = Pattern.compile("\\b(film|filmi|movie)\\b", CI);
+    /** Words sites add around the name: "izle", "Full HD", "Türkçe Dublaj", "1080p"... */
+    private static final Pattern NOISE = Pattern.compile(
+            "\\b(full\\s*hd|hd|4k|1080p|720p|480p|izle|online|türkçe\\s*dublaj|turkce\\s*dublaj|dublaj|altyaz[ıi]l[ıi]|"
+                    + "tr\\s*altyaz[ıi]|watch|free|stream(ing)?|tek\\s*parça|yerli\\s*dizi|yabanc[ıi]\\s*dizi|dizi|film|filmi|movie|"
+                    + "son\\s*b[öo]l[üu]m|yeni\\s*b[öo]l[üu]m|full)\\b", CI);
+    /** A trailer or teaser names an episode it is not: keep it out of the episode list. */
+    private static final Pattern TRAILER = Pattern.compile("\\b(fragman[ıi]?|trailer|teaser|tan[ıi]t[ıi]m)\\b", CI);
+    /** A season in the address, for titles that give only the episode: /dizi/teskilat/sezon-5/bolum-120. */
+    private static final Pattern URL_SEASON = Pattern.compile("(?:sezon|season)[-_/](\\d{1,2})\\b|[/-](\\d{1,2})-sezon\\b", CI);
+    /** A file name as the title: Breaking.Bad.S05E14.1080p.mkv. */
+    private static final Pattern FILE_NAME = Pattern.compile("^[^\\s]+\\.(mkv|mp4|m4v|avi|webm|mov|ts|m3u8|flv|wmv)$|^[^\\s]*[._][^\\s]*[._][^\\s]*$", CI);
+    private static final Pattern RELEASE_TAGS = Pattern.compile(
+            "\\b(web[- ]?dl|web[- ]?rip|blu[- ]?ray|brrip|bdrip|hdrip|dvdrip|hdtv|x264|x265|h264|h265|hevc|aac|ac3|ddp?5 ?1|10bit|proper|repack|multi|nf|amzn|dsnp)\\b", CI);
+    private static final Pattern SEPARATORS = Pattern.compile("\\s+[|–—-]\\s+|\\s*\\|\\s*|\\s+::\\s+");
+
+    static Parsed parse(String title, String page) {
+        Parsed p = new Parsed();
+        String t = title == null ? "" : title.trim();
+        String host = hostWord(page);
+
+        // drop segments that only name the site ("Dizibox", "Netflix.com")
+        StringBuilder kept = new StringBuilder();
+        for (String seg : SEPARATORS.split(t)) {
+            String s = seg.trim();
+            if (s.isEmpty()) continue;
+            String low = s.toLowerCase(Locale.ROOT).replace(" ", "");
+            if (!host.isEmpty() && (low.equals(host) || low.startsWith(host + ".") || low.equals("www." + host))) continue;
+            if (low.matches("[a-z0-9-]+\\.(com|net|org|tv|co|io|me|cc|xyz|live|site|pw|to)(\\.[a-z]{2})?")) continue;
+            if (kept.length() > 0) kept.append(" - ");
+            kept.append(s);
+        }
+        t = kept.toString();
+
+        // a file name: drop the extension, dots and underscores become spaces, all-lowercase gets capitals
+        boolean file = FILE_NAME.matcher(t).find();
+        if (file) {
+            t = t.replaceAll("(?i)\\.(mkv|mp4|m4v|avi|webm|mov|ts|m3u8|flv|wmv)$", "").replace('.', ' ').replace('_', ' ');
+            t = RELEASE_TAGS.matcher(t).replaceAll(" ").replaceAll("\\s+", " ").trim();
+            if (t.equals(t.toLowerCase(Locale.ROOT))) t = capitalise(t);
+        }
+
+        if (TRAILER.matcher(t).find()) {
+            p.show = clean(t);
+            return p;
+        }
+
+        // series
+        for (Pattern pat : SEASON_EPISODE) {
+            Matcher m = pat.matcher(t);
+            if (m.find()) return series(p, t, m.start(), num(m.group(1)), num(m.group(2)));
+        }
+        for (Pattern pat : EPISODE) {
+            Matcher m = pat.matcher(t);
+            if (m.find()) return series(p, t, m.start(), urlSeason(page), num(m.group(1)));
+        }
+        String url = page == null ? "" : page;
+        for (Pattern pat : URL_SEASON_EPISODE) {
+            Matcher m = pat.matcher(url);
+            if (m.find()) return series(p, t.isEmpty() ? slugName(url, m.start()) : t, -1, num(m.group(1)), num(m.group(2)));
+        }
+        Matcher ue = URL_EPISODE.matcher(url);
+        if (ue.find()) return series(p, t.isEmpty() ? slugName(url, ue.start()) : t, -1, 1, num(ue.group(1)));
+
+        // film: a year, or the word film / movie
+        Matcher y = YEAR.matcher(t);
+        boolean filmWord = FILM_WORD.matcher(t).find() || FILM_WORD.matcher(url).find();
+        if (y.find()) {
+            p.kind = FILM;
+            p.year = num(y.group(1));
+            String before = t.substring(0, y.start());
+            p.show = clean(before.replaceAll("[(\\[]\\s*$", ""));
+            if (p.show.isEmpty()) p.show = clean(t.substring(y.end()));
+            if (p.show.isEmpty()) { p.show = y.group(1); p.year = 0; }   // "2012 filmi": the year is the name
+            return p;
+        }
+        if (filmWord) {
+            p.kind = FILM;
+            p.show = clean(t);
+            return p;
+        }
+        p.show = clean(t);
+        if (p.show.isEmpty()) p.show = host.isEmpty() ? "" : capitalise(host);
+        return p;
+    }
+
+    private static int urlSeason(String page) {
+        if (page == null) return 1;
+        Matcher m = URL_SEASON.matcher(page);
+        if (!m.find()) return 1;
+        return num(m.group(1) != null ? m.group(1) : m.group(2));
+    }
+
+    private static Parsed series(Parsed p, String t, int at, int season, int episode) {
+        p.kind = SERIES;
+        p.season = Math.max(1, season);
+        p.episode = episode;
+        String name = at >= 0 ? t.substring(0, at) : t;
+        p.show = clean(name);
+        if (p.show.isEmpty() && at >= 0) {
+            // "S01E02 - Pilot | Show": the name may follow the episode marker
+            String[] after = SEPARATORS.split(t.substring(at));
+            if (after.length > 1) p.show = clean(after[after.length - 1]);
+        }
+        return p;
+    }
+
+    /** Name from an address slug: /dizi/breaking-bad-2-sezon-5-bolum → Breaking Bad. */
+    private static String slugName(String url, int end) {
+        String s = url.substring(0, Math.max(0, end));
+        s = s.substring(s.lastIndexOf('/') + 1);
+        return capitalise(s.replace('-', ' ').replace('_', ' ').trim());
+    }
+
+    /** "Breaking Bad 2. Sezon izle -" → "Breaking Bad". */
+    static String clean(String s) {
+        if (s == null) return "";
+        String c = NOISE.matcher(s).replaceAll(" ");
+        c = c.replaceAll("[\\[(][^\\])]*[\\])]", " ");         // (2008), [HD]
+        c = c.replaceAll("\\s+", " ").trim();
+        c = c.replaceAll("^[\\s|:,.–—-]+|[\\s|:,.–—(\\[-]+$", "").trim();
+        return c;
+    }
+
+    private static String hostWord(String page) {
+        if (page == null) return "";
+        Matcher m = Pattern.compile("^[a-z]+://(?:www\\.|m\\.)?([^/:?#]+)", CI).matcher(page.trim());
+        if (!m.find()) return "";
+        String h = m.group(1).toLowerCase(Locale.ROOT);
+        int dot = h.indexOf('.');
+        return dot > 0 ? h.substring(0, dot) : h;
+    }
+
+    private static String capitalise(String s) {
+        StringBuilder b = new StringBuilder();
+        for (String w : s.split(" ")) {
+            if (w.isEmpty()) continue;
+            if (b.length() > 0) b.append(' ');
+            b.append(w.substring(0, 1).toUpperCase(Locale.ROOT)).append(w.substring(1));
+        }
+        return b.toString();
+    }
+
+    private static int num(String s) { try { return Integer.parseInt(s); } catch (Exception e) { return 0; } }
+
+    /** Same show whatever the case, accents or punctuation: "The Office" == "the office". */
+    static String showKey(String kind, String show) {
+        String s = show == null ? "" : show.toLowerCase(Locale.forLanguageTag("tr")).replaceAll("[^\\p{L}\\p{N}]+", " ").trim();
+        return kind + "|" + s;
+    }
+}
