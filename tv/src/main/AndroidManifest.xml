@@ -7,6 +7,9 @@
 
     <!-- Sedir Launcher reads the "continue watching" shelf through ShareProvider; only apps signed with the same key -->
     <permission android:name="com.zapla.tv.permission.SHARE" android:protectionLevel="signature" />
+    <!-- Declaring a permission does not grant it to the declaring app: Zapla TV must request it too, or Sedir's
+         theme provider (protected by it) refuses the "Send theme to Sedir" transfer. -->
+    <uses-permission android:name="com.zapla.tv.permission.SHARE" />
 
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
