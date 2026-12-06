@@ -18,6 +18,8 @@ import org.json.JSONObject;
 
 import java.io.BufferedInputStream;
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileOutputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.ServerSocket;
@@ -42,6 +44,10 @@ import java.util.concurrent.Executors;
 public class CastService extends Service {
     static final int PORT = 8686;
     private static final String TAG = "Zapla";
+    private static final String SEDIR_PKG = "app.sedir.home";
+    private static final android.net.Uri SEDIR_THEME = android.net.Uri.parse("content://app.sedir.home.theme");
+    private static final long THEME_MAX_BYTES = 30_000_000L;
+    private static final Object THEME_LOCK = new Object();
 
     private final Handler main = new Handler(Looper.getMainLooper());
     private ExecutorService pool;
@@ -161,16 +167,23 @@ public class CastService extends Service {
             String[] parts = requestLine.split(" ");
             if (parts.length < 2) return;
             String method = parts[0], path = parts[1];
-            int len = 0;
+            long len = 0;
             String line, token = "";
             while ((line = readLine(in)) != null && !line.isEmpty()) {
                 int c = line.indexOf(':');
                 if (c <= 0) continue;
                 String k = line.substring(0, c).trim();
-                if (k.equalsIgnoreCase("content-length")) len = Integer.parseInt(line.substring(c + 1).trim());
+                if (k.equalsIgnoreCase("content-length")) {
+                    try { len = Long.parseLong(line.substring(c + 1).trim()); } catch (Exception ignored) { len = -1; }
+                }
                 if (k.equalsIgnoreCase("x-zapla-token") || k.equalsIgnoreCase("x-sedir-token") || k.equalsIgnoreCase("x-egemen-token")) token = line.substring(c + 1).trim();
             }
-            byte[] body = new byte[Math.min(len, 1 << 20)];
+            if (method.equals("POST") && path.startsWith("/theme")) {
+                handleTheme(sock, in, len, token);
+                return;
+            }
+            int cap = len <= 0 ? 0 : (int) Math.min(len, 1L << 20);
+            byte[] body = new byte[cap];
             int off = 0;
             while (off < body.length) {
                 int r = in.read(body, off, body.length - off);
@@ -186,7 +199,7 @@ public class CastService extends Service {
                 respondPage(sock.getOutputStream());   // bilgisayardan gönderme sayfası (tarayıcıda açılır)
                 return;
             }
-            else if (path.startsWith("/info")) res = new JSONObject().put("name", deviceName(this)).put("v", 4).put("remote", true).put("keyboard", TypeService.ready()).put("tmdb", Tmdb.enabled(this)).put("pairing", true).put("ready", canOpenPlayer());
+            else if (path.startsWith("/info")) res = new JSONObject().put("name", deviceName(this)).put("v", 4).put("remote", true).put("keyboard", TypeService.ready()).put("tmdb", Tmdb.enabled(this)).put("pairing", true).put("ready", canOpenPlayer()).put("sedir", sedirInstalled());
             else if (path.startsWith("/pair/start")) res = pairStart();
             else if (path.startsWith("/pair/confirm") && method.equals("POST")) res = pairConfirm(new JSONObject(bodyStr));
             else if (!trusted(token)) { code = 401; res = new JSONObject().put("error", L.t("eşleştirme gerekli", "pairing needed")).put("pair", true); }
@@ -225,6 +238,90 @@ public class CastService extends Service {
             respond(sock.getOutputStream(), code, res.toString());
         } catch (Exception e) {
             Log.w(TAG, "istek hatası", e);
+        }
+    }
+
+    private boolean sedirInstalled() {
+        try { getPackageManager().getPackageInfo(SEDIR_PKG, 0); return true; }
+        catch (Exception ignored) { return false; }
+    }
+
+    /** Drains up to limit bytes of an unread request body so closing the socket does not send TCP RST. */
+    private static void drain(InputStream in, long len, long limit) {
+        if (len <= 0 || len > limit) return;
+        try {
+            byte[] buf = new byte[8192];
+            long left = len;
+            while (left > 0) {
+                int r = in.read(buf, 0, (int) Math.min(buf.length, left));
+                if (r < 0) break;
+                left -= r;
+            }
+        } catch (Exception ignored) { }
+    }
+
+    private static void respondAndFinish(Socket sock, InputStream in, long contentLen, int code, JSONObject body) throws Exception {
+        drain(in, contentLen, 1 << 20);
+        respond(sock.getOutputStream(), code, body.toString());
+        try { sock.shutdownOutput(); } catch (Exception ignored) { }
+    }
+
+    /** Streams a .sedirtema upload up to 30 MB and hands it to Sedir Launcher's protected provider. */
+    private void handleTheme(Socket sock, InputStream in, long contentLen, String token) throws Exception {
+        if (!trusted(token)) {
+            respondAndFinish(sock, in, contentLen, 401, new JSONObject().put("ok", false).put("error", L.t("eşleştirme gerekli", "pairing needed")).put("pair", true));
+            return;
+        }
+        if (!sedirInstalled()) {
+            respondAndFinish(sock, in, contentLen, 404, new JSONObject().put("ok", false).put("error", L.t("TV'de Sedir Launcher kurulu değil", "Sedir Launcher is not installed on the TV")));
+            return;
+        }
+        if (contentLen <= 0) {
+            respondAndFinish(sock, in, contentLen, 400, new JSONObject().put("ok", false).put("error", L.t("Tema dosyası boş", "Theme file is empty")));
+            return;
+        }
+        if (contentLen > THEME_MAX_BYTES) {
+            respondAndFinish(sock, in, contentLen, 413, new JSONObject().put("ok", false).put("error", L.t("Tema 30 MB sınırını aşıyor", "Theme exceeds the 30 MB limit")));
+            return;
+        }
+        sock.setSoTimeout(30_000);
+        synchronized (THEME_LOCK) {
+            File tmp = new File(getCacheDir(), "incoming-theme.sedirtema");
+            try {
+                long remaining = contentLen;
+                byte[] buf = new byte[16384];
+                try (FileOutputStream out = new FileOutputStream(tmp)) {
+                    while (remaining > 0) {
+                        int want = (int) Math.min(buf.length, remaining);
+                        int r = in.read(buf, 0, want);
+                        if (r < 0) break;
+                        out.write(buf, 0, r);
+                        remaining -= r;
+                    }
+                }
+                if (remaining > 0) {
+                    respond(sock.getOutputStream(), 400, new JSONObject().put("ok", false).put("error", L.t("Tema aktarımı yarım kaldı", "Theme transfer was incomplete")).toString());
+                    return;
+                }
+                android.os.Bundle args = new android.os.Bundle();
+                android.os.Bundle res;
+                try (android.os.ParcelFileDescriptor pfd = android.os.ParcelFileDescriptor.open(tmp, android.os.ParcelFileDescriptor.MODE_READ_ONLY)) {
+                    args.putParcelable("zip", pfd);
+                    res = getContentResolver().call(SEDIR_THEME, "install", null, args);
+                }
+                if (res == null) {
+                    respond(sock.getOutputStream(), 500, new JSONObject().put("ok", false).put("error", L.t("Sedir yanıt vermedi (Sedir sürümü eski olabilir)", "Sedir did not respond (Sedir may need an update)")).toString());
+                    return;
+                }
+                if (res.getBoolean("ok")) {
+                    respond(sock.getOutputStream(), 200, new JSONObject().put("ok", true).put("id", res.getString("id", "")).put("name", res.getString("name", "")).toString());
+                } else {
+                    respond(sock.getOutputStream(), 400, new JSONObject().put("ok", false).put("error", res.getString("error", L.t("Tema yüklenemedi", "Theme install failed"))).toString());
+                }
+            } finally {
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+            }
         }
     }
 

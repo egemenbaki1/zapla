@@ -39,4 +39,5 @@ apply from: rootProject.file('signing.gradle')
 dependencies {
     // gömülü çerçevelere (iframe) betik ekleyip video listelerini yakalamak için
     implementation 'androidx.webkit:webkit:1.11.0'
+    testImplementation 'junit:junit:4.13.2'
 }
