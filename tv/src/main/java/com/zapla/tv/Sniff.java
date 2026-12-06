@@ -86,13 +86,19 @@ final class Sniff {
         });
     }
 
+    /** Ana listedeki en yüksek dikey çözünürlük (RESOLUTION=WxH içindeki H); yoksa 0. */
+    static int maxResolution(String t) {
+        java.util.regex.Matcher m = Pattern.compile("RESOLUTION=\\d+x(\\d{1,5})").matcher(t);
+        int best = 0;
+        while (m.find()) best = Math.max(best, Integer.parseInt(m.group(1)));
+        return best;
+    }
+
     /** Liste metninden türü (ana liste / tek kalite / ses) ve süreyi çıkarır. */
     private void classifyText(Video v, String t, boolean truncated, boolean siblings) {
                 if (t.contains("#EXT-X-STREAM-INF")) {
                     v.kind = "master";
-                    java.util.regex.Matcher m = Pattern.compile("RESOLUTION=\\d+x(\\d+)").matcher(t);
-                    int best = 0;
-                    while (m.find()) best = Math.max(best, Integer.parseInt(m.group(1)));
+                    int best = maxResolution(t);
                     int variants = t.split("#EXT-X-STREAM-INF", -1).length - 1;
                     v.detail = (best > 0 ? L.t("en fazla " + best + "p", "up to " + best + "p") : variants + L.t(" kalite", " qualities")) + (t.contains("TYPE=AUDIO") ? L.t(" · ayrı ses", " · separate audio") : "");
                 } else if (t.contains("#EXTINF")) {
@@ -123,7 +129,10 @@ final class Sniff {
         videos.add(v);
         if (text != null && !text.isEmpty()) {
             io.execute(() -> {
-                classifyText(v, text, false, !url.contains("/p/"));   // telefondan sunulan (blob) listede kardeş arama yok
+                try {
+                    classifyText(v, text, false, !url.contains("/p/"));   // telefondan sunulan (blob) listede kardeş arama yok
+                } catch (Exception ignored) {   // bozuk liste iş parçacığını öldürüp uygulamayı çökertmesin
+                }
                 OnChange cb = onChange;
                 if (cb != null) cb.changed();
             });

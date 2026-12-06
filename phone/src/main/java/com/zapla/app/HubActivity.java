@@ -898,6 +898,7 @@ public class HubActivity extends Activity implements Tv.Listener {
         if (!tv.connected()) { toast(t("Oynatıcı bulunamadı", "Player not found")); return; }
         tv.pairStart((r, e) -> {
             if (e != null) { toast(t("TV'ye ulaşılamadı", "Could not reach the TV")); return; }
+            if (Sheet.gone(this)) return;   // yanıt gelene kadar ekran kapandıysa pencere açılmaz (BadTokenException)
             EditText pin = input(this, "0000");
             pin.setInputType(InputType.TYPE_CLASS_NUMBER);
             FrameLayout box = new FrameLayout(this);

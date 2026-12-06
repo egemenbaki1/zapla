@@ -34,6 +34,9 @@ final class Sheet {
         Row tag(String t) { tag = t; return this; }
     }
 
+    /** Ekran kapanıyor ya da kapandıysa true: o zaman pencere gösterilmez. */
+    static boolean gone(Activity a) { return a.isFinishing() || a.isDestroyed(); }
+
     private static Dialog base(Activity a, LinearLayout body) {
         Dialog d = new Dialog(a);
         d.requestWindowFeature(Window.FEATURE_NO_TITLE);
@@ -85,6 +88,7 @@ final class Sheet {
 
     /** Seçim listesi. Bir satıra dokununca sayfa kapanır ve satırın işi çalışır. */
     static Dialog list(Activity a, String title, String message, List<Row> rows) {
+        if (gone(a)) return null;   // kapanmış ekranda gösterilen pencere BadTokenException ile çöker
         LinearLayout col = header(a, title, message);
         LinearLayout list = new LinearLayout(a);
         list.setOrientation(LinearLayout.VERTICAL);
@@ -143,6 +147,7 @@ final class Sheet {
 
     /** Kısa bilgi: başlık, açıklama ve tek bir tuş. */
     static Dialog message(Activity a, String title, String message, String ok) {
+        if (gone(a)) return null;   // kapanmış ekranda gösterilen pencere BadTokenException ile çöker
         LinearLayout col = header(a, title, message);
         Dialog d = base(a, col);
         col.addView(button(a, ok, true, v -> d.dismiss()));
@@ -153,6 +158,7 @@ final class Sheet {
     /** Metin girişi (eşleştirme kodu, IP adresi). */
     static Dialog input(Activity a, String title, String message, String hint, int inputType, String prefill,
                         String ok, Input done, Runnable cancelled) {
+        if (gone(a)) return null;   // kapanmış ekranda gösterilen pencere BadTokenException ile çöker
         LinearLayout col = header(a, title, message);
         EditText e = new EditText(a);
         e.setHint(hint);
