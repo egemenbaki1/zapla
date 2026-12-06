@@ -139,7 +139,7 @@ public class ReadyActivity extends Activity {
     private String focusedId;
     private Grabber grabber;
     private int loadSeq;
-    private boolean openingSettings, exiting;
+    private boolean openingSettings, exiting, suppressNavFocus, pendingContentFocus;
     /** Oynatıcı / dizi ekranı buradan açıldı: Geri ile bu ekrana dönülsün diye kapanma. */
     private boolean internalLaunch;
 
@@ -242,7 +242,7 @@ public class ReadyActivity extends Activity {
             t.setDefaultFocusHighlightEnabled(false);
             t.setOnFocusChangeListener((v, has) -> {
                 styleNav();
-                if (has && idx != S_EXIT && idx != section) selectSection(idx, false);
+                if (!suppressNavFocus && has && idx != S_EXIT && idx != section) selectSection(idx, false);
                 if (has) showSectionInfo();
             });
             t.setOnClickListener(v -> {
@@ -512,8 +512,7 @@ public class ReadyActivity extends Activity {
             if (tag != null && (tag.isEmpty() || Lang.translated(tag))) { Lang.set(this, tag); return; }
         }
         if (i != null && "com.zapla.tv.CATALOG".equals(i.getAction())) {
-            String kind = i.getStringExtra("kind");
-            selectSection(TitleParser.SERIES.equals(kind) ? S_SERIES : kind != null ? S_FILMS : S_HOME, true);
+            selectSection(sectionForKind(i.getStringExtra("kind")), true);
             return;
         }
         if (i != null && ACTION_OPEN.equals(i.getAction())) {
@@ -609,7 +608,12 @@ public class ReadyActivity extends Activity {
         if (firstResume) {
             firstResume = false;
             // Açılışta odak menüde; kaldığı kart hatırlanıyorsa rebuild() oraya götürür
-            navItems.get(section).post(() -> { if (getCurrentFocus() == null || focusedId == null) navItems.get(section).requestFocus(); });
+            if (!pendingContentFocus) {
+                navItems.get(section).post(() -> {
+                    if (getCurrentFocus() == null || (focusedId == null && !inNav(getCurrentFocus())))
+                        navItems.get(section).requestFocus();
+                });
+            }
         }
     }
 
@@ -646,16 +650,23 @@ public class ReadyActivity extends Activity {
         return super.dispatchKeyEvent(e);
     }
 
+    /** Maps a CATALOG intent's "kind" extra to a section index. */
+    static int sectionForKind(String kind) {
+        if (TitleParser.SERIES.equals(kind)) return S_SERIES;
+        if (TitleParser.FILM.equals(kind) || TitleParser.OTHER.equals(kind)) return S_FILMS;
+        return S_HOME;
+    }
+
     /** Menüden sağa: seçili bölümün ilk kartı (yoksa ilk düğme). */
     private void focusContent() {
-        if (section == S_CONNECT) {
-            View b = firstFocusable(connectPanel);
-            if (b != null) b.requestFocus();
-            return;
+        View target = null;
+        if (section == S_CONNECT) target = firstFocusable(connectPanel);
+        else {
+            target = focusedId != null ? rails.findViewWithTag(focusedId) : null;
+            if (target == null) target = firstFocusable(rails);
         }
-        View card = focusedId != null ? rails.findViewWithTag(focusedId) : null;
-        if (card == null) card = firstFocusable(rails);
-        if (card != null) card.requestFocus();
+        if (target != null) target.requestFocus();
+        else if (section >= 0 && section < navItems.size()) navItems.get(section).requestFocus();
     }
 
     private static View firstFocusable(ViewGroup g) {
@@ -671,9 +682,17 @@ public class ReadyActivity extends Activity {
     private void selectSection(int s, boolean focus) {
         section = s;
         focusedId = null;
+        pendingContentFocus = focus;
         styleNav();
         rebuild();
-        if (focus) focusContent();
+        if (focus) {
+            if (s >= 0 && s < navItems.size()) navItems.get(s).requestFocus();
+            rails.post(() -> {
+                if (!pendingContentFocus) return;
+                pendingContentFocus = false;
+                focusContent();
+            });
+        }
     }
 
     // ------------------------------------------------------------------ çıkış
@@ -757,32 +776,48 @@ public class ReadyActivity extends Activity {
         boolean focusOnButtons = focused != null && focused.getParent() == buttons;
         String keep = focusedId;
         boolean focusInNav = focused != null ? inNav(focused) : keep == null;   // nothing focused yet (back from a screen): go back to the card
-        rails.removeAllViews();
-        posterViews.clear();
-        byId.clear();
-        String[] TITLES = titles();
-        sectionTitle.setText(TITLES[Math.min(section, TITLES.length - 1)]);
-        connectPanel.setVisibility(section == S_CONNECT ? View.VISIBLE : View.GONE);
-        railScroll.setVisibility(section == S_CONNECT ? View.GONE : View.VISIBLE);
-        switch (section) {
-            case S_HOME:
-                addRail(L.t("İzlemeye devam et", "Continue watching"), cont);
-                addRail(L.t("Sıradaki bölümler", "Next episodes"), nextEps);
-                addRail(L.t("Dizilerim", "My series"), seriesEntries());
-                addRail(L.t("Favoriler", "Favourites"), favs);
-                addRail(L.t("Bilgisayarım", "My computer"), pcEntries);
-                addRail(L.t("Son izlenenler", "Recently watched"), done.size() > 12 ? done.subList(0, 12) : done);
-                break;
-            case S_SERIES:
-                addRail(L.t("Dizilerim", "My series"), seriesEntries());
-                addRail(L.t("Sıradaki bölümler", "Next episodes"), nextEps);
-                break;
-            case S_FILMS: addFilmRails(); break;
-            case S_FAVS: addRail(L.t("Favoriler", "Favourites"), favs); break;
-            case S_DONE: addRail(L.t("İzlenenler", "Watched"), done); break;
-            case S_CONNECT: buildConnect(); break;
+        boolean focusInRails = focused != null && !focusOnButtons && !focusInNav;
+        boolean wasSuppress = suppressNavFocus;
+        suppressNavFocus = true;
+        if (focusInRails) {
+            // Removing the focused card from rails must not drop focus onto navItems.get(0) and revert section to Home
+            nav.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
+            buttons.setDescendantFocusability(ViewGroup.FOCUS_BLOCK_DESCENDANTS);
         }
-        if (byId.isEmpty() && section != S_CONNECT) addEmpty();
+        try {
+            rails.removeAllViews();
+            posterViews.clear();
+            byId.clear();
+            String[] TITLES = titles();
+            sectionTitle.setText(TITLES[Math.min(section, TITLES.length - 1)]);
+            connectPanel.setVisibility(section == S_CONNECT ? View.VISIBLE : View.GONE);
+            railScroll.setVisibility(section == S_CONNECT ? View.GONE : View.VISIBLE);
+            switch (section) {
+                case S_HOME:
+                    addRail(L.t("İzlemeye devam et", "Continue watching"), cont);
+                    addRail(L.t("Sıradaki bölümler", "Next episodes"), nextEps);
+                    addRail(L.t("Dizilerim", "My series"), seriesEntries());
+                    addRail(L.t("Favoriler", "Favourites"), favs);
+                    addRail(L.t("Bilgisayarım", "My computer"), pcEntries);
+                    addRail(L.t("Son izlenenler", "Recently watched"), done.size() > 12 ? done.subList(0, 12) : done);
+                    break;
+                case S_SERIES:
+                    addRail(L.t("Dizilerim", "My series"), seriesEntries());
+                    addRail(L.t("Sıradaki bölümler", "Next episodes"), nextEps);
+                    break;
+                case S_FILMS: addFilmRails(); break;
+                case S_FAVS: addRail(L.t("Favoriler", "Favourites"), favs); break;
+                case S_DONE: addRail(L.t("İzlenenler", "Watched"), done); break;
+                case S_CONNECT: buildConnect(); break;
+            }
+            if (byId.isEmpty() && section != S_CONNECT) addEmpty();
+        } finally {
+            if (focusInRails) {
+                nav.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+                buttons.setDescendantFocusability(ViewGroup.FOCUS_AFTER_DESCENDANTS);
+            }
+            suppressNavFocus = wasSuppress;
+        }
 
         if (pendingSeries != null) {
             for (Entry n : nextEps) {
@@ -797,9 +832,17 @@ public class ReadyActivity extends Activity {
         Entry target = keep != null ? byId.get(keep) : null;
         if (target != null) showHero(target);
         else if (focusInNav || byId.isEmpty()) showSectionInfo();
-        if (focusOnButtons || focusInNav || target == null) return;
+        if (focusOnButtons || focusInNav || pendingContentFocus) return;
+        if (target == null) {
+            if (focusInRails && section >= 0 && section < navItems.size()) navItems.get(section).requestFocus();
+            return;
+        }
         final String tid = target.id();
-        rails.post(() -> { View card = rails.findViewWithTag(tid); if (card != null) card.requestFocus(); });
+        rails.post(() -> {
+            View card = rails.findViewWithTag(tid);
+            if (card != null) card.requestFocus();
+            else if (section >= 0 && section < navItems.size()) navItems.get(section).requestFocus();
+        });
     }
 
     /** Films and other videos from the title index: unfinished first, then by genre (TMDB) or all, then the rest. */
