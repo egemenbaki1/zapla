@@ -192,7 +192,28 @@ public class ReadyActivity extends Activity {
         buildDialog();
 
         setContentView(root);
+        restorePlace();
         handleResume(getIntent());
+    }
+
+    // ------------------------------------------------------------------ yer hafızası
+    /** Leaving Zapla closes this screen; the section and the card in focus are kept so coming back lands there. */
+    private static final long PLACE_TTL = 12 * 60 * 60 * 1000L;
+
+    private void savePlace() {
+        getSharedPreferences("place", MODE_PRIVATE).edit()
+                .putInt("section", section).putString("focus", focusedId)
+                .putLong("at", exiting ? 0 : System.currentTimeMillis()).apply();   // "Çıkış" starts fresh next time
+    }
+
+    private void restorePlace() {
+        android.content.SharedPreferences sp = getSharedPreferences("place", MODE_PRIVATE);
+        if (System.currentTimeMillis() - sp.getLong("at", 0) > PLACE_TTL) return;
+        int s = sp.getInt("section", S_HOME);
+        if (s < 0 || s >= navItems.size()) return;
+        section = s;
+        focusedId = sp.getString("focus", null);
+        styleNav();
     }
 
     // ------------------------------------------------------------------ yerleşim
@@ -562,7 +583,7 @@ public class ReadyActivity extends Activity {
         CastService.pairListener = null;
         grabber.cancel();
         hideLoading();
-        if (!openingSettings && !internalLaunch && !isFinishing() && !isChangingConfigurations()) finish();   // not while recreating for a language change
+        if (!openingSettings && !internalLaunch && !isFinishing() && !isChangingConfigurations()) { savePlace(); finish(); }   // not while recreating for a language change
         if (!openingSettings && !internalLaunch && !exiting) CastService.idle(this);
         openingSettings = false;
     }
@@ -587,8 +608,8 @@ public class ReadyActivity extends Activity {
         refreshInBackground();
         if (firstResume) {
             firstResume = false;
-            // Açılışta odak menüde: uygulamanın merkezi bir içerik değil, ana sayfa
-            navItems.get(section).post(() -> navItems.get(section).requestFocus());
+            // Açılışta odak menüde; kaldığı kart hatırlanıyorsa rebuild() oraya götürür
+            navItems.get(section).post(() -> { if (getCurrentFocus() == null || focusedId == null) navItems.get(section).requestFocus(); });
         }
     }
 
@@ -734,8 +755,8 @@ public class ReadyActivity extends Activity {
 
         View focused = getCurrentFocus();
         boolean focusOnButtons = focused != null && focused.getParent() == buttons;
-        boolean focusInNav = focused == null || inNav(focused);
         String keep = focusedId;
+        boolean focusInNav = focused != null ? inNav(focused) : keep == null;   // nothing focused yet (back from a screen): go back to the card
         rails.removeAllViews();
         posterViews.clear();
         byId.clear();
