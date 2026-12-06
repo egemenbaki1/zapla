@@ -69,7 +69,7 @@ public class ReadyActivity extends Activity {
     private static final class Entry {
         String kind, page, title, key, seriesKey;
         long pos, dur;
-        boolean done;
+        boolean done, started;
         JSONObject history, extras;
         Library.Name name;
 
@@ -976,6 +976,7 @@ public class ReadyActivity extends Activity {
             e.pos = seen;
             e.dur = eps.size();
             e.done = t == null && !eps.isEmpty();
+            e.started = seen > 0 || pr.latest != null || !pr.byPath.isEmpty();
             e.title = t == null ? "" : t.season + "x" + t.number;
             out.add(e);
         }
@@ -1095,11 +1096,28 @@ public class ReadyActivity extends Activity {
         return card;
     }
 
+    static String seriesBadgeText(boolean done, long seen, long total, boolean started, String nextLabel) {
+        if (done) return L.t("TÜMÜ İZLENDİ ✓", "ALL WATCHED ✓");
+        String next = (nextLabel == null || nextLabel.isEmpty()) ? "1x1" : nextLabel;
+        if (seen == 0 && !started) return L.t("BAŞLA · " + next, "START · " + next);
+        if (seen == 0) return L.t("DEVAM ET · " + next, "RESUME · " + next);
+        return seen + "/" + total + L.t(" · SIRADAKİ ", " · NEXT ") + next;
+    }
+
+    static String seriesMetaText(boolean done, long seen, long total, boolean started, String nextLabel) {
+        if (done) return L.t("tüm bölümler izlendi", "all episodes watched");
+        if (seen == 0 && !started) return L.t("henüz izlenmedi", "not started yet");
+        if (seen == 0) {
+            String next = (nextLabel == null || nextLabel.isEmpty()) ? "1x1" : nextLabel;
+            return L.t("izleniyor · " + next, "watching · " + next);
+        }
+        return seen + " / " + total + L.t(" bölüm izlendi", " episodes watched");
+    }
+
     private View footer(Entry e) {
         if (e.kind.equals(SERIES)) {
-            if (e.done) return badge(L.t("TÜMÜ İZLENDİ ✓", "ALL WATCHED ✓"), Ui.GREEN);
-            if (e.pos == 0) return badge(L.t("BAŞLA · 1x1", "START · 1x1"), Ui.INK_DIM);
-            return badge(e.pos + "/" + e.dur + L.t(" · SIRADAKİ ", " · NEXT ") + e.title, Ui.RED);
+            int color = e.done ? Ui.GREEN : (e.pos == 0 && !e.started ? Ui.INK_DIM : Ui.RED);
+            return badge(seriesBadgeText(e.done, e.pos, e.dur, e.started, e.title), color);
         }
         if (e.kind.equals(NEXT)) return badge(L.t("YENİ BÖLÜM", "NEW EPISODE"), Ui.RED);
         if (e.done) return badge(L.t("İZLENDİ ✓", "WATCHED ✓"), Ui.GREEN);
@@ -1141,7 +1159,7 @@ public class ReadyActivity extends Activity {
         infoEpisode.setText(e.name.episode);
         infoEpisode.setVisibility(e.name.episode.isEmpty() ? View.GONE : View.VISIBLE);
         String host = Library.host(e.page);
-        if (series) infoMeta.setText(host + "   ·   " + (e.done ? L.t("tüm bölümler izlendi", "all episodes watched") : e.pos == 0 ? L.t("henüz izlenmedi", "not started yet") : e.pos + " / " + e.dur + L.t(" bölüm izlendi", " episodes watched")));
+        if (series) infoMeta.setText(host + "   ·   " + seriesMetaText(e.done, e.pos, e.dur, e.started, e.title));
         else infoMeta.setText(host + (e.dur > 0 ? "   ·   " + History.time(e.dur) : ""));
         boolean bar = partial || (series && e.pos > 0 && !e.done);
         infoProgress.setVisibility(bar ? View.VISIBLE : View.GONE);
