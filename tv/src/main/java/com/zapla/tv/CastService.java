@@ -308,6 +308,11 @@ public class CastService extends Service {
                 try (android.os.ParcelFileDescriptor pfd = android.os.ParcelFileDescriptor.open(tmp, android.os.ParcelFileDescriptor.MODE_READ_ONLY)) {
                     args.putParcelable("zip", pfd);
                     res = getContentResolver().call(SEDIR_THEME, "install", null, args);
+                } catch (SecurityException | IllegalArgumentException e) {
+                    // Old Sedir without the provider, or an app signed with another key: answer instead of dropping the socket
+                    Log.w("Zapla", "theme provider refused", e);
+                    respond(sock.getOutputStream(), 500, new JSONObject().put("ok", false).put("error", L.t("Sedir temayı kabul etmedi (Sedir güncel değil ya da farklı imzalı)", "Sedir refused the theme (Sedir is outdated or signed differently)")).toString());
+                    return;
                 }
                 if (res == null) {
                     respond(sock.getOutputStream(), 500, new JSONObject().put("ok", false).put("error", L.t("Sedir yanıt vermedi (Sedir sürümü eski olabilir)", "Sedir did not respond (Sedir may need an update)")).toString());
