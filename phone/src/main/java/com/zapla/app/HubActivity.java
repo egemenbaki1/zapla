@@ -43,7 +43,7 @@ import static com.zapla.app.Hifi.*;
  * The now-playing strip sits in the same place on every tab.
  */
 public class HubActivity extends Activity implements Tv.Listener {
-    private static final int REQ_APKS = 42;
+    private static final int REQ_APKS = 42, REQ_THEME = 43;
     private static final int TABS = 3;
 
     private final Handler ui = new Handler(Looper.getMainLooper());
@@ -680,8 +680,8 @@ public class HubActivity extends Activity implements Tv.Listener {
     }
 
     // ================================================================== 4) SETTINGS
-    private TextView playerPairText, installMsg;
-    private boolean installing;
+    private TextView playerPairText, installMsg, themeMsg;
+    private boolean installing, themeSending;
     private View playerLamp;
     /** False once the player answers 401; true again after a good answer. */
     private boolean paired = true;
@@ -724,6 +724,12 @@ public class HubActivity extends Activity implements Tv.Listener {
                 });
             } catch (Exception ignored) { }
         })));
+
+        col.addView(heading(this, t("Sedir teması", "Sedir theme")));
+        themeMsg = note(this, t(".sedirtema dosyasını TV'deki Sedir Launcher'a gönderir (en çok 30 MB, video en çok 20 MB).",
+                "Sends a .sedirtema file to Sedir Launcher on the TV (max 30 MB, video max 20 MB)."));
+        col.addView(themeMsg);
+        col.addView(row(this, Hifi.key(this, R.drawable.i_plus, t("Sedir'e tema gönder", "Send theme to Sedir"), false, v -> pickTheme())));
 
         col.addView(heading(this, t("TV'ye kur", "Install on TV")));
         installMsg = note(this, t("Zapla TV'yi bu telefondan TV'ye kurar. TV'de Ayarlar › Cihaz Tercihleri › Geliştirici seçenekleri › USB hata ayıklama açık olmalı.",
@@ -812,6 +818,74 @@ public class HubActivity extends Activity implements Tv.Listener {
         };
     }
 
+    private void pickTheme() {
+        if (themeSending) { toast(t("Tema gönderiliyor", "Sending theme")); return; }
+        if (!tv.connected()) { toast(t("Zapla TV bulunamadı", "Zapla TV not found")); return; }
+        Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
+        try { startActivityForResult(i, REQ_THEME); } catch (Exception e) { toast(t("Dosya seçici açılamadı", "Could not open the file picker")); }
+    }
+
+    private void sendTheme(Uri uri) {
+        if (!tv.connected()) { toast(t("Zapla TV bulunamadı", "Zapla TV not found")); return; }
+        themeSending = true;
+        final boolean tr = Lang.current(this).startsWith("tr");
+        if (themeMsg != null) themeMsg.setText(t("Tema dosyası kontrol ediliyor…", "Checking the theme file…"));
+        new Thread(() -> {
+            java.io.File tmp = new java.io.File(getCacheDir(), "send-theme.sedirtema");
+            try {
+                long copied = 0;
+                try (java.io.InputStream in = getContentResolver().openInputStream(uri);
+                     java.io.FileOutputStream out = new java.io.FileOutputStream(tmp)) {
+                    if (in == null) throw new ThemeCheck.Invalid(tr ? "Dosya açılamadı" : "Could not open the file");
+                    byte[] buf = new byte[16384];
+                    int n;
+                    while ((n = in.read(buf)) > 0) {
+                        copied += n;
+                        if (copied > ThemeCheck.MAX_TOTAL) {
+                            throw new ThemeCheck.Invalid(tr ? "Tema 30 MB sınırını aşıyor" : "Theme exceeds the 30 MB limit");
+                        }
+                        out.write(buf, 0, n);
+                    }
+                }
+                try (java.io.FileInputStream checkIn = new java.io.FileInputStream(tmp)) {
+                    ThemeCheck.check(checkIn, copied, tr);
+                }
+                ui.post(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (themeMsg != null) themeMsg.setText(t("TV'ye gönderiliyor…", "Sending to TV…"));
+                });
+                tv.postFile("/theme", tmp, "application/octet-stream", (r, e) -> {
+                    //noinspection ResultOfMethodCallIgnored
+                    tmp.delete();
+                    if (isFinishing() || isDestroyed()) return;
+                    themeSending = false;
+                    if (e != null) {
+                        String msg = e instanceof Tv.PairingRequired ? t("Önce TV'yi eşleştirin (Ayarlar)", "Pair the TV first (Settings)")
+                                : e instanceof Tv.ServerError ? e.getMessage()
+                                : t("TV'ye ulaşılamadı", "Could not reach the TV");
+                        if (themeMsg != null) themeMsg.setText(msg);
+                        toast(msg);
+                        return;
+                    }
+                    String name = r != null ? r.optString("name", r.optString("id", "")) : "";
+                    String okMsg = name.isEmpty() ? t("Tema TV'ye kuruldu", "Theme installed on TV") : t("Kuruldu: ", "Installed: ") + name;
+                    if (themeMsg != null) themeMsg.setText(okMsg);
+                    toast(okMsg);
+                });
+            } catch (Exception e) {
+                //noinspection ResultOfMethodCallIgnored
+                tmp.delete();
+                String msg = e instanceof ThemeCheck.Invalid ? e.getMessage() : t("Dosya okunamadı", "Could not read the file");
+                ui.post(() -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    themeSending = false;
+                    if (themeMsg != null) themeMsg.setText(msg);
+                    toast(msg);
+                });
+            }
+        }, "theme-send").start();
+    }
+
     private void pickApks() {
         if (installing) { toast(t("Kurulum sürüyor", "Installation in progress")); return; }
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE)
@@ -852,11 +926,16 @@ public class HubActivity extends Activity implements Tv.Listener {
         loadSettings();
     }
 
-    // ---- APK picker result
+    // ---- picker results
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
-        if (req != REQ_APKS || res != RESULT_OK || data == null) return;
+        if (res != RESULT_OK || data == null) return;
+        if (req == REQ_THEME) {
+            if (data.getData() != null) sendTheme(data.getData());
+            return;
+        }
+        if (req != REQ_APKS) return;
         List<Uri> uris = new ArrayList<>();
         if (data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
         else if (data.getData() != null) uris.add(data.getData());

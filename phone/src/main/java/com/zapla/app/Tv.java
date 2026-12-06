@@ -11,6 +11,8 @@ import android.os.Looper;
 import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
+import java.io.FileInputStream;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.net.HttpURLConnection;
@@ -170,6 +172,51 @@ final class Tv {
         });
     }
 
+    /** Streams a file from disk (e.g. a .sedirtema theme up to 30 MB) without loading it into memory. */
+    void postFile(String path, File file, String type, Result r) {
+        final String h = host;
+        io.execute(() -> {
+            JSONObject res = null; Exception err = null;
+            HttpURLConnection c = null;
+            try {
+                if (h == null) throw new IllegalStateException(L.s(R.string.tv_not_found));
+                c = (HttpURLConnection) new URL("http://" + h + ":" + PORT + path).openConnection();
+                c.setConnectTimeout(6000);
+                c.setReadTimeout(35000);
+                c.setRequestMethod("POST");
+                c.setDoOutput(true);
+                c.setRequestProperty("Content-Type", type);
+                auth(c, prefs.getString("token", ""));
+                c.setFixedLengthStreamingMode(file.length());
+                byte[] buf = new byte[16384];
+                try (FileInputStream fi = new FileInputStream(file); OutputStream o = c.getOutputStream()) {
+                    int n;
+                    while ((n = fi.read(buf)) > 0) o.write(buf, 0, n);
+                }
+                int status = c.getResponseCode();
+                if (status == 401) throw new PairingRequired();
+                InputStream stream = status >= 400 ? c.getErrorStream() : c.getInputStream();
+                String body = "";
+                if (stream != null) {
+                    try (InputStream in = stream) {
+                        ByteArrayOutputStream out = new ByteArrayOutputStream();
+                        int n;
+                        while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                        body = out.toString("UTF-8");
+                    }
+                }
+                res = body.isEmpty() ? new JSONObject() : new JSONObject(body);
+                if (status >= 400 || !res.optBoolean("ok", true)) {
+                    throw new ServerError(res.optString("error", "HTTP " + status));
+                }
+            } catch (Exception e) { err = e; }
+            finally { if (c != null) c.disconnect(); }
+            final JSONObject fr = res; final Exception fe = err;
+            if (fe instanceof PairingRequired) main.post(listener::onPairingRequired);
+            main.post(() -> r.done(fr, fe));
+        });
+    }
+
     /** TV ekranında kod gösterilmesini ister. */
     void pairStart(Result r) { get("/pair/start", r); }
 
@@ -211,6 +258,11 @@ final class Tv {
 
     /** TV bu telefonu henüz tanımıyor: eşleştirme kodu gerekli. */
     static final class PairingRequired extends Exception { }
+
+    /** TV veya Sedir isteği reddetti (ör. geçersiz tema alanı). */
+    static final class ServerError extends Exception {
+        ServerError(String message) { super(message); }
+    }
 
     /** Sends the pairing token. Older players read it from X-Sedir-Token or X-Egemen-Token, so all three go out. */
     private static void auth(HttpURLConnection c, String tok) {
