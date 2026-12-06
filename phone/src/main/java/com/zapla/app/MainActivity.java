@@ -96,7 +96,7 @@ public class MainActivity extends Activity implements Tv.Listener {
         android.app.Dialog d = Sheet.list(this, L.s(firstRun ? R.string.lang_choose_title : R.string.lang_title), null, rows);
         // Closed without choosing: keep the default language and continue to the welcome note.
         // (Choosing a language reloads the screen, which shows the welcome note itself.)
-        if (firstRun) d.setOnDismissListener(x -> {
+        if (firstRun && d != null) d.setOnDismissListener(x -> {
             Lang.markChosen(this);
             ui.post(() -> { if (!isDestroyed() && !isChangingConfigurations()) firstRun(); });
         });

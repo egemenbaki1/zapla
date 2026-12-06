@@ -1019,13 +1019,14 @@ public class PlayerActivity extends Activity {
             case "toggle": p.setPlayWhenReady(!p.getPlayWhenReady()); break;
             case "play": p.play(); break;
             case "pause": p.pause(); break;
-            case "seek": p.seekTo((long) (value * 1000)); break;
+            case "seek": if (Double.isNaN(value)) return; p.seekTo((long) (value * 1000)); break;
             case "seekby": p.seekTo(Math.max(0, p.getCurrentPosition() + (long) (value * 1000))); break;
             case "audio": select(a, "audio", (int) value); return;
             case "text": select(a, "text", (int) value); return;
             case "video": a.selectVideo((int) value); return;
-            case "speed": speedNow = (float) value; p.setPlaybackSpeed((float) value); a.showNotice(L.t("Hız: ", "Speed: ") + fmt(value) + "x"); return;
-            case "sleep": a.setSleep((int) value); return;
+            case "speed": if (!(value > 0) || value > 4) return;   // 0, eksi, NaN: ExoPlayer IllegalArgumentException
+                speedNow = (float) value; p.setPlaybackSpeed((float) value); a.showNotice(L.t("Hız: ", "Speed: ") + fmt(value) + "x"); return;
+            case "sleep": if (Double.isNaN(value)) return; a.setSleep((int) value); return;
             case "subsize": a.applySubStyle((float) value, -1); return;
             case "subpos": a.applySubStyle(-1, (float) value); return;
             case "subdelay": a.subDelay(value); return;
