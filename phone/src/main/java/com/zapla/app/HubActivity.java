@@ -725,6 +725,16 @@ public class HubActivity extends Activity implements Tv.Listener {
             } catch (Exception ignored) { }
         })));
 
+        col.addView(heading(this, t("Sedir alarmı", "Sedir alarm")));
+        col.addView(note(this, t("Bir şarkı söyle veya YouTube’da Paylaş → Zapla’yı seç. TV’de Alarm → Telefondan seç ile devam et.", "Say a song name or share from YouTube to Zapla. On TV use Alarm → From phone.")));
+        col.addView(row(this, Hifi.key(this, R.drawable.i_plus, t("Sesli şarkı ara", "Voice search for a song"), false, v -> {
+            if (!tv.connected()) { toast(t("Önce TV’ye bağlan", "Connect to the TV first")); return; }
+            try {
+                startActivityForResult(new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, t("Şarkı veya sanatçı", "Song or artist")), 7821);
+            } catch (android.content.ActivityNotFoundException ex) { toast(t("Ses tanıma kullanılamıyor", "Speech recognition unavailable")); }
+        })));
         col.addView(heading(this, t("Sedir teması", "Sedir theme")));
         themeMsg = note(this, t(".sedirtema dosyasını TV'deki Sedir Launcher'a gönderir (en çok 30 MB, video en çok 20 MB).",
                 "Sends a .sedirtema file to Sedir Launcher on the TV (max 30 MB, video max 20 MB)."));
@@ -940,6 +950,21 @@ public class HubActivity extends Activity implements Tv.Listener {
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (res != RESULT_OK || data == null) return;
+        if (req == 7821) {
+            java.util.ArrayList<String> words = data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
+            if (words == null || words.isEmpty() || words.get(0).trim().isEmpty()) return;
+            String query = words.get(0).trim();
+            new android.app.AlertDialog.Builder(this).setTitle(t("TV’ye arama gönder", "Send search to TV")).setMessage(query)
+                .setNegativeButton(android.R.string.cancel, null).setPositiveButton(android.R.string.ok, (d,w) -> {
+                    try {
+                        tv.post("/alarm-song", new org.json.JSONObject().put("query", query), (r,e) -> {
+                            if (e != null) { fail(e); return; }
+                            toast(r != null && r.optBoolean("ok") ? t("TV’de Alarm → Telefondan seç", "On TV use Alarm → From phone") : t("Gönderilemedi", "Could not send"));
+                        });
+                    } catch (org.json.JSONException ignored) { }
+                }).show();
+            return;
+        }
         if (req == REQ_THEME) {
             if (data.getData() != null) sendTheme(data.getData());
             return;

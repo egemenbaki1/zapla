@@ -203,6 +203,26 @@ public class CastService extends Service {
             else if (path.startsWith("/pair/start")) res = pairStart();
             else if (path.startsWith("/pair/confirm") && method.equals("POST")) res = pairConfirm(new JSONObject(bodyStr));
             else if (!trusted(token)) { code = 401; res = new JSONObject().put("error", L.t("eşleştirme gerekli", "pairing needed")).put("pair", true); }
+            else if (path.equals("/alarm-song") && method.equals("POST")) {
+                JSONObject input = new JSONObject(bodyStr);
+                String id = input.optString("id", "");
+                String query = input.optString("query", "").trim();
+                boolean valid = id.matches("[a-zA-Z0-9_-]{11}") && query.isEmpty()
+                        || id.isEmpty() && !query.isEmpty() && query.length() <= 120;
+                boolean ok = false;
+                if (valid && sedirInstalled()) {
+                    android.os.Bundle args = new android.os.Bundle();
+                    args.putString("id", id);
+                    args.putString("query", query);
+                    args.putBoolean("music", input.optBoolean("music"));
+                    try {
+                        android.os.Bundle reply = getContentResolver().call(SEDIR_THEME, "alarm-song", null, args);
+                        ok = reply != null && reply.getBoolean("ok");
+                    } catch (RuntimeException ignored) { }
+                }
+                res = new JSONObject().put("ok", ok);
+                if (!ok) res.put("error", valid ? "sedir_update" : "invalid_song");
+            }
             else if (path.startsWith("/status")) res = PlayerActivity.status();
             else if (path.startsWith("/tracks")) res = PlayerActivity.tracks();
             else if (path.startsWith("/play") && method.equals("POST")) res = play(new JSONObject(bodyStr));

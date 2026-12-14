@@ -62,7 +62,7 @@ final class Subs {
                 }
                 String text = download(url, ua, h);
                 if (text == null) continue;
-                String t = text.replace("﻿", "").trim();
+                String t = text.replace("\uFEFF", "").trim();
                 boolean vtt = t.startsWith("WEBVTT");
                 boolean srt = !vtt && t.contains("-->");
                 if (!vtt && !srt) continue;

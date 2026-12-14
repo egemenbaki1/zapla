@@ -30,6 +30,10 @@ public class LanguageActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::backAction);
+        }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         if (Ui.sans600 == null) Ui.init(this, Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels));
 
@@ -107,9 +111,13 @@ public class LanguageActivity extends Activity {
     }
 
     @Override
-    public void onBackPressed() {
+    // API 26–32 fallback. Android 13+ registers backAction with the platform dispatcher in onCreate.
+    @android.annotation.SuppressLint("GestureBackNavigation")
+    public void onBackPressed() { backAction(); }  // pre-33 navigation
+
+    private void backAction() {
         Lang.markChosen(this);   // keep the current language
-        super.onBackPressed();
+        finish();
     }
 
     @Override
