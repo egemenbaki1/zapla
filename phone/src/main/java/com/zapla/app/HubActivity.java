@@ -818,15 +818,23 @@ public class HubActivity extends Activity implements Tv.Listener {
         };
     }
 
+    private void showThemeAlternative() {
+        String msg = t("Zapla TV bağlı değil. QR destekli Sedir sürümünde TV’den Ayarlar → Telefondan tema yükle seçeneğini açıp telefon kamerasıyla kodu tara.",
+                "Zapla TV is disconnected. On Sedir versions with QR support, open Settings → Import theme from phone on TV and scan the code with your camera.");
+        if (themeMsg != null) themeMsg.setText(msg);
+        new android.app.AlertDialog.Builder(this).setTitle(t("Sedir teması", "Sedir theme"))
+                .setMessage(msg).setPositiveButton(android.R.string.ok, null).show();
+    }
+
     private void pickTheme() {
         if (themeSending) { toast(t("Tema gönderiliyor", "Sending theme")); return; }
-        if (!tv.connected()) { toast(t("Zapla TV bulunamadı", "Zapla TV not found")); return; }
+        if (!tv.connected()) { showThemeAlternative(); return; }
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
         try { startActivityForResult(i, REQ_THEME); } catch (Exception e) { toast(t("Dosya seçici açılamadı", "Could not open the file picker")); }
     }
 
     private void sendTheme(Uri uri) {
-        if (!tv.connected()) { toast(t("Zapla TV bulunamadı", "Zapla TV not found")); return; }
+        if (!tv.connected()) { showThemeAlternative(); return; }
         themeSending = true;
         final boolean tr = Lang.current(this).startsWith("tr");
         if (themeMsg != null) themeMsg.setText(t("Tema dosyası kontrol ediliyor…", "Checking the theme file…"));
