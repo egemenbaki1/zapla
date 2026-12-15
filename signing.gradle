@@ -5,9 +5,18 @@
 //   keyPassword=...
 // Yoksa yayın derlemesi hata ayıklama anahtarıyla imzalanır (yalnızca yerel deneme; mağazaya yüklenemez).
 def props = new Properties()
-def f = rootProject.file('keystore.properties')
+def f = rootProject.file(System.getenv('SEDIR_SIGNING_PROPERTIES') ?: 'keystore.properties')
 if (f.exists()) f.withInputStream { props.load(it) }
 def v = { String k, String env -> props.getProperty(k) ?: System.getenv(env) }
+
+// Distribution builds must never fall back to the developer's debug certificate.
+if (providers.gradleProperty('distribution').orNull == 'true') {
+    def store = v('storeFile', 'SEDIR_STORE_FILE')
+    if (!store || !file(store).isFile() || !v('storePassword', 'SEDIR_STORE_PASSWORD') ||
+            !v('keyAlias', 'SEDIR_KEY_ALIAS') || !v('keyPassword', 'SEDIR_KEY_PASSWORD')) {
+        throw new GradleException('Distribution requires a complete signing configuration.')
+    }
+}
 
 android {
     signingConfigs {

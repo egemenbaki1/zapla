@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.1.0-beta04 — Candidate
+
+- Share an alarm from the phone and navigate back with the system gesture.
+- Find the Sedir QR transfer option even when Zapla TV is disconnected.
+- Include 32-bit and 64-bit ARM playback libraries in the TV package.
+
+Device verification pending. Use matching signed packages for Sedir and Zapla TV.
+
 ## 1.0.0 — 2026-12-06
 
 First public release of **Zapla**, a free and open-source alternative to Web Video Caster.

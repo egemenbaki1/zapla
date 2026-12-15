@@ -2,6 +2,22 @@
 
 Zapla is published as signed APKs on GitHub Releases. There is no store listing, no account and no server.
 
+## Distribution candidates
+
+Use a private signing properties file outside the checkout. Set `SEDIR_SIGNING_PROPERTIES`
+to its absolute path and use an absolute `storeFile` path inside it. Run:
+
+```sh
+./gradlew -Pdistribution=true :phone:testDebugUnitTest :phone:lintDebug :phone:assembleRelease :phone:bundleRelease :tv:testDebugUnitTest :tv:lintDebug :tv:assembleRelease :tv:bundleRelease
+```
+
+Verify each APK with `apksigner verify --verbose --print-certs` against the
+published 1.0.0 certificate SHA-256
+`7465df511b398adf390a50b0af987129125bc6393cdf1b4113949373d811540d`.
+Use APKs for direct installs. Keep AABs separate for store review.
+A test-signed install cannot be updated in place with the distribution APK.
+Do not remove user data to work around a signing mismatch.
+
 ## Every release
 
 1. **Real-device check.**
@@ -12,8 +28,8 @@ Zapla is published as signed APKs on GitHub Releases. There is no store listing,
 2. **Changelog.** Add a `## x.y.z — YYYY-MM-DD` section at the top of `CHANGELOG.md`: what changed, in plain words.
 3. **Tag.** `sh scripts/release.sh x.y.z` runs the unit tests and the release build, bumps `zaplaVersionCode` /
    `zaplaVersionName` in `build.gradle`, commits and tags `vx.y.z`.
-4. **Push.** `git push origin main vx.y.z`. The `build` workflow tests, builds, signs and publishes the release
-   with the APKs, `SHA256SUMS.txt` and the changelog section as notes.
+4. **Push.** `git push origin main vx.y.z`. The `build` workflow tests, builds, signs and drafts the release
+   with the APKs, `SHA256SUMS.txt` and the changelog section as notes. Review the draft and device results before publication.
 
 ## Signing key
 
