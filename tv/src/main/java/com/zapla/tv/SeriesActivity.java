@@ -53,6 +53,10 @@ public class SeriesActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::backAction);
+        }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         if (Ui.sans700 == null) Ui.init(this, Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels));
         series = Catalog.get(this, getIntent().getStringExtra(EXTRA_KEY));
@@ -469,19 +473,24 @@ public class SeriesActivity extends Activity {
     }
 
     @Override
-    public boolean dispatchKeyEvent(KeyEvent e) {
+    // API 26–32 fallback. Android 13+ registers backAction with the platform dispatcher in onCreate.
+    @android.annotation.SuppressLint("GestureBackNavigation")
+    public void onBackPressed() { backAction(); }
+
+    private void backAction() {
         if (loading != null && loading.getVisibility() == View.VISIBLE) {
-            if (e.getKeyCode() == KeyEvent.KEYCODE_BACK && e.getAction() == KeyEvent.ACTION_UP) { grabber.cancel(); hideLoading(); }
-            return true;
+            grabber.cancel();
+            hideLoading();
+            return;
         }
-        // Geri: Zapla ana ekranına (ana ekran arka planda kapanmış olabilir)
-        if (e.getKeyCode() == KeyEvent.KEYCODE_BACK) {
-            if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled()) {
-                startActivity(new Intent(this, ReadyActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
-                finish();
-            }
+        startActivity(new Intent(this, ReadyActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+        finish();
+    }
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent e) {
+        if (loading != null && loading.getVisibility() == View.VISIBLE && !e.isSystem())
             return true;
-        }
         return super.dispatchKeyEvent(e);
     }
 

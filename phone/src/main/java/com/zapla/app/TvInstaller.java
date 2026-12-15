@@ -70,8 +70,8 @@ final class TvInstaller {
                 l.status(t("TV'ye bağlanılıyor…", "Connecting to the TV…"));
                 KeyPair kp = Adb.keys(c);
                 adb = Adb.connect(kp, "zapla-phone@" + Build.MODEL, host, 90_000, () -> l.status(t(
-                        "TV ekranında \"USB hata ayıklamaya izin verilsin mi?\" sorusu çıktı. \"Bu bilgisayardan her zaman izin ver\"i işaretleyip İzin ver'i seçin.",
-                        "The TV is asking \"Allow USB debugging?\". Tick \"Always allow from this computer\" and choose Allow.")));
+                        "Yalnızca bu kurulum için başlattığınız ve tanıdığınız bağlantıyı onaylayın.",
+                        "Approve only the connection you recognise and initiated for this installation.")));
 
                 for (int i = 0; i < files.size(); i++) {
                     final String n = names.get(i);

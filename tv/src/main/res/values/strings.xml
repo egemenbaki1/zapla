@@ -3,8 +3,8 @@
     <string name="app_name">Zapla TV</string>
     <!-- Yasal metinlerdeki yer tutucular: lansmandan önce güncellenir (docs/RELEASE.md) -->
     <string name="legal_publisher" translatable="false">Zapla</string>
-    <string name="legal_contact" translatable="false">destek@zapla.app</string>
-    <string name="legal_date">Draft — set at launch</string>
+    <string name="legal_contact" translatable="false">github.com/egemenbaki1/zapla/issues</string>
+    <string name="legal_date">15 December 2026</string>
     <string name="legal_title">Privacy &amp; legal</string>
     <string name="legal_privacy">Privacy</string>
     <string name="legal_terms">Terms</string>
@@ -76,5 +76,5 @@
     <string name="vlc_playing">▶  Playing</string>
     <string name="vlc_paused">❚❚  Paused</string>
     <string name="type_service_label">Zapla TV keyboard (phone)</string>
-    <string name="type_service_desc">When you use your phone as a keyboard, types what you write into the focused text box on the TV, accented letters included. It does not read, store or send anything on the screen.</string>
+    <string name="type_service_desc">With your consent, the phone keyboard processes existing text in the focused editable field locally to append new text. It skips password fields. Turn it off in Zapla TV under Connect.</string>
 </resources>

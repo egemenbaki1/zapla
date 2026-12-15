@@ -9,24 +9,37 @@ import android.view.accessibility.AccessibilityNodeInfo;
  * Telefon klavyesi için: TV'de odaktaki yazı kutusuna metni doğrudan yazar (Türkçe harfler dahil).
  * ADB'nin "input text" komutu yalnızca İngilizce harfleri yazabildiğinden gerekir. Kullanıcı TV ayarlarından
  * (Erişilebilirlik → Zapla TV klavye) bir kez açar; açık değilse telefon sayfası İngilizce harflerle yazar.
- * Hiçbir ekran içeriğini okumaz, kaydetmez ya da göndermez; yalnızca istendiğinde odaktaki kutuya yazar.
+ * İzinle mevcut alan metnini yerel olarak işler, kaydetmez ve göndermez.
  */
 public class TypeService extends AccessibilityService {
     private static volatile TypeService self;
 
-    static boolean ready() { return self != null; }
+    static boolean allowed(android.content.Context c) {
+        return c.getSharedPreferences("keyboard", MODE_PRIVATE).getBoolean("consent", false);
+    }
+
+    static void allow(android.content.Context c, boolean value) {
+        c.getSharedPreferences("keyboard", MODE_PRIVATE).edit().putBoolean("consent", value).apply();
+        TypeService active = self;
+        if (!value && active != null) active.disableSelf();
+    }
+
+    static boolean ready() {
+        TypeService active = self;
+        return active != null && allowed(active);
+    }
 
     /** Odaktaki yazı kutusunun sonuna ekler. Yazılamazsa false. */
     static boolean type(String text) {
         TypeService s = self;
-        if (s == null) return false;
+        if (s == null || !allowed(s)) return false;
         final boolean[] ok = {false};
         final Object lock = new Object();
         new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> {
             try {
-                AccessibilityNodeInfo root = s.getRootInActiveWindow();
+                AccessibilityNodeInfo root = self == s && allowed(s) ? s.getRootInActiveWindow() : null;
                 AccessibilityNodeInfo f = root == null ? null : root.findFocus(AccessibilityNodeInfo.FOCUS_INPUT);
-                if (f != null && f.isEditable()) {
+                if (f != null && f.isEditable() && !f.isPassword()) {
                     CharSequence cur = f.getText();
                     // kutu boşken bazı uygulamalar ipucu metnini "text" olarak verir: onu ekleme
                     String base = cur == null || (f.getHintText() != null && cur.toString().equals(f.getHintText().toString())) ? "" : cur.toString();

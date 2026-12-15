@@ -105,6 +105,10 @@ public class MainActivity extends Activity implements Tv.Listener {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::backAction);
+        }
         prefs = getSharedPreferences("app", MODE_PRIVATE);
         buildUi();
         sniffer.setOnChange(() -> ui.post(this::updateBottom));
@@ -151,10 +155,14 @@ public class MainActivity extends Activity implements Tv.Listener {
     }
 
     @Override
-    public void onBackPressed() {
+    // API 26–32 fallback. Android 13+ registers backAction with the platform dispatcher in onCreate.
+    @android.annotation.SuppressLint("GestureBackNavigation")
+    public void onBackPressed() { backAction(); }  // pre-33 navigation
+
+    private void backAction() {
         if (remoteBox.getVisibility() == View.VISIBLE) { showRemote(false); return; }
         if (web.canGoBack()) { web.goBack(); return; }
-        super.onBackPressed();
+        finish();
     }
 
     private boolean handleIntent(Intent i) {
@@ -170,6 +178,11 @@ public class MainActivity extends Activity implements Tv.Listener {
         }
         if (url == null) return false;
         go(url);
+        String id = youTubeId(url);
+        if (Intent.ACTION_SEND.equals(i.getAction()) && id != null) {
+            boolean music = "music.youtube.com".equalsIgnoreCase(android.net.Uri.parse(url).getHost());
+            ui.post(() -> chooseYouTube(id, music));
+        }
         return true;
     }
 
@@ -527,6 +540,25 @@ public class MainActivity extends Activity implements Tv.Listener {
         if (url == null) return null;
         Matcher m = YT_ID.matcher(url);
         return m.find() ? m.group(1) : null;
+    }
+
+    private void chooseYouTube(String id, boolean music) {
+        if (isFinishing() || isDestroyed()) return;
+        boolean tr = Lang.current(this).startsWith("tr");
+        new android.app.AlertDialog.Builder(this).setTitle(music ? "YouTube Music" : "YouTube")
+            .setItems(new String[]{tr ? "TV’de oynat" : "Play on TV", tr ? "Sedir’de alarm olarak ayarla" : "Use as a Sedir alarm"}, (dialog, which) -> {
+                if (which == 0) { castYouTube(id); return; }
+                if (!tv.connected()) { askManualIp(); return; }
+                try {
+                    tv.post("/alarm-song", new JSONObject().put("id", id).put("music", music), (r, e) -> {
+                        if (e instanceof Tv.PairingRequired || isFinishing() || isDestroyed()) return;
+                        boolean ok = r != null && r.optBoolean("ok");
+                        Sheet.message(this, tr ? "Sedir alarmı" : "Sedir alarm", ok
+                            ? (tr ? "TV’de Alarm → Yeni alarm → Telefondan seç bölümünü aç. Saati seçip alarmı kaydet." : "On TV open Alarm → New alarm → From phone. Choose a time and save.")
+                            : (tr ? "Gönderilemedi. Zapla TV ve Sedir’i güncelle, ardından tekrar dene." : "Could not send. Update Zapla TV and Sedir, then retry."), L.s(R.string.ok));
+                    });
+                } catch (org.json.JSONException ignored) { }
+            }).show();
     }
 
     private void castYouTube(String id) {
@@ -1079,7 +1111,7 @@ public class MainActivity extends Activity implements Tv.Listener {
 
     private void castClicked() {
         String yt = youTubeId(pageUrl);
-        if (yt != null) { castYouTube(yt); return; }
+        if (yt != null) { chooseYouTube(yt, "music.youtube.com".equalsIgnoreCase(android.net.Uri.parse(pageUrl).getHost())); return; }
         List<Sniffer.Video> list = sniffer.list();
         if (list.isEmpty()) {
             Toast.makeText(this, L.s(R.string.play_first), Toast.LENGTH_LONG).show();

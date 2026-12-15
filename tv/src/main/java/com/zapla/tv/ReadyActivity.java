@@ -153,6 +153,10 @@ public class ReadyActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        if (android.os.Build.VERSION.SDK_INT >= 33) {
+            getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
+                    android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::backAction);
+        }
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         Ui.init(this, Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels));
         CastService.start(this);
@@ -619,15 +623,29 @@ public class ReadyActivity extends Activity {
 
     // ------------------------------------------------------------------ kumanda
     @Override
+    // API 26–32 fallback. Android 13+ registers backAction with the platform dispatcher in onCreate.
+    @android.annotation.SuppressLint("GestureBackNavigation")
+    public void onBackPressed() { backAction(); }
+
+    private void backAction() {
+        if (loading != null && loading.getVisibility() == View.VISIBLE) {
+            grabber.cancel();
+            hideLoading();
+            return;
+        }
+        if (dialog.getVisibility() == View.VISIBLE) { hideExitDialog(); return; }
+        View f = getCurrentFocus();
+        if (f != null && !inNav(f)) navItems.get(section).requestFocus();
+        else showExitDialog();
+    }
+
+    @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         int k = e.getKeyCode();
-        boolean up = e.getAction() == KeyEvent.ACTION_UP;
-        if (loading.getVisibility() == View.VISIBLE) {
-            if (k == KeyEvent.KEYCODE_BACK && up) { grabber.cancel(); hideLoading(); }
-            return true;   // hazırlanırken arkadaki kartlara tuş gitmesin
-        }
+        // Let Activity dispatch legacy Back events, including while a dialog is visible.
+        if (e.isSystem()) return super.dispatchKeyEvent(e);
+        if (loading.getVisibility() == View.VISIBLE) return true;
         if (dialog.getVisibility() == View.VISIBLE) {
-            if (k == KeyEvent.KEYCODE_BACK) { if (up) hideExitDialog(); return true; }
             View f = getCurrentFocus();
             if (e.getAction() == KeyEvent.ACTION_DOWN && (k == KeyEvent.KEYCODE_DPAD_UP || k == KeyEvent.KEYCODE_DPAD_DOWN)) return true;
             if (e.getAction() == KeyEvent.ACTION_DOWN && k == KeyEvent.KEYCODE_DPAD_LEFT) { dlgExit.requestFocus(); return true; }
@@ -636,13 +654,6 @@ public class ReadyActivity extends Activity {
             return super.dispatchKeyEvent(e);
         }
         View f = getCurrentFocus();
-        if (k == KeyEvent.KEYCODE_BACK) {
-            if (up && !e.isCanceled()) {
-                if (f != null && !inNav(f)) navItems.get(section).requestFocus();   // içerikten menüye
-                else showExitDialog();                                              // menüden: çıkılsın mı?
-            }
-            return true;
-        }
         if (e.getAction() == KeyEvent.ACTION_DOWN && f != null && inNav(f) && k == KeyEvent.KEYCODE_DPAD_RIGHT) {
             focusContent();
             return true;
@@ -947,6 +958,39 @@ public class ReadyActivity extends Activity {
             note.setPadding(0, Ui.px(14), 0, 0);
             connectPanel.addView(note);
         }
+        LinearLayout options = new LinearLayout(this);
+        options.setPadding(0, Ui.px(24), 0, 0);
+        options.addView(button(L.t("Gizlilik ve lisanslar", "Privacy and licenses"), v -> {
+            internalLaunch = true;
+            startActivity(new android.content.Intent(this, LegalActivity.class));
+        }));
+        options.addView(button(L.t("Telefon klavyesi", "Phone keyboard"), v -> keyboardConsent()));
+        connectPanel.addView(options);
+    }
+
+    private void keyboardConsent() {
+        boolean allowed = TypeService.allowed(this);
+        android.app.AlertDialog.Builder prompt = new android.app.AlertDialog.Builder(this)
+                .setTitle(L.t("Telefon klavyesi", "Phone keyboard"))
+                .setMessage(getString(R.string.type_service_desc) + "\n\n" + L.t(
+                        "Erişilebilirlik hizmeti etkinleştirildiğinde telefonun gönderdiği yazıyı diğer uygulamalara da ekleyebilir. Mevcut metni saklamaz veya iletmez. Temel kumanda ve video aktarımı bu izin olmadan çalışır.",
+                        "The accessibility service can enter text from your phone in other apps. Existing text is not saved or transmitted. Basic remote control and casting work without this permission."))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(allowed ? L.t("Erişilebilirlik ayarları", "Accessibility settings") :
+                        L.t("İzin ver ve ayarları aç", "Allow and open settings"), (dialog, which) -> {
+                    TypeService.allow(this, true);
+                    try {
+                        openingSettings = true;
+                        startActivity(new android.content.Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                    } catch (android.content.ActivityNotFoundException e) {
+                        openingSettings = false;
+                        TypeService.allow(this, allowed);
+                        android.widget.Toast.makeText(this, L.t("Ayarlar açılamadı", "Settings unavailable"),
+                                android.widget.Toast.LENGTH_SHORT).show();
+                    }
+                });
+        if (allowed) prompt.setNeutralButton(L.t("İzni geri al", "Revoke access"), (dialog, which) -> TypeService.allow(this, false));
+        prompt.show();
     }
 
     // ------------------------------------------------------------------ raflar ve kartlar

@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Zapla</string>
-    <string name="legal_date">Taslak — yayın tarihinde belirlenecek</string>
+    <string name="legal_date">15 Aralık 2026</string>
     <string name="legal_title">Gizlilik ve yasal</string>
     <string name="legal_privacy">Gizlilik</string>
     <string name="legal_terms">Koşullar</string>

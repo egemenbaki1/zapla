@@ -448,8 +448,12 @@ public class HubActivity extends Activity implements Tv.Listener {
             try {
                 tv.post("/text", new JSONObject().put("text", s), (r, e) -> {
                     if (e != null) { fail(e); return; }
+                    if ("unavailable".equals(r.optString("mode"))) {
+                        toast(t("TV’de düzenlenebilir bir alan seçin", "Select an editable field on TV"));
+                        return;
+                    }
                     tx.setText("");
-                    if ("ascii".equals(r.optString("mode"))) toast(t("Türkçe harfler için TV'de Zapla TV klavyeyi açın", "Turn on Zapla TV keyboard on the TV for accented letters"));
+                    if ("ascii".equals(r.optString("mode"))) toast(t("Zapla TV’de Bağlantı › Telefon klavyesi bölümünü açın", "Open Connect › Phone keyboard in Zapla TV"));
                 });
             } catch (Exception ignored) { }
         };
@@ -700,10 +704,8 @@ public class HubActivity extends Activity implements Tv.Listener {
         col.addView(pn);
 
         col.addView(heading(this, t("Kumanda", "Remote")));
-        col.addView(note(this, t("Kumanda tuşları TV'nin kendi ağ hata ayıklaması üzerinden gider. İlk tuşta TV'de çıkan \"USB hata ayıklamaya izin verilsin mi?\" sorusunu \"Her zaman izin ver\" ile onaylayın. "
-                        + "Türkçe harflerle yazmak için TV'de Ayarlar › Erişilebilirlik › Zapla TV klavye'yi açın.",
-                "Remote keys go through the TV's own network debugging. On the first key, accept \"Allow USB debugging?\" on the TV with \"Always allow\". "
-                        + "To type accented letters, turn on Settings › Accessibility › Zapla TV keyboard on the TV.")));
+        col.addView(note(this, t("Kumanda, TV’nin ağ hata ayıklama özelliğini kullanır. Tanımadığınız izin isteklerini reddedin. Türkçe harfler için Zapla TV’de Bağlantı › Telefon klavyesi bölümünü açın.",
+                "Remote keys use network debugging on the TV. Reject unfamiliar permission requests. For accented letters, open Connect › Phone keyboard in Zapla TV.")));
 
         col.addView(heading(this, t("Katalog", "Catalog")));
         col.addView(note(this, t("Gönderdiğiniz videolar TV'de dizi, film ve diğer olarak ayrılır. Tür ve afiş için themoviedb.org'dan ücretsiz bir API anahtarı (v3) alıp buraya yazın; TMDB'ye yalnızca dizi ya da film adı gider.",
@@ -725,6 +727,16 @@ public class HubActivity extends Activity implements Tv.Listener {
             } catch (Exception ignored) { }
         })));
 
+        col.addView(heading(this, t("Sedir alarmı", "Sedir alarm")));
+        col.addView(note(this, t("Bir şarkı söyle veya YouTube’da Paylaş → Zapla’yı seç. TV’de Alarm → Telefondan seç ile devam et.", "Say a song name or share from YouTube to Zapla. On TV use Alarm → From phone.")));
+        col.addView(row(this, Hifi.key(this, R.drawable.i_plus, t("Sesli şarkı ara", "Voice search for a song"), false, v -> {
+            if (!tv.connected()) { toast(t("Önce TV’ye bağlan", "Connect to the TV first")); return; }
+            try {
+                startActivityForResult(new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
+                    .putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, t("Şarkı veya sanatçı", "Song or artist")), 7821);
+            } catch (android.content.ActivityNotFoundException ex) { toast(t("Ses tanıma kullanılamıyor", "Speech recognition unavailable")); }
+        })));
         col.addView(heading(this, t("Sedir teması", "Sedir theme")));
         themeMsg = note(this, t(".sedirtema dosyasını TV'deki Sedir Launcher'a gönderir (en çok 30 MB, video en çok 20 MB).",
                 "Sends a .sedirtema file to Sedir Launcher on the TV (max 30 MB, video max 20 MB)."));
@@ -818,15 +830,23 @@ public class HubActivity extends Activity implements Tv.Listener {
         };
     }
 
+    private void showThemeAlternative() {
+        String msg = t("Zapla TV bağlı değil. QR destekli Sedir sürümünde TV’den Ayarlar → Telefondan tema yükle seçeneğini açıp telefon kamerasıyla kodu tara.",
+                "Zapla TV is disconnected. On Sedir versions with QR support, open Settings → Import theme from phone on TV and scan the code with your camera.");
+        if (themeMsg != null) themeMsg.setText(msg);
+        new android.app.AlertDialog.Builder(this).setTitle(t("Sedir teması", "Sedir theme"))
+                .setMessage(msg).setPositiveButton(android.R.string.ok, null).show();
+    }
+
     private void pickTheme() {
         if (themeSending) { toast(t("Tema gönderiliyor", "Sending theme")); return; }
-        if (!tv.connected()) { toast(t("Zapla TV bulunamadı", "Zapla TV not found")); return; }
+        if (!tv.connected()) { showThemeAlternative(); return; }
         Intent i = new Intent(Intent.ACTION_OPEN_DOCUMENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
         try { startActivityForResult(i, REQ_THEME); } catch (Exception e) { toast(t("Dosya seçici açılamadı", "Could not open the file picker")); }
     }
 
     private void sendTheme(Uri uri) {
-        if (!tv.connected()) { toast(t("Zapla TV bulunamadı", "Zapla TV not found")); return; }
+        if (!tv.connected()) { showThemeAlternative(); return; }
         themeSending = true;
         final boolean tr = Lang.current(this).startsWith("tr");
         if (themeMsg != null) themeMsg.setText(t("Tema dosyası kontrol ediliyor…", "Checking the theme file…"));
@@ -932,6 +952,21 @@ public class HubActivity extends Activity implements Tv.Listener {
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
         if (res != RESULT_OK || data == null) return;
+        if (req == 7821) {
+            java.util.ArrayList<String> words = data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
+            if (words == null || words.isEmpty() || words.get(0).trim().isEmpty()) return;
+            String query = words.get(0).trim();
+            new android.app.AlertDialog.Builder(this).setTitle(t("TV’ye arama gönder", "Send search to TV")).setMessage(query)
+                .setNegativeButton(android.R.string.cancel, null).setPositiveButton(android.R.string.ok, (d,w) -> {
+                    try {
+                        tv.post("/alarm-song", new org.json.JSONObject().put("query", query), (r,e) -> {
+                            if (e != null) { fail(e); return; }
+                            toast(r != null && r.optBoolean("ok") ? t("TV’de Alarm → Telefondan seç", "On TV use Alarm → From phone") : t("Gönderilemedi", "Could not send"));
+                        });
+                    } catch (org.json.JSONException ignored) { }
+                }).show();
+            return;
+        }
         if (req == REQ_THEME) {
             if (data.getData() != null) sendTheme(data.getData());
             return;

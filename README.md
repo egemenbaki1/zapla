@@ -1,5 +1,7 @@
 # Zapla
 
+**1.1 beta** · Phone alarm sharing and ARM32 + ARM64 TV playback. [Changes](CHANGELOG.md) · [Distribution](docs/RELEASE.md)
+
 **Send any video from your phone to your Android TV, and keep everything you sent in a tidy catalog.**
 A free, open-source (GPL-3.0) alternative to Web Video Caster. No account, no ads, no tracking.
 

@@ -41,7 +41,7 @@ final class Probe {
                 in.close();
             }
             String text = new String(buf, 0, n, StandardCharsets.UTF_8).trim();
-            String t = text.replace("﻿", "");
+            String t = text.replace("\uFEFF", "");
             p.head = t.length() > 80 ? t.substring(0, 80).replaceAll("\\s+", " ") : t.replaceAll("\\s+", " ");
 
             if (p.code >= 400) { p.blocked = true; return p; }
