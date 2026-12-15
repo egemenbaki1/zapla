@@ -94,7 +94,8 @@ final class Keys {
      * without it, through "input text", which only knows plain ASCII. Returns "full" or "ascii".
      */
     static String type(Context c, String text) {
-        if (text.isEmpty() || TypeService.type(text)) return "full";
+        if (text.isEmpty()) return "full";
+        if (TypeService.ready()) return TypeService.type(text) ? "full" : "unavailable";
         StringBuilder sb = new StringBuilder();
         for (char ch : ascii(text).toCharArray()) {
             if (ch == ' ') sb.append("%s");

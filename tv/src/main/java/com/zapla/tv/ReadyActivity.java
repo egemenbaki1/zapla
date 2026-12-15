@@ -958,6 +958,39 @@ public class ReadyActivity extends Activity {
             note.setPadding(0, Ui.px(14), 0, 0);
             connectPanel.addView(note);
         }
+        LinearLayout options = new LinearLayout(this);
+        options.setPadding(0, Ui.px(24), 0, 0);
+        options.addView(button(L.t("Gizlilik ve lisanslar", "Privacy and licenses"), v -> {
+            internalLaunch = true;
+            startActivity(new android.content.Intent(this, LegalActivity.class));
+        }));
+        options.addView(button(L.t("Telefon klavyesi", "Phone keyboard"), v -> keyboardConsent()));
+        connectPanel.addView(options);
+    }
+
+    private void keyboardConsent() {
+        boolean allowed = TypeService.allowed(this);
+        android.app.AlertDialog.Builder prompt = new android.app.AlertDialog.Builder(this)
+                .setTitle(L.t("Telefon klavyesi", "Phone keyboard"))
+                .setMessage(getString(R.string.type_service_desc) + "\n\n" + L.t(
+                        "Erişilebilirlik hizmeti etkinleştirildiğinde telefonun gönderdiği yazıyı diğer uygulamalara da ekleyebilir. Mevcut metni saklamaz veya iletmez. Temel kumanda ve video aktarımı bu izin olmadan çalışır.",
+                        "The accessibility service can enter text from your phone in other apps. Existing text is not saved or transmitted. Basic remote control and casting work without this permission."))
+                .setNegativeButton(android.R.string.cancel, null)
+                .setPositiveButton(allowed ? L.t("Erişilebilirlik ayarları", "Accessibility settings") :
+                        L.t("İzin ver ve ayarları aç", "Allow and open settings"), (dialog, which) -> {
+                    TypeService.allow(this, true);
+                    try {
+                        openingSettings = true;
+                        startActivity(new android.content.Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS));
+                    } catch (android.content.ActivityNotFoundException e) {
+                        openingSettings = false;
+                        TypeService.allow(this, allowed);
+                        android.widget.Toast.makeText(this, L.t("Ayarlar açılamadı", "Settings unavailable"),
+                                android.widget.Toast.LENGTH_SHORT).show();
+                    }
+                });
+        if (allowed) prompt.setNeutralButton(L.t("İzni geri al", "Revoke access"), (dialog, which) -> TypeService.allow(this, false));
+        prompt.show();
     }
 
     // ------------------------------------------------------------------ raflar ve kartlar

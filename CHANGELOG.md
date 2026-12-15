@@ -1,6 +1,8 @@
 # Changelog
 
-## 1.1.0-beta04 — Candidate
+## 1.1.0-beta05 — Candidate
+
+- Manage optional TV keyboard consent from Connect. Read privacy disclosures on both devices.
 
 - Share an alarm from the phone and navigate back with the system gesture.
 - Find the Sedir QR transfer option even when Zapla TV is disconnected.

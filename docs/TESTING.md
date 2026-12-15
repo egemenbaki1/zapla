@@ -1,6 +1,6 @@
 # Testing Zapla
 
-A release ships only when every line below passes. Run it again after any change to the area it covers.
+Before a stable release, verify every item below. Prereleases must identify outstanding device tests. Run it again after any change to the area it covers.
 
 ## Automatic (CI runs these on every push)
 
@@ -39,3 +39,10 @@ With Sedir Launcher installed
       saved position.
 - [ ] Sedir's Catalog key opens Zapla's catalog.
 - [ ] Install order does not matter (Zapla first or Sedir first).
+
+## Optional keyboard and privacy
+
+- [ ] Connect → Privacy and licenses opens the policy and tabs on the TV.
+- [ ] Connect → Phone keyboard explains access before opt-in. Cancel leaves the setting unchanged.
+- [ ] Test consent and revocation on a dedicated device. Check that protected inputs are skipped by the accessibility helper.
+- [ ] Upgrade the phone app from 1.0.0 and confirm the chosen language persists.

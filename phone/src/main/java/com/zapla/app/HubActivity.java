@@ -448,8 +448,12 @@ public class HubActivity extends Activity implements Tv.Listener {
             try {
                 tv.post("/text", new JSONObject().put("text", s), (r, e) -> {
                     if (e != null) { fail(e); return; }
+                    if ("unavailable".equals(r.optString("mode"))) {
+                        toast(t("TV’de düzenlenebilir bir alan seçin", "Select an editable field on TV"));
+                        return;
+                    }
                     tx.setText("");
-                    if ("ascii".equals(r.optString("mode"))) toast(t("Türkçe harfler için TV'de Zapla TV klavyeyi açın", "Turn on Zapla TV keyboard on the TV for accented letters"));
+                    if ("ascii".equals(r.optString("mode"))) toast(t("Zapla TV’de Bağlantı › Telefon klavyesi bölümünü açın", "Open Connect › Phone keyboard in Zapla TV"));
                 });
             } catch (Exception ignored) { }
         };
@@ -700,10 +704,8 @@ public class HubActivity extends Activity implements Tv.Listener {
         col.addView(pn);
 
         col.addView(heading(this, t("Kumanda", "Remote")));
-        col.addView(note(this, t("Kumanda tuşları TV'nin kendi ağ hata ayıklaması üzerinden gider. İlk tuşta TV'de çıkan \"USB hata ayıklamaya izin verilsin mi?\" sorusunu \"Her zaman izin ver\" ile onaylayın. "
-                        + "Türkçe harflerle yazmak için TV'de Ayarlar › Erişilebilirlik › Zapla TV klavye'yi açın.",
-                "Remote keys go through the TV's own network debugging. On the first key, accept \"Allow USB debugging?\" on the TV with \"Always allow\". "
-                        + "To type accented letters, turn on Settings › Accessibility › Zapla TV keyboard on the TV.")));
+        col.addView(note(this, t("Kumanda, TV’nin ağ hata ayıklama özelliğini kullanır. Tanımadığınız izin isteklerini reddedin. Türkçe harfler için Zapla TV’de Bağlantı › Telefon klavyesi bölümünü açın.",
+                "Remote keys use network debugging on the TV. Reject unfamiliar permission requests. For accented letters, open Connect › Phone keyboard in Zapla TV.")));
 
         col.addView(heading(this, t("Katalog", "Catalog")));
         col.addView(note(this, t("Gönderdiğiniz videolar TV'de dizi, film ve diğer olarak ayrılır. Tür ve afiş için themoviedb.org'dan ücretsiz bir API anahtarı (v3) alıp buraya yazın; TMDB'ye yalnızca dizi ya da film adı gider.",

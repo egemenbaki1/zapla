@@ -4,6 +4,6 @@ plugins {
 
 // Sürüm bilgisi tek yerde: her yayında versionCode bir artırılır
 ext {
-    zaplaVersionCode = 5
-    zaplaVersionName = '1.1.0-beta04'
+    zaplaVersionCode = 6
+    zaplaVersionName = '1.1.0-beta05'
 }
