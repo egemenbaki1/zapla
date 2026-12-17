@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.1.0-beta06 — Candidate
+
+- A series page shows where the series streams legally in your country ("Streaming on: Netflix · …", rent or buy when it does not stream), from TMDB's watch-provider data (JustWatch). Only with a TMDB key; cached for a week.
+- Sedir Launcher (beta17) reads the "Continue watching" shelf again and opens it in Zapla TV.
+
 ## 1.1.0-beta05 — Candidate
 
 - Manage optional TV keyboard consent from Connect. Read privacy disclosures on both devices.

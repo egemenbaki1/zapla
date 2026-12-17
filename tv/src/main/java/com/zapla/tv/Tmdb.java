@@ -107,6 +107,51 @@ final class Tmdb {
         return out;
     }
 
+    /**
+     * Where a show can be watched legally in the viewer's country (subscription services first, else rent or buy), from
+     * TMDB's watch-provider data (JustWatch). Cached for a week; {@code to} runs on the main thread, only with a result.
+     */
+    static void whereLater(Context c, String kind, String show, int year, java.util.function.Consumer<String> to) {
+        JSONObject m = meta(c, kind, show, year);
+        int id = m == null ? 0 : m.optInt("tmdb");
+        if (id <= 0 || !enabled(c)) return;
+        boolean tv = TitleParser.SERIES.equals(kind);
+        String region = java.util.Locale.getDefault().getCountry();
+        if (region.isEmpty() || "tr".equals(L.t("tr", "en"))) region = "TR";
+        final String rg = region, wk = "w:" + (tv ? "tv" : "movie") + ":" + id + ":" + region;
+        Context app = c.getApplicationContext();
+        String cached = prefs(app).getString(wk, null);
+        long at = prefs(app).getLong(wk + ":at", 0);
+        if (cached != null && System.currentTimeMillis() - at < 7 * 86_400_000L) { if (!cached.isEmpty()) to.accept(cached); return; }
+        io.execute(() -> {
+            try {
+                JSONObject r = get(API + (tv ? "tv/" : "movie/") + id + "/watch/providers?api_key=" + enc(key(app)));
+                JSONObject here = r == null || r.optJSONObject("results") == null ? null : r.optJSONObject("results").optJSONObject(rg);
+                String line = where(here);
+                prefs(app).edit().putString(wk, line).putLong(wk + ":at", System.currentTimeMillis()).apply();
+                if (!line.isEmpty()) new android.os.Handler(android.os.Looper.getMainLooper()).post(() -> to.accept(line));
+            } catch (Exception e) { android.util.Log.w("Zapla", "tmdb where", e); }
+        });
+    }
+
+    /** "Netflix · Disney Plus" from one region's providers: streaming first, else free, else rent or buy. Pure, for tests. */
+    static String where(JSONObject region) {
+        if (region == null) return "";
+        for (String kind : new String[]{"flatrate", "free", "ads", "rent", "buy"}) {
+            JSONArray a = region.optJSONArray(kind);
+            if (a == null || a.length() == 0) continue;
+            java.util.List<String> names = new java.util.ArrayList<>();
+            for (int i = 0; i < a.length() && names.size() < 4; i++) {
+                String n = a.optJSONObject(i) == null ? "" : a.optJSONObject(i).optString("provider_name");
+                if (!n.isEmpty() && !names.contains(n)) names.add(n);
+            }
+            if (names.isEmpty()) continue;
+            String how = "rent".equals(kind) || "buy".equals(kind) ? L.t("  (kirala / satın al)", "  (rent / buy)") : "";
+            return android.text.TextUtils.join("  ·  ", names) + how;
+        }
+        return "";
+    }
+
     /** Genre id → name, fetched once per language. */
     private static JSONObject genres(Context c, boolean tv, String lang) throws Exception {
         String pk = tv ? "genres_tv" : "genres_movie";
