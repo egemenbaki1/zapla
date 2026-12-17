@@ -35,7 +35,7 @@ public class SeriesActivity extends Activity {
     private Catalog.Episode focusedEp;
 
     private ImageView backdrop, poster;
-    private TextView initial, title, meta, desc, progressText, btnResume, btnStart, btnFav, btnMark;
+    private TextView initial, title, meta, where, desc, progressText, btnResume, btnStart, btnFav, btnMark;
     private LinearLayout tabs, episodes;
     private HorizontalScrollView epScroll;
     private FrameLayout root, loading;
@@ -100,6 +100,10 @@ public class SeriesActivity extends Activity {
         meta = Ui.text(this, Ui.sans600, 25, Ui.INK);
         meta.setPadding(0, Ui.px(16), 0, 0);
         hero.addView(meta);
+        where = Ui.text(this, Ui.sans600, 21, Ui.INK_DIM);   // where it streams legally here (TMDB · JustWatch)
+        where.setPadding(0, Ui.px(10), 0, 0);
+        where.setVisibility(View.GONE);
+        hero.addView(where);
         desc = Ui.text(this, Ui.sans500, 23, Ui.INK_DIM);
         desc.setShadowLayer(0, 0, 0, 0);
         desc.setMaxLines(3);
@@ -256,6 +260,11 @@ public class SeriesActivity extends Activity {
         int seasons = series.seasons.size(), total = series.count(), seen = 0;
         for (Catalog.Episode e : series.all()) if (progress.watched(e)) seen++;
         meta.setText(L.t(seasons + " Sezon   ·   " + total + " Bölüm   ·   ", seasons + " seasons   ·   " + total + " episodes   ·   ") + series.site);
+        Tmdb.whereLater(this, TitleParser.SERIES, series.name, 0, line -> {
+            if (isDestroyed()) return;
+            where.setText(L.t("Yayında:  ", "Streaming on:  ") + line + "   ·   JustWatch");
+            where.setVisibility(View.VISIBLE);
+        });
         desc.setText(series.description == null ? "" : series.description);
         desc.setVisibility(series.description == null || series.description.isEmpty() ? View.GONE : View.VISIBLE);
         progressText.setText(seen == 0 ? L.t("HENÜZ İZLENMEDİ", "NOT STARTED YET") : seen == total ? L.t("TÜM BÖLÜMLER İZLENDİ ✓", "ALL EPISODES WATCHED ✓") : seen + " / " + total + L.t(" BÖLÜM İZLENDİ", " EPISODES WATCHED"));
