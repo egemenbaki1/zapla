@@ -199,7 +199,7 @@ public class CastService extends Service {
                 respondPage(sock.getOutputStream());   // bilgisayardan gönderme sayfası (tarayıcıda açılır)
                 return;
             }
-            else if (path.startsWith("/info")) res = new JSONObject().put("name", deviceName(this)).put("v", 4).put("remote", true).put("keyboard", TypeService.ready()).put("tmdb", Tmdb.enabled(this)).put("pairing", true).put("ready", canOpenPlayer()).put("sedir", sedirInstalled());
+            else if (path.startsWith("/info")) res = new JSONObject().put("name", deviceName(this)).put("v", 4).put("remote", true).put("keyboard", TypeService.ready()).put("tmdb", Tmdb.enabled(this)).put("tmdbBuiltin", Tmdb.builtIn()).put("pairing", true).put("ready", canOpenPlayer()).put("sedir", sedirInstalled());
             else if (path.startsWith("/pair/start")) res = pairStart();
             else if (path.startsWith("/pair/confirm") && method.equals("POST")) res = pairConfirm(new JSONObject(bodyStr));
             else if (!trusted(token)) { code = 401; res = new JSONObject().put("error", L.t("eşleştirme gerekli", "pairing needed")).put("pair", true); }
@@ -231,10 +231,16 @@ public class CastService extends Service {
             else if (path.startsWith("/youtube") && method.equals("POST")) res = youtube(new JSONObject(bodyStr));
             else if (path.startsWith("/control") && method.equals("POST")) res = control(new JSONObject(bodyStr));
             else if (path.startsWith("/tmdb") && method.equals("POST")) {
-                String k = new JSONObject(bodyStr).optString("key").trim();
-                boolean ok = k.isEmpty() || Tmdb.test(k);
-                if (ok) Tmdb.setKey(this, k);
-                res = new JSONObject().put("ok", ok).put("enabled", Tmdb.enabled(this));
+                JSONObject tb = new JSONObject(bodyStr);
+                boolean ok = true;
+                if (tb.has("off")) Tmdb.setEnabled(this, !tb.optBoolean("off"));
+                if (tb.has("key")) {
+                    String k = tb.optString("key").trim();
+                    ok = k.isEmpty() || Tmdb.test(k);
+                    if (ok) Tmdb.setKey(this, k);
+                }
+                res = new JSONObject().put("ok", ok).put("enabled", Tmdb.enabled(this))
+                        .put("builtin", Tmdb.builtIn()).put("own", !Tmdb.ownKey(this).isEmpty());
             }
             else if (path.startsWith("/catalog")) {
                 org.json.JSONArray a = new org.json.JSONArray();

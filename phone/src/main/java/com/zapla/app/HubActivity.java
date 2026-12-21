@@ -708,24 +708,22 @@ public class HubActivity extends Activity implements Tv.Listener {
                 "Remote keys use network debugging on the TV. Reject unfamiliar permission requests. For accented letters, open Connect › Phone keyboard in Zapla TV.")));
 
         col.addView(heading(this, t("Katalog", "Catalog")));
-        col.addView(note(this, t("Gönderdiğiniz videolar TV'de dizi, film ve diğer olarak ayrılır. Tür ve afiş için themoviedb.org'dan ücretsiz bir API anahtarı (v3) alıp buraya yazın; TMDB'ye yalnızca dizi ya da film adı gider.",
-                "Videos you send are sorted on the TV into series, films and other. For genres and posters, get a free API key (v3) on themoviedb.org and enter it here; only the series or film name is sent to TMDB.")));
-        EditText tmdb = input(this, t("TMDB API anahtarı (isteğe bağlı)", "TMDB API key (optional)"));
+        col.addView(note(this, t("Gönderdiğiniz videolar TV'de dizi, film ve diğer olarak ayrılır. Afiş, tür ve özetler themoviedb.org'dan kendiliğinden gelir; TMDB'ye yalnızca dizi ya da film adı gider.",
+                "Videos you send are sorted on the TV into series, films and other. Posters, genres and summaries come from themoviedb.org by themselves; only the series or film name is sent to TMDB.")));
+        col.addView(row(this,
+                Hifi.key(this, R.drawable.i_check, t("Afişler açık", "Posters on"), false, v -> tmdbPost("off", false, null)),
+                Hifi.key(this, 0, t("Afişleri kapat", "Turn posters off"), false, v -> tmdbPost("off", true, null))));
+        TextView own = note(this, t("İsterseniz kendi TMDB anahtarınızı (v3) kullanın; gerekmez. Boş kaydederseniz Zapla'nın anahtarına dönülür.",
+                "You may use your own TMDB key (v3); it is not needed. Saving it empty goes back to Zapla's key."));
+        own.setPadding(0, dp(14), 0, 0);
+        col.addView(own);
+        EditText tmdb = input(this, t("Kendi TMDB anahtarınız (gerekmez)", "Your own TMDB key (not needed)"));
         tmdb.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         LinearLayout.LayoutParams tl = fill();
         tl.topMargin = dp(12);
         col.addView(tmdb, tl);
-        col.addView(row(this, Hifi.key(this, R.drawable.i_check, t("TV'ye kaydet", "Save on the TV"), false, v -> {
-            if (!tv.connected()) { toast(t("Zapla TV bulunamadı", "Zapla TV not found")); return; }
-            try {
-                tv.post("/tmdb", new JSONObject().put("key", tmdb.getText().toString().trim()), (r, e) -> {
-                    if (e != null) { fail(e); return; }
-                    if (!r.optBoolean("ok")) { toast(t("Anahtar çalışmadı", "That key did not work")); return; }
-                    tmdb.setText("");
-                    toast(r.optBoolean("enabled") ? t("Tür ve afişler açıldı", "Genres and posters are on") : t("TMDB kapatıldı", "TMDB is off"));
-                });
-            } catch (Exception ignored) { }
-        })));
+        col.addView(row(this, Hifi.key(this, R.drawable.i_check, t("Anahtarı TV'ye kaydet", "Save the key on the TV"), false,
+                v -> tmdbPost("key", tmdb.getText().toString().trim(), tmdb))));
 
         col.addView(heading(this, t("Sedir alarmı", "Sedir alarm")));
         col.addView(note(this, t("Bir şarkı söyle veya YouTube’da Paylaş → Zapla’yı seç. TV’de Alarm → Telefondan seç ile devam et.", "Say a song name or share from YouTube to Zapla. On TV use Alarm → From phone.")));
@@ -914,6 +912,21 @@ public class HubActivity extends Activity implements Tv.Listener {
     }
 
     // ---- player pairing (PIN shown on the TV)
+    /** Posters on/off or the user's own TMDB key, saved on the TV. */
+    private void tmdbPost(String field, Object value, EditText clear) {
+        if (!tv.connected()) { toast(t("Zapla TV bulunamadı", "Zapla TV not found")); return; }
+        try {
+            tv.post("/tmdb", new JSONObject().put(field, value), (r, e) -> {
+                if (e != null) { fail(e); return; }
+                if (!r.optBoolean("ok")) { toast(t("Anahtar çalışmadı", "That key did not work")); return; }
+                if (clear != null) clear.setText("");
+                if (r.optBoolean("enabled")) toast(t("Afiş ve özetler açık", "Posters and summaries are on"));
+                else if (!r.optBoolean("builtin", true) && !r.optBoolean("own")) toast(t("Bu sürümde TMDB anahtarı yok; kendi anahtarınızı girin", "This build has no TMDB key; enter your own"));
+                else toast(t("Afişler kapatıldı", "Posters are off"));
+            });
+        } catch (Exception ignored) { }
+    }
+
     private void pairPlayer() {
         if (!tv.connected()) { toast(t("Oynatıcı bulunamadı", "Player not found")); return; }
         tv.pairStart((r, e) -> {

@@ -17,7 +17,11 @@ android {
         versionName rootProject.ext.zaplaVersionName
         // Include native playback on 64-bit-only TVs as well as older 32-bit boxes.
         ndk { abiFilters 'armeabi-v7a', 'arm64-v8a' }
+        // Zapla's own TMDB key, so posters and summaries work without the user making an account.
+        // Never committed: local.properties `tmdb.key` or the TMDB_KEY environment variable (CI secret).
+        buildConfigField 'String', 'TMDB_KEY', '"' + tmdbKey() + '"'
     }
+    buildFeatures { buildConfig true }
 
     buildTypes {
         release {
@@ -37,6 +41,15 @@ android {
 }
 
 apply from: rootProject.file('signing.gradle')
+
+def tmdbKey() {
+    def p = new Properties()
+    def f = rootProject.file('local.properties')
+    if (f.exists()) f.withInputStream { p.load(it) }
+    def k = (p.getProperty('tmdb.key') ?: System.getenv('TMDB_KEY') ?: '').trim()
+    if (!(k ==~ /[A-Za-z0-9]*/)) throw new GradleException('tmdb.key must be letters and digits')
+    return k
+}
 
 dependencies {
     def media3 = '1.4.1'

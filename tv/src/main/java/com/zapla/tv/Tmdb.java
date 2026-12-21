@@ -19,8 +19,9 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
 /**
- * Optional genre, poster and summary from TMDB (themoviedb.org) for catalog shows. Runs only when the
- * user entered their own free TMDB API key; Zapla ships with none. Only the show name and year are sent.
+ * Genre, poster and summary from TMDB (themoviedb.org) for catalog shows. Zapla's own key is built in
+ * (BuildConfig.TMDB_KEY, never committed); a user may enter their own instead, or turn TMDB off. Only the
+ * show name and year are sent.
  * This product uses the TMDB API but is not endorsed or certified by TMDB.
  */
 final class Tmdb {
@@ -34,15 +35,33 @@ final class Tmdb {
 
     private static SharedPreferences prefs(Context c) { return c.getSharedPreferences("tmdb", Context.MODE_PRIVATE); }
 
-    static String key(Context c) { return prefs(c).getString("key", ""); }
+    /** The user's own key if they entered one, else Zapla's built-in key (empty in builds without one). */
+    static String key(Context c) {
+        String own = ownKey(c);
+        return own.isEmpty() ? BuildConfig.TMDB_KEY : own;
+    }
 
-    static boolean enabled(Context c) { return !key(c).isEmpty(); }
+    static String ownKey(Context c) { return prefs(c).getString("key", ""); }
 
-    /** Saves the key (empty turns TMDB off) and looks up every show that has no metadata yet. */
+    static boolean builtIn() { return !BuildConfig.TMDB_KEY.isEmpty(); }
+
+    /** On unless the user turned it off, and there is a key to use. */
+    static boolean enabled(Context c) { return !prefs(c).getBoolean("off", false) && !key(c).isEmpty(); }
+
+    /** Turns posters and summaries on or off; turning on looks up every show that has no metadata yet. */
+    static void setEnabled(Context c, boolean on) {
+        prefs(c).edit().putBoolean("off", !on).apply();
+        if (on) lookupAll(c);
+    }
+
+    /** Saves the user's own key (empty goes back to the built-in one) and looks shows up again. */
     static void setKey(Context c, String key) {
         String k = key == null ? "" : key.trim();
         prefs(c).edit().putString("key", k).remove("genres_tv").remove("genres_movie").apply();
-        if (k.isEmpty()) return;
+        if (enabled(c)) lookupAll(c);
+    }
+
+    private static void lookupAll(Context c) {
         for (JSONObject o : Index.all(c)) lookupLater(c, o.optString("kind"), o.optString("show"), o.optInt("year"));
     }
 
