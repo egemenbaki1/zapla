@@ -20,35 +20,83 @@ final class TitleParser {
 
     private TitleParser() { }
 
-    /** Unicode word boundaries too: without UNICODE_CHARACTER_CLASS, \\b does not see ö, ç, ı, İ as letters. */
-    private static final int CI = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS;
+    /**
+     * Case-insensitive with Unicode word boundaries, so \\b sees ö, ç, ı, İ as letters.
+     * Android's regex engine (ICU) is Unicode-aware already and rejects UNICODE_CHARACTER_CLASS
+     * (IllegalArgumentException: the player crashed on every video); the desktop JVM of the unit tests needs it.
+     */
+    private static final int CI = ciFlags();
+
+    private static Pattern compile(String re) { return Pattern.compile(re); }
+
+    /**
+     * Case-insensitive patterns also take the capital dotted İ for every i: Android's engine folds İ to
+     * "i + combining dot", so "FİLMİ", "Ön İzleme" and "İncelemesi" did not match filmi, izleme, inceleme.
+     */
+    private static Pattern compile(String re, int flags) {
+        return Pattern.compile((flags & Pattern.CASE_INSENSITIVE) != 0 ? dottedI(re) : re, flags);
+    }
+
+    /** Every literal i in a regex source becomes [iİ] (or iİ inside a character class). */
+    static String dottedI(String re) {
+        StringBuilder b = new StringBuilder(re.length() + 16);
+        boolean inClass = false;
+        for (int i = 0; i < re.length(); i++) {
+            char c = re.charAt(i);
+            if (c == '\\' && i + 1 < re.length()) {   // an escape: copy it whole, \p{...} included
+                char n = re.charAt(i + 1);
+                b.append(c).append(n);
+                i++;
+                if ((n == 'p' || n == 'P') && i + 1 < re.length() && re.charAt(i + 1) == '{') {
+                    int end = re.indexOf('}', i);
+                    if (end > 0) { b.append(re, i + 1, end + 1); i = end; }
+                }
+                continue;
+            }
+            if (c == '[' ) inClass = true;
+            else if (c == ']') inClass = false;
+            if (c == 'i') b.append(inClass ? "iİ" : "[iİ]");
+            else b.append(c);
+        }
+        return b.toString();
+    }
+
+    private static int ciFlags() {
+        int base = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+        try {
+            Pattern.compile("a", base | Pattern.UNICODE_CHARACTER_CLASS);
+            return base | Pattern.UNICODE_CHARACTER_CLASS;
+        } catch (IllegalArgumentException android) {
+            return base;
+        }
+    }
 
     /** Season and episode in a title, most specific first. Group 1 = season, group 2 = episode. */
     private static final Pattern[] SEASON_EPISODE = {
-            Pattern.compile("\\bS(\\d{1,2})\\s*[._-]?\\s*E(\\d{1,3})\\b", CI),
-            Pattern.compile("\\b(\\d{1,2})\\s*\\.?\\s*Sezon\\s*[,:–-]?\\s*(\\d{1,4})\\s*\\.?\\s*B[öo]l[üu]m", CI),
-            Pattern.compile("\\bSezon\\s*(\\d{1,2})\\s*[,:–-]?\\s*B[öo]l[üu]m\\s*(\\d{1,4})", CI),
-            Pattern.compile("\\bSeason\\s*(\\d{1,2})\\s*[,:–-]?\\s*(?:Episode|Ep\\.?)\\s*(\\d{1,4})", CI),
-            Pattern.compile("(?<![\\d.])(\\d{1,2})x(\\d{1,3})\\b", CI),
+            compile("\\bS(\\d{1,2})\\s*[._-]?\\s*E(\\d{1,3})\\b", CI),
+            compile("\\b(\\d{1,2})\\s*\\.?\\s*Sezon\\s*[,:–-]?\\s*(\\d{1,4})\\s*\\.?\\s*B[öo]l[üu]m", CI),
+            compile("\\bSezon\\s*(\\d{1,2})\\s*[,:–-]?\\s*B[öo]l[üu]m\\s*(\\d{1,4})", CI),
+            compile("\\bSeason\\s*(\\d{1,2})\\s*[,:–-]?\\s*(?:Episode|Ep\\.?)\\s*(\\d{1,4})", CI),
+            compile("(?<![\\d.])(\\d{1,2})x(\\d{1,3})\\b", CI),
     };
     /** Episode only (season 1). Group 1 = episode. */
     private static final Pattern[] EPISODE = {
-            Pattern.compile("\\b(\\d{1,4})\\s*[-–]\\s*\\d{1,4}\\s*\\.\\s*B[öo]l[üu]m", CI),   // 89-90. Bölüm: the first
-            Pattern.compile("\\b(\\d{1,4})\\s*\\.\\s*B[öo]l[üu]m", CI),
-            Pattern.compile("\\bB[öo]l[üu]m\\s*(\\d{1,4})\\b", CI),
-            Pattern.compile("\\b(?:Episode|Ep\\.?)\\s*(\\d{1,4})\\b", CI),
+            compile("\\b(\\d{1,4})\\s*[-–]\\s*\\d{1,4}\\s*\\.\\s*B[öo]l[üu]m", CI),   // 89-90. Bölüm: the first
+            compile("\\b(\\d{1,4})\\s*\\.\\s*B[öo]l[üu]m", CI),
+            compile("\\bB[öo]l[üu]m\\s*(\\d{1,4})\\b", CI),
+            compile("\\b(?:Episode|Ep\\.?)\\s*(\\d{1,4})\\b", CI),
     };
     /** The same in addresses: /dizi-adi-2-sezon-5-bolum, /show/season-2/episode-5, /show-s02e05. */
     private static final Pattern[] URL_SEASON_EPISODE = {
-            Pattern.compile("[?&](?:sezon|season|s)=(\\d{1,2})\\b.*?[?&](?:bolum|bölüm|episode|ep|e)=(\\d{1,4})\\b", CI),
-            Pattern.compile("[/-](\\d{1,2})-sezon-(\\d{1,4})-bolum", CI),
-            Pattern.compile("sezon-(\\d{1,2})-bolum-(\\d{1,4})", CI),
-            Pattern.compile("sezon-(\\d{1,2})/bolum-(\\d{1,4})", CI),
-            Pattern.compile("season-(\\d{1,2})[/-]episode-(\\d{1,4})", CI),
-            Pattern.compile("-s(\\d{1,2})e(\\d{1,3})\\b", CI),
+            compile("[?&](?:sezon|season|s)=(\\d{1,2})\\b.*?[?&](?:bolum|bölüm|episode|ep|e)=(\\d{1,4})\\b", CI),
+            compile("[/-](\\d{1,2})-sezon-(\\d{1,4})-bolum", CI),
+            compile("sezon-(\\d{1,2})-bolum-(\\d{1,4})", CI),
+            compile("sezon-(\\d{1,2})/bolum-(\\d{1,4})", CI),
+            compile("season-(\\d{1,2})[/-]episode-(\\d{1,4})", CI),
+            compile("-s(\\d{1,2})e(\\d{1,3})\\b", CI),
     };
-    private static final Pattern URL_EPISODE = Pattern.compile("[/-](\\d{1,4})-bolum\\b", CI);
-    private static final Pattern YEAR = Pattern.compile("(?<!\\d)(19\\d\\d|20[0-9]\\d)(?![\\d])");
+    private static final Pattern URL_EPISODE = compile("[/-](\\d{1,4})-bolum\\b", CI);
+    private static final Pattern YEAR = compile("(?<!\\d)(19\\d\\d|20[0-9]\\d)(?![\\d])");
     /** A "year" after next year is part of a name: Blade Runner 2049. */
     private static final int LAST_YEAR = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) + 2;
     /** Channel and service names that sites put next to the title. */
@@ -58,53 +106,53 @@ final class TitleParser {
             "primevideo", "amazonprimevideo", "prime", "blutv", "hbomax", "max", "exxen", "gain", "puhutv", "todtv", "tod", "youtube",
             "appletv", "hulu", "cartoonnetwork", "cartoonnetworkturkiye", "trtcocuk", "minikacocuk", "minikago", "bbc", "bbciplayer", "fx", "hbo", "paramount", "mubi", "dizibox", "dizilla"));
     /** Season named anywhere in the title: "2. Sezon Finali", "(4. Sezon)", "2nd Season", "Season 3". */
-    private static final Pattern ANY_SEASON = Pattern.compile(
+    private static final Pattern ANY_SEASON = compile(
             "\\b(\\d{1,2})\\s*\\.?\\s*sezon\\b(?:\\s*final[ıi]?)?|\\bsezon\\s*(\\d{1,2})\\b|\\b(\\d{1,2})(?:st|nd|rd|th)\\s+season\\b|\\bseason\\s*(\\d{1,2})\\b", CI);
     /** A whole season: The.Boys.S04.COMPLETE, Dark Season 2 Complete. */
-    private static final Pattern SEASON_PACK = Pattern.compile("\\bS(\\d{1,2})\\b(?!\\s*[._-]?\\s*E\\d)|\\bseason\\s*(\\d{1,2})\\s+(?:complete|full)\\b", CI);
+    private static final Pattern SEASON_PACK = compile("\\bS(\\d{1,2})\\b(?!\\s*[._-]?\\s*E\\d)|\\bseason\\s*(\\d{1,2})\\s+(?:complete|full)\\b", CI);
     /** Videos about an episode, not the episode: reactions, explainers, reviews. */
-    private static final Pattern ABOUT = Pattern.compile(
+    private static final Pattern ABOUT = compile(
             "\\b(reaction|react[ıi]on|tepki\\w*|explained|ending\\s*explained|a[çc][ıi]kland[ıi]|inceleme\\w*|review|recap|breakdown|"
                     + "theory|teori\\w*|analiz\\w*|behind\\s*the\\s*scenes|kamera\\s*arkas[ıi]|bloopers?|kesilen\\s*sahneler|[öo]zet\\w*)\\b", CI);
     /** A year that dates an event, not a film: "12 Aralık 2025", "21.12.2026", "2024/25". */
-    private static final Pattern DATED_YEAR = Pattern.compile(
+    private static final Pattern DATED_YEAR = compile(
             "(\\b(ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık|january|february|march|april|may|june|july|"
                     + "august|september|october|november|december)\\s+|\\d{1,2}[./]\\d{1,2}[./])(19|20)\\d\\d\\b|(19|20)\\d\\d/\\d{2}\\b", CI);
     /** Words of news, sport, music and live events: their year is not a film's. */
-    private static final Pattern EVENT_WORD = Pattern.compile(
+    private static final Pattern EVENT_WORD = compile(
             "\\b(haber\\w*|bülten\\w*|özet\\w*|highlights?|maç\\w*|konser\\w*|concert|canlı|live|gp|grand\\s*prix|euro|eurovision|grand\\s*final|full\\s*show|tören\\w*|ceremony|gala|"
                     + "dünya\\s*kupası|world\\s*cup|lig\\w*|league|podcast|röportaj|interview|festival\\w*|ödül\\w*|awards?)\\b", CI);
     /** Anime release: "[Group] Name - 47 (1080p) [ABCD].mkv" → Name, episode 47. */
-    private static final Pattern DASH_EPISODE = Pattern.compile("^(.+?)\\s+-\\s+(\\d{1,4})(?:v\\d)?$");
-    private static final Pattern VIDEO_EXT = Pattern.compile("\\.(mkv|mp4|m4v|avi|webm|mov|ts|m3u8|flv|wmv)$", CI);
-    private static final Pattern RESOLUTION = Pattern.compile("\\b(2160p|1080p|720p|480p|4k|uhd)\\b", CI);
+    private static final Pattern DASH_EPISODE = compile("^(.+?)\\s+-\\s+(\\d{1,4})(?:v\\d)?$");
+    private static final Pattern VIDEO_EXT = compile("\\.(mkv|mp4|m4v|avi|webm|mov|ts|m3u8|flv|wmv)$", CI);
+    private static final Pattern RESOLUTION = compile("\\b(2160p|1080p|720p|480p|4k|uhd)\\b", CI);
     /** A film section in the address: /film/, /filmler/, /movies/. */
-    private static final Pattern URL_FILM = Pattern.compile("/(film|filmler|filmi|movie|movies|sinema)(/|-|$)", CI);
+    private static final Pattern URL_FILM = compile("/(film|filmler|filmi|movie|movies|sinema)(/|-|$)", CI);
     /** Music videos: their year is a song's. */
-    private static final Pattern MUSIC = Pattern.compile("\\b(official\\s*(music\\s*)?(video|audio)|music\\s*video|lyric\\s*video|lyrics|video\\s*klip|klip|canlı\\s*performans)\\b", CI);
+    private static final Pattern MUSIC = compile("\\b(official\\s*(music\\s*)?(video|audio)|music\\s*video|lyric\\s*video|lyrics|video\\s*klip|klip|canlı\\s*performans)\\b", CI);
     /** A whole season outside file names: "Dark Season 2 Complete", "Masum 1. Sezon Tüm Bölümler". */
-    private static final Pattern SEASON_PACK_WORDS = Pattern.compile(
+    private static final Pattern SEASON_PACK_WORDS = compile(
             "(?:\\bseason\\s*(\\d{1,2})|\\b(\\d{1,2})\\s*\\.?\\s*sezon)\\s+(?:complete|full|t[üu]m\\s*b[öo]l[üu]mler|b[üu]t[üu]n\\s*b[öo]l[üu]mler|tamam[ıi])\\b", CI);
     /** "Çizgi film" is a cartoon, not a film. */
-    private static final Pattern FILM_WORD = Pattern.compile("(?<![çc]izgi\\s)(?<![çc]izgi-)\\b(film|filmi|movie)\\b", CI);
+    private static final Pattern FILM_WORD = compile("(?<![çc]izgi\\s)(?<![çc]izgi-)\\b(film|filmi|movie)\\b", CI);
     /** Words sites add around the name: "izle", "Full HD", "Türkçe Dublaj", "1080p"... */
-    private static final Pattern NOISE = Pattern.compile(
+    private static final Pattern NOISE = compile(
             "\\b(full\\s*hd|hd|4k|1080p|720p|480p|[iİI]zle|[iİ]ZLE|online|türkçe\\s*dublaj|turkce\\s*dublaj|dublaj|altyaz[ıi]l[ıi]|"
                     + "tr\\s*altyaz[ıi]|watch|free|stream(ing)?|tek\\s*parça|yerli\\s*dizi|yabanc[ıi]\\s*dizi|dizi|film|filmi|movie|"
                     + "son\\s*b[öo]l[üu]m|yeni\\s*b[öo]l[üu]m|full\\s*movie|sezon\\s*final[ıi]|[çc]izgi\\s*film|final\\s*b[öo]l[üu]m[üu]?|türkçe|turkce|full)\\b", CI);
     /** The same without the film words: for names like "The Super Mario Bros. Movie (2023)". */
-    private static final Pattern NOISE_KEEP_FILM = Pattern.compile(
+    private static final Pattern NOISE_KEEP_FILM = compile(
             "\\b(full\\s*hd|hd|4k|1080p|720p|480p|[iİI]zle|online|türkçe\\s*dublaj|turkce\\s*dublaj|dublaj|altyaz[ıi]l[ıi]|"
                     + "tr\\s*altyaz[ıi]|tek\\s*parça|film|filmi|full\\s*movie|türkçe|turkce|full)\\b", CI);
     /** A trailer or teaser names an episode it is not: keep it out of the episode list. */
-    private static final Pattern TRAILER = Pattern.compile("\\b(fragman[ıi]?|trailer|teaser|tan[ıi]t[ıi]m|[öo]n\\s*izleme|[öo]nizleme|preview|sneak\\s*peek)\\b", CI);
+    private static final Pattern TRAILER = compile("\\b(fragman[ıi]?|trailer|teaser|tan[ıi]t[ıi]m|[öo]n\\s*izleme|[öo]nizleme|preview|sneak\\s*peek)\\b", CI);
     /** A season in the address, for titles that give only the episode: /dizi/teskilat/sezon-5/bolum-120. */
-    private static final Pattern URL_SEASON = Pattern.compile("(?:sezon|season)[-_/](\\d{1,2})\\b|[/-](\\d{1,2})-sezon\\b", CI);
+    private static final Pattern URL_SEASON = compile("(?:sezon|season)[-_/](\\d{1,2})\\b|[/-](\\d{1,2})-sezon\\b", CI);
     /** A file name as the title: Breaking.Bad.S05E14.1080p.mkv. */
-    private static final Pattern FILE_NAME = Pattern.compile("^[^\\s]+\\.(mkv|mp4|m4v|avi|webm|mov|ts|m3u8|flv|wmv)$|^[^\\s]*[._][^\\s]*[._][^\\s]*$", CI);
-    private static final Pattern RELEASE_TAGS = Pattern.compile(
+    private static final Pattern FILE_NAME = compile("^[^\\s]+\\.(mkv|mp4|m4v|avi|webm|mov|ts|m3u8|flv|wmv)$|^[^\\s]*[._][^\\s]*[._][^\\s]*$", CI);
+    private static final Pattern RELEASE_TAGS = compile(
             "\\b(web[- ]?dl|web[- ]?rip|blu[- ]?ray|brrip|bdrip|hdrip|dvdrip|hdtv|[xh] ?26[45]|hevc|aac|ac3|ddp?5 ?1|10bit|proper|repack|multi|nf|amzn|dsnp|complete)\\b", CI);
-    private static final Pattern SEPARATORS = Pattern.compile("\\s+[|–—-]\\s+|\\s*\\|\\s*|\\s+::\\s+");
+    private static final Pattern SEPARATORS = compile("\\s+[|–—-]\\s+|\\s*\\|\\s*|\\s+::\\s+");
 
     static Parsed parse(String title, String page) {
         Parsed p = parse0(title, page);
@@ -114,8 +162,8 @@ final class TitleParser {
 
     /** "the boys" → "The Boys", "YABANİ" → "Yabani"; mixed case is the site's own spelling and stays. */
     /** Turkish letters (matched case-sensitively: with case folding İ would match a plain i) or Turkish words. */
-    private static final Pattern TURKISH_LETTER = Pattern.compile("[İŞĞÇÖÜışğçöü]");
-    private static final Pattern TURKISH_WORD = Pattern.compile("\\b(b[öo]l[üu]m|sezon|izle|dizi|film[i]?|dublaj|par[çc]a)\\b", CI);
+    private static final Pattern TURKISH_LETTER = compile("[İŞĞÇÖÜışğçöü]");
+    private static final Pattern TURKISH_WORD = compile("\\b(b[öo]l[üu]m|sezon|izle|dizi|film[i]?|dublaj|par[çc]a)\\b", CI);
 
     private static String casing(String s, String title) {
         if (s == null || s.length() < 4 || !s.matches("(?s).*\\p{L}.*")) return s;
@@ -146,7 +194,7 @@ final class TitleParser {
             kept.append(s);
         }
         t = kept.toString();
-        Matcher pre = Pattern.compile("^([^:]{2,24}):\\s+(.+)$").matcher(t);
+        Matcher pre = compile("^([^:]{2,24}):\\s+(.+)$").matcher(t);
         if (pre.find() && CHANNELS.contains(norm(pre.group(1)))) t = pre.group(2);   // "Prime Video: The Boys"
 
         // a file name: drop the extension, dots and underscores become spaces, all-lowercase gets capitals
@@ -191,7 +239,7 @@ final class TitleParser {
             if (d.find()) {
                 String name = d.group(1);
                 int season = -1;
-                Matcher sn = Pattern.compile("\\s+S(\\d{1,2})$", CI).matcher(name);
+                Matcher sn = compile("\\s+S(\\d{1,2})$", CI).matcher(name);
                 if (sn.find()) { season = num(sn.group(1)); name = name.substring(0, sn.start()); }
                 return series(p, name, -1, season, num(d.group(2)));
             }
@@ -313,7 +361,7 @@ final class TitleParser {
 
     private static String hostWord(String page) {
         if (page == null) return "";
-        Matcher m = Pattern.compile("^[a-z]+://(?:www\\.|m\\.)?([^/:?#]+)", CI).matcher(page.trim());
+        Matcher m = compile("^[a-z]+://(?:www\\.|m\\.)?([^/:?#]+)", CI).matcher(page.trim());
         if (!m.find()) return "";
         String h = m.group(1).toLowerCase(Locale.ROOT);
         int dot = h.indexOf('.');
