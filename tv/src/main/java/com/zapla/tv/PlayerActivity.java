@@ -600,9 +600,12 @@ public class PlayerActivity extends Activity {
                 nextCard.setTranslationY(Ui.px(30));
                 nextCard.animate().alpha(1f).translationY(0).setDuration(300).start();
             } else if (!show) nextCard.setVisibility(View.GONE);
-            if (ended) {
+            if (ended && Watching.shouldAsk()) {
+                // nobody has pressed anything for a long while: wait for an answer, start nothing
+                nextCount.setText(L.t("Hâlâ izliyor musunuz?  OK: devam · Geri: çık", "Still watching?  OK: go on · Back: exit"));
+            } else if (ended) {
                 long left = 10 - (System.currentTimeMillis() - endedAt) / 1000;
-                if (left <= 0) { goNext(); return; }
+                if (left <= 0) { Watching.autoStarted(); goNext(); return; }
                 nextCount.setText(L.t(left + " sn içinde başlıyor", "Starts in " + left + " s"));
             } else nextCount.setText(L.t("Geri: çık", "Back: exit"));
         }
@@ -623,6 +626,7 @@ public class PlayerActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         int k = e.getKeyCode();
+        if (e.getAction() == KeyEvent.ACTION_DOWN) Watching.touch();
         // Sıradaki bölüm kartı görünürken OK: sıradakine geç
         if (nextCard != null && nextCard.getVisibility() == View.VISIBLE && !view.isControllerFullyVisible()
                 && (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER)) {

@@ -225,11 +225,11 @@ public class CastService extends Service {
             }
             else if (path.startsWith("/status")) res = PlayerActivity.status();
             else if (path.startsWith("/tracks")) res = PlayerActivity.tracks();
-            else if (path.startsWith("/play") && method.equals("POST")) res = play(new JSONObject(bodyStr));
+            else if (path.startsWith("/play") && method.equals("POST")) { Watching.touch(); res = play(new JSONObject(bodyStr)); }
             else if (path.startsWith("/sendstatus")) res = sendState;
-            else if (path.startsWith("/send") && method.equals("POST")) res = send(new JSONObject(bodyStr));
+            else if (path.startsWith("/send") && method.equals("POST")) { Watching.touch(); res = send(new JSONObject(bodyStr)); }
             else if (path.startsWith("/youtube") && method.equals("POST")) res = youtube(new JSONObject(bodyStr));
-            else if (path.startsWith("/control") && method.equals("POST")) res = control(new JSONObject(bodyStr));
+            else if (path.startsWith("/control") && method.equals("POST")) { Watching.touch(); res = control(new JSONObject(bodyStr)); }
             else if (path.startsWith("/tmdb") && method.equals("POST")) {
                 JSONObject tb = new JSONObject(bodyStr);
                 boolean ok = true;
