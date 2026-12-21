@@ -25,9 +25,9 @@ final class TitleParser {
     /** Season and episode in a title, most specific first. Group 1 = season, group 2 = episode. */
     private static final Pattern[] SEASON_EPISODE = {
             Pattern.compile("\\bS(\\d{1,2})\\s*[._-]?\\s*E(\\d{1,3})\\b", CI),
-            Pattern.compile("\\b(\\d{1,2})\\s*\\.?\\s*Sezon\\s*,?\\s*(\\d{1,4})\\s*\\.?\\s*B[öo]l[üu]m", CI),
-            Pattern.compile("\\bSezon\\s*(\\d{1,2})\\s*,?\\s*B[öo]l[üu]m\\s*(\\d{1,4})", CI),
-            Pattern.compile("\\bSeason\\s*(\\d{1,2})\\s*,?\\s*(?:Episode|Ep\\.?)\\s*(\\d{1,4})", CI),
+            Pattern.compile("\\b(\\d{1,2})\\s*\\.?\\s*Sezon\\s*[,:–-]?\\s*(\\d{1,4})\\s*\\.?\\s*B[öo]l[üu]m", CI),
+            Pattern.compile("\\bSezon\\s*(\\d{1,2})\\s*[,:–-]?\\s*B[öo]l[üu]m\\s*(\\d{1,4})", CI),
+            Pattern.compile("\\bSeason\\s*(\\d{1,2})\\s*[,:–-]?\\s*(?:Episode|Ep\\.?)\\s*(\\d{1,4})", CI),
             Pattern.compile("(?<![\\d.])(\\d{1,2})x(\\d{1,3})\\b", CI),
     };
     /** Episode only (season 1). Group 1 = episode. */
@@ -45,6 +45,18 @@ final class TitleParser {
     };
     private static final Pattern URL_EPISODE = Pattern.compile("[/-](\\d{1,4})-bolum\\b", CI);
     private static final Pattern YEAR = Pattern.compile("(?<!\\d)(19[3-9]\\d|20[0-4]\\d)(?!\\d)");
+    /** A year that dates an event, not a film: "12 Aralık 2025", "21.12.2026", "2024/25". */
+    private static final Pattern DATED_YEAR = Pattern.compile(
+            "(\\b(ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık|january|february|march|april|may|june|july|"
+                    + "august|september|october|november|december)\\s+|\\d{1,2}[./]\\d{1,2}[./])(19|20)\\d\\d\\b|(19|20)\\d\\d/\\d{2}\\b", CI);
+    /** Words of news, sport, music and live events: their year is not a film's. */
+    private static final Pattern EVENT_WORD = Pattern.compile(
+            "\\b(haber\\w*|bülten\\w*|özet\\w*|highlights?|maç\\w*|konser\\w*|concert|canlı|live|gp|grand\\s*prix|euro|"
+                    + "dünya\\s*kupası|world\\s*cup|lig\\w*|league|podcast|röportaj|interview|festival\\w*|ödül\\w*|awards?)\\b", CI);
+    /** Anime release: "[Group] Name - 47 (1080p) [ABCD].mkv" → Name, episode 47. */
+    private static final Pattern DASH_EPISODE = Pattern.compile("^(.+?)\\s+-\\s+(\\d{1,4})(?:v\\d)?$");
+    private static final Pattern VIDEO_EXT = Pattern.compile("\\.(mkv|mp4|m4v|avi|webm|mov|ts|m3u8|flv|wmv)$", CI);
+    private static final Pattern RESOLUTION = Pattern.compile("\\b(2160p|1080p|720p|480p|4k|uhd)\\b", CI);
     private static final Pattern FILM_WORD = Pattern.compile("\\b(film|filmi|movie)\\b", CI);
     /** Words sites add around the name: "izle", "Full HD", "Türkçe Dublaj", "1080p"... */
     private static final Pattern NOISE = Pattern.compile(
@@ -62,6 +74,22 @@ final class TitleParser {
     private static final Pattern SEPARATORS = Pattern.compile("\\s+[|–—-]\\s+|\\s*\\|\\s*|\\s+::\\s+");
 
     static Parsed parse(String title, String page) {
+        Parsed p = parse0(title, page);
+        p.show = casing(p.show);
+        return p;
+    }
+
+    /** "the boys" → "The Boys", "YABANİ" → "Yabani"; mixed case is the site's own spelling and stays. */
+    private static String casing(String s) {
+        if (s == null || s.length() < 4 || !s.matches("(?s).*\\p{L}.*")) return s;
+        boolean turkish = s.matches("(?s).*[İŞĞÇÖÜışğçöü].*");
+        Locale loc = turkish ? Locale.forLanguageTag("tr") : Locale.ROOT;
+        if (s.equals(s.toLowerCase(loc))) return capitalise(s);
+        if (s.equals(s.toUpperCase(loc)) && s.replaceAll("[^\\p{L}]", "").length() >= 4) return capitalise(s.toLowerCase(loc), loc);
+        return s;
+    }
+
+    private static Parsed parse0(String title, String page) {
         Parsed p = new Parsed();
         String t = title == null ? "" : title.trim();
         String host = hostWord(page);
@@ -80,11 +108,14 @@ final class TitleParser {
         t = kept.toString();
 
         // a file name: drop the extension, dots and underscores become spaces, all-lowercase gets capitals
-        boolean file = FILE_NAME.matcher(t).find();
+        boolean scene = FILE_NAME.matcher(t).find();
+        boolean file = scene || VIDEO_EXT.matcher(t).find();
+        boolean tagged = false;
         if (file) {
-            t = t.replaceAll("(?i)\\.(mkv|mp4|m4v|avi|webm|mov|ts|m3u8|flv|wmv)$", "").replace('.', ' ').replace('_', ' ');
+            tagged = scene || RELEASE_TAGS.matcher(t).find() || RESOLUTION.matcher(t).find();
+            t = VIDEO_EXT.matcher(t).replaceAll("");
+            if (scene) t = t.replace('.', ' ').replace('_', ' ');
             t = RELEASE_TAGS.matcher(t).replaceAll(" ").replaceAll("\\s+", " ").trim();
-            if (t.equals(t.toLowerCase(Locale.ROOT))) t = capitalise(t);
         }
 
         if (TRAILER.matcher(t).find()) {
@@ -101,6 +132,12 @@ final class TitleParser {
             Matcher m = pat.matcher(t);
             if (m.find()) return series(p, t, m.start(), urlSeason(page), num(m.group(1)));
         }
+        if (file) {
+            String a = t.replaceAll("^\\s*\\[[^\\]]*\\]\\s*", "")
+                    .replaceAll("[\\[(](?!(?:19|20)\\d\\d[\\])])[^\\])]*[\\])]", " ").replaceAll("\\s+", " ").trim();
+            Matcher d = DASH_EPISODE.matcher(a);
+            if (d.find()) return series(p, d.group(1), -1, 1, num(d.group(2)));
+        }
         String url = page == null ? "" : page;
         for (Pattern pat : URL_SEASON_EPISODE) {
             Matcher m = pat.matcher(url);
@@ -110,25 +147,48 @@ final class TitleParser {
         if (ue.find()) return series(p, t.isEmpty() ? slugName(url, ue.start()) : t, -1, 1, num(ue.group(1)));
 
         // film: a year, or the word film / movie
-        Matcher y = YEAR.matcher(t);
         boolean filmWord = FILM_WORD.matcher(t).find() || FILM_WORD.matcher(url).find();
-        if (y.find()) {
+        int[] y = filmYear(t);
+        boolean bracketed = y != null && y[1] > 0 && "([".indexOf(t.charAt(y[1] - 1)) >= 0;
+        boolean eventYear = y != null && !filmWord && !bracketed
+                && (DATED_YEAR.matcher(t).find() || EVENT_WORD.matcher(t).find() || (file && !tagged));
+        if (y != null && !eventYear) {
             p.kind = FILM;
-            p.year = num(y.group(1));
-            String before = t.substring(0, y.start());
+            p.year = y[0];
+            String before = t.substring(0, y[1]);
             p.show = clean(before.replaceAll("[(\\[]\\s*$", ""));
-            if (p.show.isEmpty()) p.show = clean(t.substring(y.end()));
-            if (p.show.isEmpty()) { p.show = y.group(1); p.year = 0; }   // "2012 filmi": the year is the name
+            if (p.show.isEmpty()) p.show = clean(t.substring(y[2]));
+            if (p.show.isEmpty()) { p.show = String.valueOf(y[0]); p.year = 0; }   // "2012 filmi": the year is the name
             return p;
         }
-        if (filmWord) {
+        if (filmWord && y == null) {
             p.kind = FILM;
-            p.show = clean(t);
+            // "Sintel - Blender Open Movie": the segment naming the kind is not the name
+            StringBuilder name = new StringBuilder();
+            String[] segs = t.split("\\s+[|–—-]\\s+");
+            for (String seg : segs) {
+                if (segs.length > 1 && FILM_WORD.matcher(seg).find()) continue;
+                if (name.length() > 0) name.append(" - ");
+                name.append(seg);
+            }
+            p.show = clean(name.length() > 0 ? name.toString() : t);
             return p;
         }
         p.show = clean(t);
         if (p.show.isEmpty()) p.show = host.isEmpty() ? "" : capitalise(host);
         return p;
+    }
+
+    /** The film's year: one in brackets wins ("Blade Runner 2049 (2017)"), else the last one. {year, start, end}. */
+    private static int[] filmYear(String t) {
+        Matcher m = YEAR.matcher(t);
+        int[] last = null;
+        while (m.find()) {
+            int[] y = {num(m.group(1)), m.start(), m.end()};
+            if (m.start() > 0 && "([".indexOf(t.charAt(m.start() - 1)) >= 0) return y;
+            last = y;
+        }
+        return last;
     }
 
     private static int urlSeason(String page) {
@@ -165,7 +225,11 @@ final class TitleParser {
         String c = NOISE.matcher(s).replaceAll(" ");
         c = c.replaceAll("[\\[(][^\\])]*[\\])]", " ");         // (2008), [HD]
         c = c.replaceAll("\\s+", " ").trim();
+        String before = c;
         c = c.replaceAll("^[\\s|:,.–—-]+|[\\s|:,.–—(\\[-]+$", "").trim();
+        int at = c.isEmpty() ? -1 : before.indexOf(c);
+        if (at >= 0 && at + c.length() < before.length() && before.charAt(at + c.length()) == '.'
+                && c.matches("(?s)(.*\\s)?\\p{Lu}")) c = c + ".";   // "Behzat Ç."
         return c;
     }
 
@@ -178,12 +242,14 @@ final class TitleParser {
         return dot > 0 ? h.substring(0, dot) : h;
     }
 
-    private static String capitalise(String s) {
+    private static String capitalise(String s) { return capitalise(s, Locale.ROOT); }
+
+    private static String capitalise(String s, Locale loc) {
         StringBuilder b = new StringBuilder();
         for (String w : s.split(" ")) {
             if (w.isEmpty()) continue;
             if (b.length() > 0) b.append(' ');
-            b.append(w.substring(0, 1).toUpperCase(Locale.ROOT)).append(w.substring(1));
+            b.append(w.substring(0, 1).toUpperCase(loc)).append(w.substring(1));
         }
         return b.toString();
     }
