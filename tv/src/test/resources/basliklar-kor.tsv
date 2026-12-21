@@ -1,0 +1,187 @@
+# Kör test seti: video başlığı sınıflandırıcı (series / film / other)
+# Biçim: BEKLENEN<TAB>BAŞLIK<TAB>URL   BEKLENEN = kind|show|season|episode|year
+# other satırlarında show = başlık ('|' karakteri '-' ile değiştirildi; other için show puanlanmaz)
+#
+# --- Türk dizileri: yayıncı siteleri, YouTube tam bölümleri ---
+series|Kızılcık Şerbeti|3|12|0	Kızılcık Şerbeti 3. Sezon 12. Bölüm | Show TV	
+series|Kızılcık Şerbeti|1|80|0	KIZILCIK ŞERBETİ 80. BÖLÜM	
+series|Alparslan: Büyük Selçuklu|2|35|0	Alparslan: Büyük Selçuklu 2. Sezon 35. Bölüm izle | TRT İzle	
+series|Kuruluş Osman|1|170|0	Kuruluş Osman 170. Bölüm @atvturkiye	https://www.youtube.com/watch?v=Qm3kT8vYb2E
+series|Teşkilat|4|3|0	Teşkilat 4. Sezon 3. Bölüm | tabii	
+series|Gaddar|1|9|0	GADDAR 9. BÖLÜM	
+series|Kızıl Goncalar|1|20|0	Kızıl Goncalar 20. Bölüm (Sezon Finali)	
+series|Masumlar Apartmanı|1|5|0	Bölüm 5 | Masumlar Apartmanı | TRT İzle	
+series|Leyla|1|1|0	1. Bölüm | Leyla | Star TV	
+series|Gönül Dağı|1|150|0	Gönül Dağı 150. Bölüm (Final)	
+series|Ramo|1|25|0	Ramo 25. Bölüm (Özel Bölüm)	
+series|Yalı Çapkını|2|79|0	Yalı Çapkını 2. Sezon Finali - 79. Bölüm	
+series|İnci Taneleri|2|10|0	İNCİ TANELERİ 2. SEZON 10. BÖLÜM	
+series|Sıfırıncı Gün|2|4|0	SIFIRINCI GÜN 2. SEZON 4. BÖLÜM | NOW	
+series|Ömer|1|45|0	ÖMER 45. BÖLÜM | Star TV	
+series|Ezel|1|71|0	EZEL 71. BÖLÜM | Final Bölümü	
+series|Bir Zamanlar Çukurova|4|10|0	Bir Zamanlar Çukurova 4.Sezon 10.Bölüm	
+series|Çukur|4|39|0	Çukur 4.Sezon 39.Bölüm | Final	
+series|Kara Para Aşk|1|54|0	Kara Para Aşk 54. Bölüm (Full HD)	https://www.youtube.com/watch?v=Lp0aR7nXc4M
+series|Muhteşem Yüzyıl|4|139|0	Muhteşem Yüzyıl 139. Bölüm (4. Sezon)	
+series|Tozkoparan İskender|1|8|0	Tozkoparan İskender 1. Sezon 8. Bölüm | TRT İzle	
+series|Kim Milyoner Olmak İster?|1|1100|0	Kim Milyoner Olmak İster? 1100. Bölüm | atv	
+series|Seksenler|1|300|0	Seksenler 300. Bölüm | TRT 1	
+series|Diriliş Ertuğrul|1|1|0	Diriliş Ertuğrul 1. Sezon 1. Bölüm (2014)	
+series|Bir Başkadır|1|6|0	Bir Başkadır Bölüm 6 | Netflix	
+series|Atiye|3|8|0	Atiye Sezon 3 Bölüm 8	
+series|Erşan Kuneri|2|3|0	Erşan Kuneri 2. Sezon 3. Bölüm | Netflix Resmi Sitesi	
+#
+# --- Türk dizileri: sezon/bölüm yalnızca URL'de ---
+series|Kardeşlerim|2|5|0	Kardeşlerim izle - atv	https://www.atv.com.tr/kardeslerim-2-sezon-5-bolum-izle
+series|Eşref Rüya|1|7|0	Eşref Rüya 7. Bölüm	https://www.kanald.com.tr/esref-ruya/bolumler/7-bolum
+series|Bir Gece Masalı|2|5|0	Bir Gece Masalı | atv	https://www.atv.com.tr/bir-gece-masali/sezon-2/bolum-5
+series|Taşacak Bu Deniz|1|12|0	Taşacak Bu Deniz | TRT İzle	https://www.trtizle.com/dizi/tasacak-bu-deniz-1-sezon-12-bolum
+series|Kuzey Güney|1|14|0	Kuzey Güney İzle | Kanal D	https://www.kanald.com.tr/kuzey-guney/bolumler/14-bolum
+#
+# --- Küçük harfli Türkçe dosya adları (Türkçe İ/ı) ---
+series|Yalı Çapkını|3|5|0	yalı çapkını 3. sezon 5. bölüm.mp4	
+series|İyi Günde Kötü Günde|1|12|0	iyi günde kötü günde 12. bölüm	
+#
+# --- Yabancı diziler: platform sayfaları, sahne adları, adında sayı olanlar ---
+series|Shōgun|1|4|0	Shōgun - Sezon 1 Bölüm 4 | Disney+	
+series|Breaking Bad|5|14|0	Breaking.Bad.S05E14.Ozymandias.1080p.BluRay.x264-ROVERS.mkv	
+series|9-1-1|8|3|0	9-1-1.S08E03.720p.HDTV.x264-SYNCOPY.mkv	
+series|9-1-1: Lone Star|5|12|0	9-1-1: Lone Star S05E12 1080p WEB-DL	
+series|24|3|7|0	24.S03E07.DVDRip.XviD-FoV.avi	
+series|Stranger Things|4|9|0	stranger.things.s04e09.1080p.nf.web.mkv	
+series|The White Lotus|3|8|0	the.white.lotus.s03e08.1080p.web.h264-successfulcrab.mkv	
+series|Succession|4|10|0	succession s04e10 1080p.mkv	
+series|House of the Dragon|2|8|0	House of the Dragon S02 E08 | HBO Max	
+series|Doctor Who|1|1|0	Doctor Who (2005) S01E01 Rose.mkv	
+series|Fallout|1|3|0	Fallout (2024) - S01E03 - The Head.mkv	
+series|Formula 1: Drive to Survive|7|1|0	Formula 1: Drive to Survive S07E01 | Netflix	
+series|1923|2|4|0	1923.S02E04.1080p.AMZN.WEB-DL.mkv	
+series|The Bear|3|1|0	The Bear 3x01 Tomorrow	
+series|Prison Break|1|5|0	Prison Break 1.Sezon 5.Bölüm Türkçe Dublaj	
+series|Severance|2|10|0	Severance — 2. Sezon 10. Bölüm | Apple TV+	
+series|Peacemaker|2|5|0	Peacemaker | HBO Max	https://www.hbomax.com/tr/tr/shows/peacemaker-s02e05
+series|The Last of Us|2|3|0	The Last of Us Season 2 Episode 3	
+series|Naruto Shippuden|1|500|0	Naruto Shippuden Episode 500	
+# Sezon paketi: sezon belli, bölüm yok -> episode = 0
+series|The Boys|4|0|0	The.Boys.S04.COMPLETE.1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb	
+#
+# --- Anime fansub adları ---
+series|Sousou no Frieren|1|28|0	[SubsPlease] Sousou no Frieren - 28 (1080p) [A1B2C3D4].mkv	
+series|Dandadan|2|5|0	[Erai-raws] Dandadan 2nd Season - 05 [1080p][Multiple Subtitle].mkv	
+series|One Piece|1|1000|0	[HorribleSubs] One Piece - 1000 [720p].mkv	
+series|Jujutsu Kaisen|2|15|0	[TRanimeizle] Jujutsu Kaisen 2. Sezon 15. Bölüm Türkçe Altyazılı	
+series|Spy x Family|1|12|0	[SubsPlease] Spy x Family - 12 (720p) [5E6F7A8B].mkv	
+series|Kaiju No. 8|1|6|0	[SubsPlease] Kaiju No. 8 - 06 (1080p) [9C0D1E2F].mkv	
+#
+# --- Filmler: adında yıl/sayı olanlar, parantez içi yıl kazanır ---
+film|Blade Runner 2049|0|0|2017	Blade Runner 2049 (2017) 1080p BluRay x264	
+film|Blade Runner 2049|0|0|0	Blade Runner 2049 Filmi Türkçe Dublaj Full HD izle	
+film|2012|0|0|2009	2012 (2009) 720p BRRip	
+film|1917|0|0|2019	1917.2019.1080p.BluRay.x264-SPARKS.mkv	
+film|2001: A Space Odyssey|0|0|1968	2001: A Space Odyssey (1968) 4K Remastered	
+film|Inside Out 2|0|0|2024	Inside Out 2 (2024) 2160p DSNP WEB-DL	
+film|Toy Story 4|0|0|2019	toy.story.4.2019.1080p.bluray.x264.mkv	
+film|Fahrenheit 451|0|0|2018	Fahrenheit 451 (2018) | HBO Max	
+film|28 Years Later|0|0|2025	28 Years Later (2025) 1080p	
+film|300|0|0|2006	300 (2006) BluRay	
+film|F1|0|0|2025	F1 (2025) 2160p WEB-DL	
+film|Blade Runner|0|0|1982	Blade Runner [1982] Final Cut 1080p	
+film|Final Destination Bloodlines|0|0|2025	Final Destination Bloodlines (2025) 1080p WEB-DL	
+film|The Super Mario Bros. Movie|0|0|2023	The Super Mario Bros. Movie (2023)	
+#
+# --- Filmler: yabancı, sahne adları ---
+film|Dune: Part Two|0|0|2024	Dune: Part Two (2024) | Türkçe Altyazılı	
+film|The Matrix|0|0|1999	the.matrix.1999.remastered.1080p.bluray.mkv	
+film|Mad Max: Fury Road|0|0|2015	Mad Max: Fury Road (2015) [1080p] [YTS.MX]	
+film|Babylon|0|0|2022	Babylon [2022] 1080p	
+film|Interstellar|0|0|0	Interstellar Movie Türkçe Dublaj	
+film|Joker: Folie à Deux|0|0|2024	Joker: Folie à Deux (2024) 1080p WEB-DL	
+film|Spider-Man Across the Spider-Verse|0|0|2023	Spider-Man.Across.the.Spider-Verse.2023.1080p.mkv	
+film|Ters Yüz 2|0|0|2024	Ters Yüz 2 (2024) Türkçe Dublaj	
+#
+# --- Filmler: açık kaynak / archive.org ---
+film|Big Buck Bunny|0|0|2008	Big Buck Bunny (2008) - Blender Open Movie	
+film|Sintel|0|0|0	Sintel - Open Movie by Blender Foundation	
+film|Night of the Living Dead|0|0|1968	Night of the Living Dead (1968) : George A. Romero : Free Download, Borrow, and Streaming : Internet Archive	https://archive.org/details/night_of_the_living_dead
+film|Charade|0|0|1963	Charade (1963) Full Movie | Cary Grant, Audrey Hepburn	
+film|Sherlock Jr.|0|0|1924	Sherlock Jr. 1924 Full Movie	
+#
+# --- Filmler: Türk filmleri, BÜYÜK HARF, Türkçe İ/ı ---
+film|Kış Uykusu|0|0|2014	Kış Uykusu (2014) Full HD izle	
+film|Babam ve Oğlum|0|0|0	Babam ve Oğlum | Türk Filmi Full HD	
+film|Hababam Sınıfı|0|0|1975	Hababam Sınıfı 1975 Full HD izle	
+film|Recep İvedik 7|0|0|2022	Recep İvedik 7 (2022) Full HD | Netflix	
+film|Kolonya Cumhuriyeti|0|0|2017	KOLONYA CUMHURİYETİ (2017) TEK PARÇA FULL HD	
+film|Ölümlü Dünya 2|0|0|0	Ölümlü Dünya 2 Filmi İzle | Netflix	
+film|Selvi Boylum Al Yazmalım|0|0|1977	Selvi Boylum Al Yazmalım (1977) | Türkan Şoray - Kadir İnanır	
+film|Eşkıya|0|0|1996	EŞKIYA 1996 FULL HD	
+film|Issız Adam|0|0|2008	ISSIZ ADAM (2008) Tek Parça	
+film|İtirazım Var|0|0|2014	İTİRAZIM VAR 2014 izle	
+film|Kurtlar Vadisi Irak|0|0|2006	Kurtlar Vadisi Irak Filmi (2006)	
+film|Kardeşim Benim|0|0|0	Kardeşim Benim Full Film izle	
+# Film sözcüğü yalnızca URL'de (/film/)
+film|Bir Zamanlar Anadolu'da|0|0|0	Bir Zamanlar Anadolu'da | TRT İzle	https://www.trtizle.com/film/bir-zamanlar-anadoluda
+#
+# --- Other: bölüm/film fragmanları, teaser, tanıtım ---
+other|Yabani 46. Bölüm Fragmanı|0|0|0	Yabani 46. Bölüm Fragmanı	
+other|Kızılcık Şerbeti 79. Bölüm 2. Fragman|0|0|0	Kızılcık Şerbeti 79. Bölüm 2. Fragman	
+other|Kuruluş Osman 171. Bölüm Fragmanı - @atvturkiye|0|0|0	Kuruluş Osman 171. Bölüm Fragmanı | @atvturkiye	
+other|Dune: Part Two - Official Trailer 3|0|0|0	Dune: Part Two | Official Trailer 3	
+other|Squid Game: Season 3 - Official Teaser - Netflix|0|0|0	Squid Game: Season 3 | Official Teaser | Netflix	
+other|Stranger Things 5 - Official Trailer - Netflix|0|0|0	Stranger Things 5 | Official Trailer | Netflix	
+other|Shōgun 2. Sezon Fragman - Disney+ Türkiye|0|0|0	Shōgun 2. Sezon Fragman | Disney+ Türkiye	
+other|Avatar: Fire and Ash (2025) Official Trailer|0|0|0	Avatar: Fire and Ash (2025) Official Trailer	
+other|Gladiator II - Resmi Fragman - Altyazılı|0|0|0	Gladiator II | Resmi Fragman | Altyazılı	
+other|Bahar 2. Sezon Tanıtımı - Show TV|0|0|0	Bahar 2. Sezon Tanıtımı | Show TV	
+other|Inside Out 2 - Teaser Trailer|0|0|0	Inside Out 2 | Teaser Trailer	
+other|Blade Runner 2049 Türkçe Altyazılı Fragman|0|0|0	Blade Runner 2049 Türkçe Altyazılı Fragman	
+other|Kızıl Goncalar 2. Sezon Teaser - NOW|0|0|0	Kızıl Goncalar 2. Sezon Teaser | NOW	
+other|Survivor 2026 İlk Tanıtım - TV8|0|0|0	Survivor 2026 İlk Tanıtım | TV8	
+other|Kamera Arkası - Yalı Çapkını|0|0|0	Kamera Arkası | Yalı Çapkını	
+#
+# --- Other: tepki / analiz videoları ---
+other|Breaking Bad S05E14 Ozymandias REACTION!!|0|0|0	Breaking Bad S05E14 Ozymandias REACTION!!	
+other|Yabani 45. Bölüm Tepki Videosu - Reaction|0|0|0	Yabani 45. Bölüm Tepki Videosu | Reaction	
+other|Game of Thrones S08E06 Ending Explained|0|0|0	Game of Thrones S08E06 Ending Explained	
+#
+# --- Other: bölüm numarası olmayan dizi sayfaları ---
+other|Yabani - NOW|0|0|0	Yabani | NOW	
+other|Wednesday - Netflix Resmi Sitesi|0|0|0	Wednesday | Netflix Resmi Sitesi	https://www.netflix.com/tr/title/81231974
+other|Kuruluş Osman Tüm Bölümler|0|0|0	Kuruluş Osman Tüm Bölümler	
+#
+# --- Other: haber, canlı yayın, etkinlik ---
+other|Ana Haber Bülteni 21 Aralık 2026 - TRT Haber|0|0|0	Ana Haber Bülteni 21 Aralık 2026 | TRT Haber	
+other|Habertürk TV Canlı Yayın|0|0|0	Habertürk TV Canlı Yayın	
+other|🔴 CANLI - TBMM Genel Kurulu 21 Aralık 2026|0|0|0	🔴 CANLI | TBMM Genel Kurulu 21 Aralık 2026	
+other|Cumhuriyet Bayramı 29 Ekim 2023 Kutlamaları|0|0|0	Cumhuriyet Bayramı 29 Ekim 2023 Kutlamaları	
+other|Eurovision 2024 Grand Final - Full Show|0|0|0	Eurovision 2024 Grand Final - Full Show	
+other|İstanbul'da 24 Saat Hayatta Kalmak! (Vlog)|0|0|0	İstanbul'da 24 Saat Hayatta Kalmak! (Vlog)	
+#
+# --- Other: spor ---
+other|Galatasaray 3-1 Fenerbahçe - Maç Özeti - Trendyol Süper Lig 2024/25 15. Hafta|0|0|0	Galatasaray 3-1 Fenerbahçe | Maç Özeti | Trendyol Süper Lig 2024/25 15. Hafta	
+other|Formula 1 Abu Dhabi Grand Prix 2025 Yarış Özeti|0|0|0	Formula 1 Abu Dhabi Grand Prix 2025 Yarış Özeti	
+other|F1 2024 Las Vegas Grand Prix Race Highlights|0|0|0	F1 2024 Las Vegas Grand Prix Race Highlights	
+other|UEFA Champions League Final 2025 Highlights - PSG vs Inter|0|0|0	UEFA Champions League Final 2025 Highlights | PSG vs Inter	
+other|NBA Finals 2024 Game 5 Full Game Highlights|0|0|0	NBA Finals 2024 Game 5 Full Game Highlights	
+other|Euro 2024 Final: Spain vs England Extended Highlights|0|0|0	Euro 2024 Final: Spain vs England Extended Highlights	
+#
+# --- Other: müzik, konser, canlı müzik yayını ---
+other|Tarkan - Kuzu Kuzu (Official Video)|0|0|0	Tarkan - Kuzu Kuzu (Official Video)	
+other|Coldplay - Live at River Plate 2023 (Full Concert)|0|0|0	Coldplay - Live at River Plate 2023 (Full Concert)	
+other|Manifest - Zamansız (Official Music Video)|0|0|0	Manifest - Zamansız (Official Music Video)	
+other|Duman - Bu Akşam (Akustik)|0|0|0	Duman - Bu Akşam (Akustik)	
+other|Sıla - Harbiye Açıkhava Konseri 2019 (Full)|0|0|0	Sıla - Harbiye Açıkhava Konseri 2019 (Full)	
+other|lofi hip hop radio 📚 beats to relax/study to|0|0|0	lofi hip hop radio 📚 beats to relax/study to	
+#
+# --- Other: telefon / kişisel videolar (yıl içerse bile) ---
+other|VID_20240815_193245.mp4|0|0|0	VID_20240815_193245.mp4	
+other|VID-20231231-WA0012.mp4|0|0|0	VID-20231231-WA0012.mp4	
+other|WhatsApp Video 2024-03-08 at 21.14.05.mp4|0|0|0	WhatsApp Video 2024-03-08 at 21.14.05.mp4	
+other|Tatil 2023.mp4|0|0|0	Tatil 2023.mp4	
+other|PXL_20250612_183012345.mp4|0|0|0	PXL_20250612_183012345.mp4	
+other|IMG_4821.MOV|0|0|0	IMG_4821.MOV	
+other|Düğün Klibi Ayşe & Mehmet 2022.mp4|0|0|0	Düğün Klibi Ayşe & Mehmet 2022.mp4	
+other|Screen Recording 2025-01-14 at 10.22.31.mov|0|0|0	Screen Recording 2025-01-14 at 10.22.31.mov	
+other|20231024_181530.mp4|0|0|0	20231024_181530.mp4	
+other|Ekran Kaydı 2025-02-03 093012.mp4|0|0|0	Ekran Kaydı 2025-02-03 093012.mp4	
+other|doğum günü 2019.mp4|0|0|0	doğum günü 2019.mp4	

@@ -20,7 +20,8 @@ final class TitleParser {
 
     private TitleParser() { }
 
-    private static final int CI = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE;
+    /** Unicode word boundaries too: without UNICODE_CHARACTER_CLASS, \\b does not see ö, ç, ı, İ as letters. */
+    private static final int CI = Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE | Pattern.UNICODE_CHARACTER_CLASS;
 
     /** Season and episode in a title, most specific first. Group 1 = season, group 2 = episode. */
     private static final Pattern[] SEASON_EPISODE = {
@@ -44,14 +45,31 @@ final class TitleParser {
             Pattern.compile("-s(\\d{1,2})e(\\d{1,3})\\b", CI),
     };
     private static final Pattern URL_EPISODE = Pattern.compile("[/-](\\d{1,4})-bolum\\b", CI);
-    private static final Pattern YEAR = Pattern.compile("(?<!\\d)(19[3-9]\\d|20[0-4]\\d)(?!\\d)");
+    private static final Pattern YEAR = Pattern.compile("(?<!\\d)(19\\d\\d|20[0-9]\\d)(?![\\d])");
+    /** A "year" after next year is part of a name: Blade Runner 2049. */
+    private static final int LAST_YEAR = java.util.Calendar.getInstance().get(java.util.Calendar.YEAR) + 2;
+    /** Channel and service names that sites put next to the title. */
+    private static final java.util.Set<String> CHANNELS = new java.util.HashSet<>(java.util.Arrays.asList(
+            "trtizle", "trt1", "trt", "tabii", "startv", "star", "showtv", "show", "kanald", "atv", "fox", "now", "nowtv", "tv8",
+            "tv8bucuk", "kanal7", "beyaztv", "teve2", "tv100", "haberturk", "cnnturk", "ntv", "netflix", "disney", "disneyplus",
+            "primevideo", "amazonprimevideo", "prime", "blutv", "hbomax", "max", "exxen", "gain", "puhutv", "todtv", "tod", "youtube",
+            "appletv", "hulu", "bbc", "bbciplayer", "fx", "hbo", "paramount", "mubi", "dizibox", "dizilla"));
+    /** Season named anywhere in the title: "2. Sezon Finali", "(4. Sezon)", "2nd Season", "Season 3". */
+    private static final Pattern ANY_SEASON = Pattern.compile(
+            "\\b(\\d{1,2})\\s*\\.?\\s*sezon\\b(?:\\s*final[ıi]?)?|\\bsezon\\s*(\\d{1,2})\\b|\\b(\\d{1,2})(?:st|nd|rd|th)\\s+season\\b|\\bseason\\s*(\\d{1,2})\\b", CI);
+    /** A whole season: The.Boys.S04.COMPLETE, Dark Season 2 Complete. */
+    private static final Pattern SEASON_PACK = Pattern.compile("\\bS(\\d{1,2})\\b(?!\\s*[._-]?\\s*E\\d)|\\bseason\\s*(\\d{1,2})\\s+(?:complete|full)\\b", CI);
+    /** Videos about an episode, not the episode: reactions, explainers, reviews. */
+    private static final Pattern ABOUT = Pattern.compile(
+            "\\b(reaction|react[ıi]on|tepki(\\s*videosu)?|explained|ending\\s*explained|a[çc][ıi]kland[ıi]|inceleme|review|recap|breakdown|"
+                    + "theory|teori|analiz|behind\\s*the\\s*scenes|kamera\\s*arkas[ıi]|bloopers?|kesilen\\s*sahneler)\\b", CI);
     /** A year that dates an event, not a film: "12 Aralık 2025", "21.12.2026", "2024/25". */
     private static final Pattern DATED_YEAR = Pattern.compile(
             "(\\b(ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık|january|february|march|april|may|june|july|"
                     + "august|september|october|november|december)\\s+|\\d{1,2}[./]\\d{1,2}[./])(19|20)\\d\\d\\b|(19|20)\\d\\d/\\d{2}\\b", CI);
     /** Words of news, sport, music and live events: their year is not a film's. */
     private static final Pattern EVENT_WORD = Pattern.compile(
-            "\\b(haber\\w*|bülten\\w*|özet\\w*|highlights?|maç\\w*|konser\\w*|concert|canlı|live|gp|grand\\s*prix|euro|"
+            "\\b(haber\\w*|bülten\\w*|özet\\w*|highlights?|maç\\w*|konser\\w*|concert|canlı|live|gp|grand\\s*prix|euro|eurovision|grand\\s*final|full\\s*show|tören\\w*|ceremony|gala|"
                     + "dünya\\s*kupası|world\\s*cup|lig\\w*|league|podcast|röportaj|interview|festival\\w*|ödül\\w*|awards?)\\b", CI);
     /** Anime release: "[Group] Name - 47 (1080p) [ABCD].mkv" → Name, episode 47. */
     private static final Pattern DASH_EPISODE = Pattern.compile("^(.+?)\\s+-\\s+(\\d{1,4})(?:v\\d)?$");
@@ -60,9 +78,13 @@ final class TitleParser {
     private static final Pattern FILM_WORD = Pattern.compile("\\b(film|filmi|movie)\\b", CI);
     /** Words sites add around the name: "izle", "Full HD", "Türkçe Dublaj", "1080p"... */
     private static final Pattern NOISE = Pattern.compile(
-            "\\b(full\\s*hd|hd|4k|1080p|720p|480p|izle|online|türkçe\\s*dublaj|turkce\\s*dublaj|dublaj|altyaz[ıi]l[ıi]|"
+            "\\b(full\\s*hd|hd|4k|1080p|720p|480p|[iİI]zle|[iİ]ZLE|online|türkçe\\s*dublaj|turkce\\s*dublaj|dublaj|altyaz[ıi]l[ıi]|"
                     + "tr\\s*altyaz[ıi]|watch|free|stream(ing)?|tek\\s*parça|yerli\\s*dizi|yabanc[ıi]\\s*dizi|dizi|film|filmi|movie|"
-                    + "son\\s*b[öo]l[üu]m|yeni\\s*b[öo]l[üu]m|full)\\b", CI);
+                    + "son\\s*b[öo]l[üu]m|yeni\\s*b[öo]l[üu]m|full\\s*movie|full)\\b", CI);
+    /** The same without the film words: for names like "The Super Mario Bros. Movie (2023)". */
+    private static final Pattern NOISE_KEEP_FILM = Pattern.compile(
+            "\\b(full\\s*hd|hd|4k|1080p|720p|480p|[iİI]zle|online|türkçe\\s*dublaj|turkce\\s*dublaj|dublaj|altyaz[ıi]l[ıi]|"
+                    + "tr\\s*altyaz[ıi]|tek\\s*parça|film|filmi|full)\\b", CI);
     /** A trailer or teaser names an episode it is not: keep it out of the episode list. */
     private static final Pattern TRAILER = Pattern.compile("\\b(fragman[ıi]?|trailer|teaser|tan[ıi]t[ıi]m)\\b", CI);
     /** A season in the address, for titles that give only the episode: /dizi/teskilat/sezon-5/bolum-120. */
@@ -70,21 +92,26 @@ final class TitleParser {
     /** A file name as the title: Breaking.Bad.S05E14.1080p.mkv. */
     private static final Pattern FILE_NAME = Pattern.compile("^[^\\s]+\\.(mkv|mp4|m4v|avi|webm|mov|ts|m3u8|flv|wmv)$|^[^\\s]*[._][^\\s]*[._][^\\s]*$", CI);
     private static final Pattern RELEASE_TAGS = Pattern.compile(
-            "\\b(web[- ]?dl|web[- ]?rip|blu[- ]?ray|brrip|bdrip|hdrip|dvdrip|hdtv|x264|x265|h264|h265|hevc|aac|ac3|ddp?5 ?1|10bit|proper|repack|multi|nf|amzn|dsnp)\\b", CI);
+            "\\b(web[- ]?dl|web[- ]?rip|blu[- ]?ray|brrip|bdrip|hdrip|dvdrip|hdtv|[xh] ?26[45]|hevc|aac|ac3|ddp?5 ?1|10bit|proper|repack|multi|nf|amzn|dsnp|complete)\\b", CI);
     private static final Pattern SEPARATORS = Pattern.compile("\\s+[|–—-]\\s+|\\s*\\|\\s*|\\s+::\\s+");
 
     static Parsed parse(String title, String page) {
         Parsed p = parse0(title, page);
-        p.show = casing(p.show);
+        p.show = casing(p.show, title);
         return p;
     }
 
     /** "the boys" → "The Boys", "YABANİ" → "Yabani"; mixed case is the site's own spelling and stays. */
-    private static String casing(String s) {
+    /** Turkish letters (matched case-sensitively: with case folding İ would match a plain i) or Turkish words. */
+    private static final Pattern TURKISH_LETTER = Pattern.compile("[İŞĞÇÖÜışğçöü]");
+    private static final Pattern TURKISH_WORD = Pattern.compile("\\b(b[öo]l[üu]m|sezon|izle|dizi|film[i]?|dublaj|par[çc]a)\\b", CI);
+
+    private static String casing(String s, String title) {
         if (s == null || s.length() < 4 || !s.matches("(?s).*\\p{L}.*")) return s;
-        boolean turkish = s.matches("(?s).*[İŞĞÇÖÜışğçöü].*");
+        String in = title == null ? s : title;
+        boolean turkish = TURKISH_LETTER.matcher(in).find() || TURKISH_WORD.matcher(in).find();
         Locale loc = turkish ? Locale.forLanguageTag("tr") : Locale.ROOT;
-        if (s.equals(s.toLowerCase(loc))) return capitalise(s);
+        if (s.equals(s.toLowerCase(loc))) return capitalise(s, loc);
         if (s.equals(s.toUpperCase(loc)) && s.replaceAll("[^\\p{L}]", "").length() >= 4) return capitalise(s.toLowerCase(loc), loc);
         return s;
     }
@@ -102,6 +129,8 @@ final class TitleParser {
             String low = s.toLowerCase(Locale.ROOT).replace(" ", "");
             if (!host.isEmpty() && (low.equals(host) || low.startsWith(host + ".") || low.equals("www." + host))) continue;
             if (low.matches("[a-z0-9-]+\\.(com|net|org|tv|co|io|me|cc|xyz|live|site|pw|to)(\\.[a-z]{2})?")) continue;
+            String norm = norm(s);
+            if (!norm.isEmpty() && (CHANNELS.contains(norm) || (!host.isEmpty() && norm.equals(norm(host))))) continue;
             if (kept.length() > 0) kept.append(" - ");
             kept.append(s);
         }
@@ -118,7 +147,7 @@ final class TitleParser {
             t = RELEASE_TAGS.matcher(t).replaceAll(" ").replaceAll("\\s+", " ").trim();
         }
 
-        if (TRAILER.matcher(t).find()) {
+        if (TRAILER.matcher(t).find() || ABOUT.matcher(t).find()) {
             p.show = clean(t);
             return p;
         }
@@ -131,6 +160,14 @@ final class TitleParser {
         for (Pattern pat : EPISODE) {
             Matcher m = pat.matcher(t);
             if (m.find()) return series(p, t, m.start(), urlSeason(page), num(m.group(1)));
+        }
+        if (scene || file) {
+            Matcher sp = SEASON_PACK.matcher(t);
+            if (sp.find()) {
+                Parsed r = series(p, t, sp.start(), num(sp.group(1) != null ? sp.group(1) : sp.group(2)), 0);
+                r.episode = 0;
+                return r;
+            }
         }
         if (file) {
             String a = t.replaceAll("^\\s*\\[[^\\]]*\\]\\s*", "")
@@ -155,23 +192,18 @@ final class TitleParser {
         if (y != null && !eventYear) {
             p.kind = FILM;
             p.year = y[0];
-            String before = t.substring(0, y[1]);
-            p.show = clean(before.replaceAll("[(\\[]\\s*$", ""));
+            String before = t.substring(0, y[1]).replaceAll("[(\\[]\\s*$", "");
+            p.show = bracketed ? cleanWith(before, NOISE_KEEP_FILM) : clean(before);
             if (p.show.isEmpty()) p.show = clean(t.substring(y[2]));
             if (p.show.isEmpty()) { p.show = String.valueOf(y[0]); p.year = 0; }   // "2012 filmi": the year is the name
             return p;
         }
         if (filmWord && y == null) {
             p.kind = FILM;
-            // "Sintel - Blender Open Movie": the segment naming the kind is not the name
-            StringBuilder name = new StringBuilder();
-            String[] segs = t.split("\\s+[|–—-]\\s+");
-            for (String seg : segs) {
-                if (segs.length > 1 && FILM_WORD.matcher(seg).find()) continue;
-                if (name.length() > 0) name.append(" - ");
-                name.append(seg);
-            }
-            p.show = clean(name.length() > 0 ? name.toString() : t);
+            // the name is the first part: "Sintel - Blender Open Movie", "Ölümlü Dünya 2 Filmi İzle - Netflix"
+            String first = t.split("\\s+[|–—-]\\s+")[0];
+            p.show = clean(first);
+            if (p.show.isEmpty()) p.show = clean(t);
             return p;
         }
         p.show = clean(t);
@@ -185,6 +217,7 @@ final class TitleParser {
         int[] last = null;
         while (m.find()) {
             int[] y = {num(m.group(1)), m.start(), m.end()};
+            if (y[0] > LAST_YEAR) continue;   // Blade Runner 2049
             if (m.start() > 0 && "([".indexOf(t.charAt(m.start() - 1)) >= 0) return y;
             last = y;
         }
@@ -200,9 +233,16 @@ final class TitleParser {
 
     private static Parsed series(Parsed p, String t, int at, int season, int episode) {
         p.kind = SERIES;
+        if (season <= 1) {   // "Yalı Çapkını 2. Sezon Finali - 79. Bölüm", "Muhteşem Yüzyıl 139. Bölüm (4. Sezon)"
+            Matcher a = ANY_SEASON.matcher(t);
+            if (a.find()) {
+                for (int g = 1; g <= 4; g++) if (a.group(g) != null) { int n = num(a.group(g)); if (n > 0) season = n; break; }
+            }
+        }
         p.season = Math.max(1, season);
         p.episode = episode;
         String name = at >= 0 ? t.substring(0, at) : t;
+        name = ANY_SEASON.matcher(name).replaceAll(" ");
         p.show = clean(name);
         if (p.show.isEmpty() && at >= 0) {
             // "S01E02 - Pilot | Show": the name may follow the episode marker
@@ -220,17 +260,25 @@ final class TitleParser {
     }
 
     /** "Breaking Bad 2. Sezon izle -" → "Breaking Bad". */
-    static String clean(String s) {
+    static String clean(String s) { return cleanWith(s, NOISE); }
+
+    private static String cleanWith(String s, Pattern noise) {
         if (s == null) return "";
-        String c = NOISE.matcher(s).replaceAll(" ");
+        String c = noise.matcher(s).replaceAll(" ");
         c = c.replaceAll("[\\[(][^\\])]*[\\])]", " ");         // (2008), [HD]
         c = c.replaceAll("\\s+", " ").trim();
         String before = c;
         c = c.replaceAll("^[\\s|:,.–—-]+|[\\s|:,.–—(\\[-]+$", "").trim();
         int at = c.isEmpty() ? -1 : before.indexOf(c);
         if (at >= 0 && at + c.length() < before.length() && before.charAt(at + c.length()) == '.'
-                && c.matches("(?s)(.*\\s)?\\p{Lu}")) c = c + ".";   // "Behzat Ç."
+                && c.matches("(?s)(.*\\s)?(\\p{Lu}|Jr|Sr|Dr|Mr|Mrs|Ms|St|Bros|Vol|Prof)")) c = c + ".";   // "Behzat Ç.", "Sherlock Jr."
         return c;
+    }
+
+    /** "TRT İzle" → "trtizle": lower case, no accents, letters and digits only. */
+    private static String norm(String s) {
+        String n = java.text.Normalizer.normalize(s.toLowerCase(Locale.forLanguageTag("tr")).replace('ı', 'i'), java.text.Normalizer.Form.NFD);
+        return n.replaceAll("\\p{M}", "").replaceAll("[^a-z0-9]", "");
     }
 
     private static String hostWord(String page) {
