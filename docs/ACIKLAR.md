@@ -1,0 +1,35 @@
+# Zapla: açık listesi
+
+`docs/HEDEF.md`'deki çıtalara göre. Kaynaklar: rakip incelemesi (Web Video Caster, LocalCast, 2kit, Castify, VLC, Kodi, Plex, Stremio, Infuse; 21 Aralık 2026) ve kod denetimi.
+
+**Öncelik:** P0 ürünün amacını engelliyor · P1 en iyi rakibin gerisinde · P2 iyileştirme.
+
+## Zaten güçlü olanlar (kodda doğrulandı)
+
+- **Başlıkları koruyan oynatma:** Referer, User-Agent ve çerezler TV'ye taşınıyor. Rakiplerin 1 yıldızlık yorumlarının başlıca sebebi bu konu.
+- **Akışı listelemeden önce yoklama:** `Probe` (çözünürlük ve bit hızı tahmini).
+- **YouTube:** Akış çıkarılmıyor, resmî YouTube uygulamasına devrediliyor (Play kuralına uygun).
+- **Eşleşme bir kez:** Jeton saklanıyor; her oturumda kod sorulmuyor.
+- **Sıradaki bölüm:** Geri sayım kartı ve gizli tarayıcıyla bir sonraki bölümü bulma.
+- **Reklam engelleme:** Yalnızca kendi tarayıcısında (Play'de izinli olan biçim).
+- **Ad ayrıştırma:** Kör sette %87,3'ten %100'e çıktı (d3c89ca). Yeni bir kör setle yeniden ölçülecek.
+
+## Açıklar
+
+| # | Öncelik | Açık | Bugün | Ne yapılacak |
+|---|---|---|---|---|
+| 1 | P0 | **Kumanda ve TV'ye kurulum USB hata ayıklama istiyor.** Sıradan kullanıcı bu adımı yapmaz. | ADB zorunlu. | Kurulum Play'den yapılacak (ADB'ye gerek kalmaz). Kumanda için Android TV Remote v2 protokolü kullanılacak; Google TV uygulamasının yolu bu, bir kez kodla eşleşiyor. ADB yalnızca "İleri" seçeneği olacak. |
+| 2 | P0 | **"Hâlâ izliyor musunuz?" koruması.** Uyuyan kullanıcıda bölümler sabaha kadar akmamalı (Plex: 2 saat). | Yok. | Etkileşimsiz 3 bölümden ya da 2 saatten sonra sıradaki bölümde sor. Cevap gelmezse dur. |
+| 3 | P0 | **Mağaza sürümünde indirme yok.** Google, Web Video Caster'a Aralık 2026'da indirmeyi kısıtlattı. | Telefonda web videosu indirme yok (doğrulanacak). | Mağaza sürümü denetimi. |
+| 4 | P0 | **Ölçüm:** gönderimden ilk kareye süre, 2 saatlik oturum, kopma sonrası toparlanma. | Ölçülmedi. | `scripts/olc.sh` + `docs/OLCUM.md`. |
+| 5 | P1 | **Eşleşmeyi düzelt.** TMDB yanlış afiş bulursa ilk 5 aday ve arama kutusu; seçim bütün diziye uygulanır. | Yok. | Dizi sayfasına "Eşleşmeyi düzelt". |
+| 6 | P1 | **"Neden oynamadı?"** HTTP durumu, DRM, desteklenmeyen kodek, eksik başlık, ağ yalıtımı. Düz dille. | Hata iletisi genel. | Oynatıcı hata ekranı ve telefon bildirimi. |
+| 7 | P1 | **Altyazı:** gömülü MKV izleri, siyah kutusuz kenarlıklı stil, zaman kaydırma, dizi başına dil hatırlama. | Sayfa altyazıları var. Stil ve zaman kaydırma denetlenecek. | Oynatıcı ayarları. |
+| 8 | P1 | **Ses izi tercihi dizi başına hatırlansın.** | Denetlenecek. | |
+| 9 | P1 | **İzlendi eşiği** (%90 ya da jenerik), **devam koşulu** (1 dakikadan fazla izlenmiş ve %95'ten az). | Denetlenecek. | |
+| 10 | P1 | **Katalog düzeni Infuse seviyesinde:** dizi başına tek "Devam" kartı (sıradaki bölümü gösterir), "Telefondan yeni gelenler", eşleşmeyenler için düzeltme çağrısı. | Raflar var; düzen denetlenecek. | Ekran turu (TV boşken). |
+| 11 | P1 | **Android 17 yerel ağ izni.** Hedef 37 olunca `ACCESS_LOCAL_NETWORK` ve açıklama ekranı gerekecek. | Hedef 36. | Şimdiden tasarlanacak. |
+| 12 | P2 | **Google TV "İzlemeye devam" (Engage SDK).** | Yok (Sedir rafı var). | Play'e çıktıktan sonra. |
+| 13 | P2 | **OpenSubtitles karma eşleşme, otomatik senkron.** | Yok. | |
+| 14 | P2 | **Geçmişi dışa ve içe aktarma** (yeniden kurulumda kaybolmasın). | `Backup` var; denetlenecek. | |
+| 15 | P2 | **Geliştirici doğrulaması (Eylül 2026'dan beri).** GitHub APK'ları için de kayıtlı kimlik gerekiyor. | Hesap yok. | Kullanıcının hesabı açılınca. |
