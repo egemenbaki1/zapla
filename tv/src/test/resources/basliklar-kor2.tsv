@@ -1,0 +1,152 @@
+# Kör test seti 2: video başlığı sınıflandırıcı (series/film/other)
+# Biçim: kind|show|season|episode|year<TAB>BAŞLIK<TAB>URL
+series|Kuruluş Osman|1|164|0	Kuruluş Osman 164. Bölüm @atv	
+series|Kuruluş Osman|7|3|0	KURULUŞ OSMAN 7. SEZON 3. BÖLÜM	
+series|Kuruluş Osman|6|170|0	Kuruluş Osman izle	https://www.atv.com.tr/kurulus-osman/izle?sezon=6&bolum=170
+series|Bir Başkadır|1|4|0	Bir Başkadır 1. Sezon 4. Bölüm | Netflix	
+series|Şahsiyet|1|12|0	Şahsiyet 12. Bölüm | puhutv	
+series|Çukur|4|33|0	ÇUKUR 4. Sezon 33. Bölüm	
+series|Çukur|1|1|0	çukur 1. sezon 1. bölüm full izle	
+series|İnci Taneleri|1|25|0	İnci Taneleri 25. Bölüm (Sezon Finali)	
+series|Yalı Çapkını|2|40|0	YALI ÇAPKINI 2. SEZON 40. BÖLÜM	
+series|Yalı Çapkını|1|88|0	Yalı Çapkını	https://www.startv.com.tr/dizi/yali-capkini/bolumler/88-bolum
+series|Gibi|3|12|0	Gibi 3. Sezon 12. Bölüm (Özel Bölüm) | Exxen	
+series|Behzat Ç.|3|2|0	Behzat Ç. 3. Sezon 2. Bölüm | BluTV	
+series|Öğretmen|1|5|0	Öğretmen 5. Bölüm	
+series|Kardeşlerim|1|121|0	Kardeşlerim - atv	https://www.atv.com.tr/kardeslerim/121-bolum/izle
+series|İstanbullu Gelin|1|87|0	İSTANBULLU GELİN 87. BÖLÜM	
+series|Çarpışma|1|18|0	ÇARPIŞMA 18. BÖLÜM	
+series|Yabani|1|45|0	YABANİ 45. BÖLÜM	
+series|Sen Çal Kapımı|2|10|0	SEN ÇAL KAPIMI 2. SEZON 10. BÖLÜM	
+series|Gönül Dağı|3|88|0	GÖNÜL DAĞI 3. SEZON 88. BÖLÜM @trt1	
+series|İçerde|1|39|0	içerde 39. bölüm	
+series|Ihlamurlar Altında|1|12|0	ıhlamurlar altında 12. bölüm	
+series|Bahar|2|5|0	Bahar 2. Sezon 5. Bölüm @showtv	
+series|Üç Kız Kardeş|1|45|0	Üç Kız Kardeş 45. Bölüm	
+series|Aşk-ı Memnu|1|79|0	Aşk-ı Memnu 79. Bölüm - Final	
+series|Ezel|1|71|0	Ezel 71. Bölüm (Final Bölümü)	
+series|Kızıl Goncalar|1|34|0	Kızıl Goncalar Sezon Finali 34. Bölüm	
+series|Diriliş Ertuğrul|1|89|0	Diriliş Ertuğrul 89-90. Bölüm	
+series|Kulüp|2|4|0	Kulüp Sezon 2 Bölüm 4	
+series|Gelinim Mutfakta|1|1450|0	Gelinim Mutfakta 1450. Bölüm	
+series|Kızılcık Şerbeti|1|85|0	Kızılcık Şerbeti izle	https://www.showtv.com.tr/dizi/tum_bolumler/kizilcik-serbeti-85-bolum-izle/40211
+series|Tozkoparan İskender|2|14|0	Tozkoparan İskender | TRT İzle	https://www.trtizle.com/diziler/tozkoparan-iskender/sezon-2/tozkoparan-iskender-2-sezon-14-bolum-567890
+series|Mehmed: Fetihler Sultanı|2|11|0	Mehmed: Fetihler Sultanı | tabii	https://www.tabii.com/tr/watch/mehmed-fetihler-sultani/sezon-2-bolum-11
+series|Arka Sokaklar|1|689|0	Arka Sokaklar	https://www.kanald.com.tr/arka-sokaklar/bolumler/arka-sokaklar-689-bolum
+series|Ayak İşleri|1|4|0	Ayak İşleri | GAİN	https://www.gain.tv/series/ayak-isleri/sezon-1/bolum-4
+series|Bir Zamanlar Çukurova|4|139|0	Bir Zamanlar Çukurova izle	https://www.atv.com.tr/bir-zamanlar-cukurova/4-sezon-139-bolum/izle
+series|The Boys|4|2|0	Prime Video: The Boys	https://www.primevideo.com/detail/The-Boys/0KRGHGZCHKS920ZQGY5LBRF7MA?season=4&episode=2
+series|Leyla ile Mecnun|5|3|0	Exxen | Leyla ile Mecnun	https://www.exxen.com/tr/leyla-ile-mecnun/sezon-5/bolum-3
+series|Kral Şakir|1|210|0	Kral Şakir 210. Bölüm - Çizgi Film | Cartoon Network Türkiye	
+series|Rafadan Tayfa|1|45|0	Rafadan Tayfa 45. Bölüm: Tekerleme	
+series|Pepee|1|233|0	Pepee - 233. Bölüm - Yağmur Yağıyor	
+series|Peppa Pig|5|12|0	Peppa Pig Türkçe | 5. Sezon 12. Bölüm	
+series|Elif'in Düşleri|1|17|0	Elif'in Düşleri 17. Bölüm	
+series|1923|2|5|0	1923.S02E05.Chapter.Five.1080p.AMZN.WEB-DL.DDP5.1.H.264-NTb	
+series|13 Reasons Why|3|7|0	13 Reasons Why S03E07 Türkçe Altyazılı	
+series|9-1-1: Lone Star|4|10|0	9-1-1: Lone Star S04E10	
+series|3 Body Problem|1|5|0	3 Body Problem S01E05 Judgment Day | Netflix	
+series|24|8|24|0	24 S08E24 Day 8: 3:00 PM - 4:00 PM	
+series|Severance|2|10|0	Severance S02E10: Cold Harbor	
+series|Wednesday|2|4|0	Wednesday Season 2 Episode 4 | Netflix	
+series|Shameless|3|5|0	Shameless 3x05	
+series|Stranger Things|5|1|0	Stranger Things S05E01-E02 1080p NF WEB-DL	
+series|The Bear|3|1|0	The.Bear.S03E01-E02.1080p.DSNP.WEB-DL.DDP5.1.H.264-FLUX	
+series|Sherlock|0|1|0	Sherlock S00E01 The Abominable Bride	
+series|Breaking Bad|1|0|0	Breaking.Bad.S01.COMPLETE.1080p.BluRay.x264-ROVERS	
+series|Dark|2|0|0	Dark Season 2 Complete 1080p	
+series|Masum|1|0|0	Masum 1. Sezon Tüm Bölümler	
+series|The Last of Us|2|5|0	The Last of Us | BluTV	https://www.blutv.com/izle/dizi/the-last-of-us/sezon-2/bolum-5
+series|Sousou no Frieren|1|28|0	[SubsPlease] Sousou no Frieren - 28 (1080p) [A1B2C3D4].mkv	
+series|One Piece|1|1120|0	[Erai-raws] One Piece - 1120 [1080p][Multiple Subtitle].mkv	
+series|Shingeki no Kyojin|3|12|0	[HorribleSubs] Shingeki no Kyojin S3 - 12 [720p].mkv	
+film|Recep İvedik 6|0|0|0	Recep İvedik 6 | Yerli Komedi Filmi	
+film|Recep İvedik 7|0|0|2022	Recep İvedik 7 (2022)	
+film|Ocean's Eleven|0|0|2001	Ocean's Eleven (2001) 1080p	
+film|300|0|0|2006	300 (2006) Türkçe Dublaj	
+film|Se7en|0|0|1995	Se7en.1995.1080p.BluRay.x264-AMIABLE	
+film|Blade Runner 2049|0|0|2017	Blade Runner 2049 (2017) [HD]	
+film|1917|0|0|2019	1917 2019 1080p WEB-DL	
+film|2012|0|0|2009	2012 (2009) Türkçe Dublaj Full HD	
+film|2001: A Space Odyssey|0|0|1968	2001: A Space Odyssey (1968) 4K	
+film|12 Angry Men|0|0|1957	12 Angry Men 1957	
+film|Ölümlü Dünya 2|0|0|2023	Ölümlü Dünya 2 (2023)	
+film|Issız Adam|0|0|0	ISSIZ ADAM FİLMİ	
+film|Ağır Roman|0|0|1997	ağır roman 1997 tek parça	
+film|Eşkıya|0|0|1996	Eşkıya (1996) Tek Parça Full HD	
+film|Vizontele|0|0|2001	VİZONTELE (2001)	
+film|Babam ve Oğlum|0|0|2005	Babam ve Oğlum (2005) Full İzle	
+film|Şabaniye|0|0|1984	Şabaniye (1984) | Kemal Sunal Filmi	
+film|Kolpaçino 3. Devre|0|0|2016	Kolpaçino 3. Devre (2016)	
+film|Düğün Dernek 2: Sünnet|0|0|2015	Düğün Dernek 2: Sünnet (2015)	
+film|Dağ II|0|0|2016	Dağ II (2016)	
+film|Arif V 216|0|0|2018	Arif V 216 (2018) Full HD	
+film|Ayla: The Daughter of War|0|0|2017	Ayla: The Daughter of War (2017)	
+film|Kış Uykusu|0|0|2014	Kış Uykusu (2014) | Altyazılı	
+film|Ahlat Ağacı|0|0|2018	Ahlat Ağacı 2018 Full HD izle	
+film|Aile Arasında|0|0|2017	Aile Arasında 2017 Yerli Film	
+film|The Lego Movie|0|0|2014	The Lego Movie (2014)	
+film|The Super Mario Bros. Movie|0|0|2023	The Super Mario Bros. Movie 2023 Türkçe Dublaj	
+film|Harry Potter and the Deathly Hallows: Part 1|0|0|2010	Harry Potter and the Deathly Hallows: Part 1 (2010)	
+film|Dune: Part Two|0|0|2024	Dune: Part Two 2024 2160p	
+film|Mission: Impossible - Dead Reckoning Part One|0|0|2023	Mission: Impossible - Dead Reckoning Part One (2023)	
+film|Spider-Man: Across the Spider-Verse|0|0|2023	Spider-Man: Across the Spider-Verse (2023) [1080p] [WEBRip] [5.1] [YTS.MX]	
+film|Inception|0|0|2010	Inception.2010.1080p.BluRay.x264.YIFY.mp4	
+film|Mustang|0|0|2015	Mustang.2015.TURKISH.1080p.BluRay.x264	
+film|Big Buck Bunny|0|0|0	Big Buck Bunny - Blender Open Movie	
+film|Sintel|0|0|2010	Sintel (2010) - Blender Foundation	
+film|Sherlock Jr.|0|0|1924	Sherlock Jr. (1924) - Buster Keaton | Public Domain	https://archive.org/details/SherlockJr1924
+film|Nosferatu|0|0|1922	Nosferatu 1922 full movie	https://archive.org/details/nosferatu_1922
+film|Elemental|0|0|0	Elemental | Disney+	https://www.disneyplus.com/tr-tr/movies/elemental/4x7mNk2bQe1R
+film|Kesişme: İyi ki Varsın Eren|0|0|0	Kesişme: İyi ki Varsın Eren | tabii	https://www.tabii.com/tr/film/kesisme-iyi-ki-varsin-eren
+film|Bergen|0|0|0	Bergen | TRT İzle	https://www.trtizle.com/filmler/bergen
+other|Kuruluş Osman 165. Bölüm Fragmanı|0|0|0	Kuruluş Osman 165. Bölüm Fragmanı	
+other|Kuruluş Osman 165. Bölüm 2. Fragman|0|0|0	Kuruluş Osman 165. Bölüm 2. Fragman	
+other|YALI ÇAPKINI 80. BÖLÜM FRAGMAN|0|0|0	YALI ÇAPKINI 80. BÖLÜM FRAGMAN	
+other|Kızılcık Şerbeti 86. Bölüm Ön İzleme|0|0|0	Kızılcık Şerbeti 86. Bölüm Ön İzleme	
+other|Stranger Things 5 - Official Trailer - Netflix|0|0|0	Stranger Things 5 | Official Trailer | Netflix	
+other|Dune: Part Two - Official Teaser (2024)|0|0|0	Dune: Part Two - Official Teaser (2024)	
+other|Recep İvedik 7 Fragman|0|0|0	Recep İvedik 7 Fragman	
+other|Bir Başkadır - Official Trailer - Netflix|0|0|0	Bir Başkadır | Official Trailer | Netflix	
+other|Kurtlar Vadisi Irak Part 1/5|0|0|0	Kurtlar Vadisi Irak Part 1/5	
+other|Eşkıya Filmi Bölüm 1|0|0|0	Eşkıya Filmi Bölüm 1	
+other|Gelinim Mutfakta 24 Aralık 2025|0|0|0	Gelinim Mutfakta 24 Aralık 2025	
+other|Zuhal Topal'la Yemekteyiz 12 Mart 2025|0|0|0	Zuhal Topal'la Yemekteyiz 12 Mart 2025	
+other|Esra Erol'da 18 Kasım 2025 Çarşamba|0|0|0	Esra Erol'da 18 Kasım 2025 Çarşamba	
+other|Müge Anlı ile Tatlı Sert - 5 Aralık 2025|0|0|0	Müge Anlı ile Tatlı Sert | 5 Aralık 2025	
+other|MasterChef Türkiye 21 Aralık 2025|0|0|0	MasterChef Türkiye 21 Aralık 2025	
+other|Kardeşlerim Yılbaşı Özel Bölümü|0|0|0	Kardeşlerim Yılbaşı Özel Bölümü	
+other|Pepee Yeni Bölüm - Kar Yağdı|0|0|0	Pepee Yeni Bölüm | Kar Yağdı	
+other|Rafadan Tayfa Tüm Bölümler 3 Saat Kesintisiz|0|0|0	Rafadan Tayfa Tüm Bölümler 3 Saat Kesintisiz	
+other|Kral Şakir En Komik Sahneler Derlemesi|0|0|0	Kral Şakir En Komik Sahneler Derlemesi	
+other|Pepee Şarkıları - Bir Kedi Gördüm|0|0|0	Pepee Şarkıları | Bir Kedi Gördüm	
+other|Haber Global Ana Haber 20 Aralık 2025|0|0|0	Haber Global Ana Haber 20 Aralık 2025	
+other|TRT Haber Canlı Yayın|0|0|0	TRT Haber Canlı Yayın	
+other|Ekonomi Gündemi: Faiz Kararı Sonrası Piyasalar - 11 Aralık 2025|0|0|0	Ekonomi Gündemi: Faiz Kararı Sonrası Piyasalar | 11 Aralık 2025	
+other|ÇOK ACİL! DOLAR NEREYE GİDİYOR?|0|0|0	ÇOK ACİL! DOLAR NEREYE GİDİYOR?	
+other|Galatasaray 3-1 Fenerbahçe - Maç Özeti - Trendyol Süper Lig 2025/26|0|0|0	Galatasaray 3-1 Fenerbahçe | Maç Özeti | Trendyol Süper Lig 2025/26	
+other|Formula 1 Abu Dhabi GP 2025 Race Highlights|0|0|0	Formula 1 Abu Dhabi GP 2025 Race Highlights	
+other|Tarkan - Şımarık (1997) Official Video|0|0|0	Tarkan - Şımarık (1997) Official Video	
+other|Sezen Aksu - Gidiyorum (Canlı) 1995|0|0|0	Sezen Aksu - Gidiyorum (Canlı) 1995	
+other|Coldplay Live at River Plate 2022 Full Concert|0|0|0	Coldplay Live at River Plate 2022 Full Concert	
+other|Duman - Harbiye Açıkhava Konseri 2024|0|0|0	Duman - Harbiye Açıkhava Konseri 2024	
+other|Cem Yılmaz - CMXXIV Gösterisi|0|0|0	Cem Yılmaz | CMXXIV Gösterisi	
+other|Dave Chappelle: The Closer - Netflix Stand-up Special|0|0|0	Dave Chappelle: The Closer | Netflix Stand-up Special	
+other|Socrates Dergi Podcast - Futbol ve Felsefe|0|0|0	Socrates Dergi Podcast - Futbol ve Felsefe	
+other|İSTANBUL'DA 24 SAAT GEÇİRDİM! (vlog)|0|0|0	İSTANBUL'DA 24 SAAT GEÇİRDİM! (vlog)	
+other|VID_20240501_123011.mp4|0|0|0	VID_20240501_123011.mp4	
+other|PXL_20251224_181530123.mp4|0|0|0	PXL_20251224_181530123.mp4	
+other|WhatsApp Video 2024-05-01 at 12.30.11.mp4|0|0|0	WhatsApp Video 2024-05-01 at 12.30.11.mp4	
+other|Screen_Recording_20251102_093011_YouTube.mp4|0|0|0	Screen_Recording_20251102_093011_YouTube.mp4	
+other|IMG_4521.MOV|0|0|0	IMG_4521.MOV	
+other|Yabancılar Kuruluş Osman 164. Bölümü İzliyor - Tepki Videosu|0|0|0	Yabancılar Kuruluş Osman 164. Bölümü İzliyor | Tepki Videosu	
+other|Yalı Çapkını 79. Bölüm Özeti|0|0|0	Yalı Çapkını 79. Bölüm Özeti	
+other|Stranger Things Season 4 Recap|0|0|0	Stranger Things Season 4 Recap	
+other|Dark Explained: Ending Açıklaması|0|0|0	Dark Explained: Ending Açıklaması	
+other|Interstellar (2014) Film İncelemesi|0|0|0	Interstellar (2014) Film İncelemesi	
+other|Behind the Scenes: The Making of 1917|0|0|0	Behind the Scenes: The Making of 1917	
+other|Kapadokya'nın Gizli Şehirleri - TRT Belgesel|0|0|0	Kapadokya'nın Gizli Şehirleri | TRT Belgesel	
+other|🔴 CANLI - Lofi Hip Hop Radio - beats to relax/study to|0|0|0	🔴 CANLI | Lofi Hip Hop Radio - beats to relax/study to	
+other|Kuruluş Osman Kamera Arkası|0|0|0	Kuruluş Osman Kamera Arkası	
+other|Yalı Çapkını 79. Bölüm Fragmanı|0|0|0	Yalı Çapkını 79. Bölüm Fragmanı	https://www.startv.com.tr/dizi/yali-capkini/fragmanlar/79-bolum-fragmani
+other|YouTube|0|0|0	YouTube	https://www.youtube.com/watch?v=dQw4w9WgXcQ

@@ -33,13 +33,16 @@ final class TitleParser {
     };
     /** Episode only (season 1). Group 1 = episode. */
     private static final Pattern[] EPISODE = {
+            Pattern.compile("\\b(\\d{1,4})\\s*[-–]\\s*\\d{1,4}\\s*\\.\\s*B[öo]l[üu]m", CI),   // 89-90. Bölüm: the first
             Pattern.compile("\\b(\\d{1,4})\\s*\\.\\s*B[öo]l[üu]m", CI),
             Pattern.compile("\\bB[öo]l[üu]m\\s*(\\d{1,4})\\b", CI),
             Pattern.compile("\\b(?:Episode|Ep\\.?)\\s*(\\d{1,4})\\b", CI),
     };
     /** The same in addresses: /dizi-adi-2-sezon-5-bolum, /show/season-2/episode-5, /show-s02e05. */
     private static final Pattern[] URL_SEASON_EPISODE = {
+            Pattern.compile("[?&](?:sezon|season|s)=(\\d{1,2})\\b.*?[?&](?:bolum|bölüm|episode|ep|e)=(\\d{1,4})\\b", CI),
             Pattern.compile("[/-](\\d{1,2})-sezon-(\\d{1,4})-bolum", CI),
+            Pattern.compile("sezon-(\\d{1,2})-bolum-(\\d{1,4})", CI),
             Pattern.compile("sezon-(\\d{1,2})/bolum-(\\d{1,4})", CI),
             Pattern.compile("season-(\\d{1,2})[/-]episode-(\\d{1,4})", CI),
             Pattern.compile("-s(\\d{1,2})e(\\d{1,3})\\b", CI),
@@ -53,7 +56,7 @@ final class TitleParser {
             "trtizle", "trt1", "trt", "tabii", "startv", "star", "showtv", "show", "kanald", "atv", "fox", "now", "nowtv", "tv8",
             "tv8bucuk", "kanal7", "beyaztv", "teve2", "tv100", "haberturk", "cnnturk", "ntv", "netflix", "disney", "disneyplus",
             "primevideo", "amazonprimevideo", "prime", "blutv", "hbomax", "max", "exxen", "gain", "puhutv", "todtv", "tod", "youtube",
-            "appletv", "hulu", "bbc", "bbciplayer", "fx", "hbo", "paramount", "mubi", "dizibox", "dizilla"));
+            "appletv", "hulu", "cartoonnetwork", "cartoonnetworkturkiye", "trtcocuk", "minikacocuk", "minikago", "bbc", "bbciplayer", "fx", "hbo", "paramount", "mubi", "dizibox", "dizilla"));
     /** Season named anywhere in the title: "2. Sezon Finali", "(4. Sezon)", "2nd Season", "Season 3". */
     private static final Pattern ANY_SEASON = Pattern.compile(
             "\\b(\\d{1,2})\\s*\\.?\\s*sezon\\b(?:\\s*final[ıi]?)?|\\bsezon\\s*(\\d{1,2})\\b|\\b(\\d{1,2})(?:st|nd|rd|th)\\s+season\\b|\\bseason\\s*(\\d{1,2})\\b", CI);
@@ -61,8 +64,8 @@ final class TitleParser {
     private static final Pattern SEASON_PACK = Pattern.compile("\\bS(\\d{1,2})\\b(?!\\s*[._-]?\\s*E\\d)|\\bseason\\s*(\\d{1,2})\\s+(?:complete|full)\\b", CI);
     /** Videos about an episode, not the episode: reactions, explainers, reviews. */
     private static final Pattern ABOUT = Pattern.compile(
-            "\\b(reaction|react[ıi]on|tepki(\\s*videosu)?|explained|ending\\s*explained|a[çc][ıi]kland[ıi]|inceleme|review|recap|breakdown|"
-                    + "theory|teori|analiz|behind\\s*the\\s*scenes|kamera\\s*arkas[ıi]|bloopers?|kesilen\\s*sahneler)\\b", CI);
+            "\\b(reaction|react[ıi]on|tepki\\w*|explained|ending\\s*explained|a[çc][ıi]kland[ıi]|inceleme\\w*|review|recap|breakdown|"
+                    + "theory|teori\\w*|analiz\\w*|behind\\s*the\\s*scenes|kamera\\s*arkas[ıi]|bloopers?|kesilen\\s*sahneler|[öo]zet\\w*)\\b", CI);
     /** A year that dates an event, not a film: "12 Aralık 2025", "21.12.2026", "2024/25". */
     private static final Pattern DATED_YEAR = Pattern.compile(
             "(\\b(ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık|january|february|march|april|may|june|july|"
@@ -75,18 +78,26 @@ final class TitleParser {
     private static final Pattern DASH_EPISODE = Pattern.compile("^(.+?)\\s+-\\s+(\\d{1,4})(?:v\\d)?$");
     private static final Pattern VIDEO_EXT = Pattern.compile("\\.(mkv|mp4|m4v|avi|webm|mov|ts|m3u8|flv|wmv)$", CI);
     private static final Pattern RESOLUTION = Pattern.compile("\\b(2160p|1080p|720p|480p|4k|uhd)\\b", CI);
-    private static final Pattern FILM_WORD = Pattern.compile("\\b(film|filmi|movie)\\b", CI);
+    /** A film section in the address: /film/, /filmler/, /movies/. */
+    private static final Pattern URL_FILM = Pattern.compile("/(film|filmler|filmi|movie|movies|sinema)(/|-|$)", CI);
+    /** Music videos: their year is a song's. */
+    private static final Pattern MUSIC = Pattern.compile("\\b(official\\s*(music\\s*)?(video|audio)|music\\s*video|lyric\\s*video|lyrics|video\\s*klip|klip|canlı\\s*performans)\\b", CI);
+    /** A whole season outside file names: "Dark Season 2 Complete", "Masum 1. Sezon Tüm Bölümler". */
+    private static final Pattern SEASON_PACK_WORDS = Pattern.compile(
+            "(?:\\bseason\\s*(\\d{1,2})|\\b(\\d{1,2})\\s*\\.?\\s*sezon)\\s+(?:complete|full|t[üu]m\\s*b[öo]l[üu]mler|b[üu]t[üu]n\\s*b[öo]l[üu]mler|tamam[ıi])\\b", CI);
+    /** "Çizgi film" is a cartoon, not a film. */
+    private static final Pattern FILM_WORD = Pattern.compile("(?<![çc]izgi\\s)(?<![çc]izgi-)\\b(film|filmi|movie)\\b", CI);
     /** Words sites add around the name: "izle", "Full HD", "Türkçe Dublaj", "1080p"... */
     private static final Pattern NOISE = Pattern.compile(
             "\\b(full\\s*hd|hd|4k|1080p|720p|480p|[iİI]zle|[iİ]ZLE|online|türkçe\\s*dublaj|turkce\\s*dublaj|dublaj|altyaz[ıi]l[ıi]|"
                     + "tr\\s*altyaz[ıi]|watch|free|stream(ing)?|tek\\s*parça|yerli\\s*dizi|yabanc[ıi]\\s*dizi|dizi|film|filmi|movie|"
-                    + "son\\s*b[öo]l[üu]m|yeni\\s*b[öo]l[üu]m|full\\s*movie|full)\\b", CI);
+                    + "son\\s*b[öo]l[üu]m|yeni\\s*b[öo]l[üu]m|full\\s*movie|sezon\\s*final[ıi]|[çc]izgi\\s*film|final\\s*b[öo]l[üu]m[üu]?|türkçe|turkce|full)\\b", CI);
     /** The same without the film words: for names like "The Super Mario Bros. Movie (2023)". */
     private static final Pattern NOISE_KEEP_FILM = Pattern.compile(
             "\\b(full\\s*hd|hd|4k|1080p|720p|480p|[iİI]zle|online|türkçe\\s*dublaj|turkce\\s*dublaj|dublaj|altyaz[ıi]l[ıi]|"
-                    + "tr\\s*altyaz[ıi]|tek\\s*parça|film|filmi|full)\\b", CI);
+                    + "tr\\s*altyaz[ıi]|tek\\s*parça|film|filmi|full\\s*movie|türkçe|turkce|full)\\b", CI);
     /** A trailer or teaser names an episode it is not: keep it out of the episode list. */
-    private static final Pattern TRAILER = Pattern.compile("\\b(fragman[ıi]?|trailer|teaser|tan[ıi]t[ıi]m)\\b", CI);
+    private static final Pattern TRAILER = Pattern.compile("\\b(fragman[ıi]?|trailer|teaser|tan[ıi]t[ıi]m|[öo]n\\s*izleme|[öo]nizleme|preview|sneak\\s*peek)\\b", CI);
     /** A season in the address, for titles that give only the episode: /dizi/teskilat/sezon-5/bolum-120. */
     private static final Pattern URL_SEASON = Pattern.compile("(?:sezon|season)[-_/](\\d{1,2})\\b|[/-](\\d{1,2})-sezon\\b", CI);
     /** A file name as the title: Breaking.Bad.S05E14.1080p.mkv. */
@@ -135,6 +146,8 @@ final class TitleParser {
             kept.append(s);
         }
         t = kept.toString();
+        Matcher pre = Pattern.compile("^([^:]{2,24}):\\s+(.+)$").matcher(t);
+        if (pre.find() && CHANNELS.contains(norm(pre.group(1)))) t = pre.group(2);   // "Prime Video: The Boys"
 
         // a file name: drop the extension, dots and underscores become spaces, all-lowercase gets capitals
         boolean scene = FILE_NAME.matcher(t).find();
@@ -147,9 +160,16 @@ final class TitleParser {
             t = RELEASE_TAGS.matcher(t).replaceAll(" ").replaceAll("\\s+", " ").trim();
         }
 
-        if (TRAILER.matcher(t).find() || ABOUT.matcher(t).find()) {
+        if (TRAILER.matcher(t).find() || ABOUT.matcher(t).find() || MUSIC.matcher(t).find()) {
             p.show = clean(t);
             return p;
+        }
+
+        Matcher pk = SEASON_PACK_WORDS.matcher(t);
+        if (pk.find()) {
+            Parsed r = series(p, t, pk.start(), num(pk.group(1) != null ? pk.group(1) : pk.group(2)), 0);
+            r.episode = 0;
+            return r;
         }
 
         // series
@@ -159,7 +179,22 @@ final class TitleParser {
         }
         for (Pattern pat : EPISODE) {
             Matcher m = pat.matcher(t);
-            if (m.find()) return series(p, t, m.start(), urlSeason(page), num(m.group(1)));
+            if (m.find()) {
+                if (FILM_WORD.matcher(t).find()) { p.show = clean(t); return p; }   // "Eşkıya Filmi Bölüm 1": a film in parts
+                return series(p, t, m.start(), urlSeason(page), num(m.group(1)));
+            }
+        }
+        if (file) {
+            String a = t.replaceAll("^\\s*\\[[^\\]]*\\]\\s*", "")
+                    .replaceAll("[\\[(](?!(?:19|20)\\d\\d[\\])])[^\\])]*[\\])]", " ").replaceAll("\\s+", " ").trim();
+            Matcher d = DASH_EPISODE.matcher(a);
+            if (d.find()) {
+                String name = d.group(1);
+                int season = -1;
+                Matcher sn = Pattern.compile("\\s+S(\\d{1,2})$", CI).matcher(name);
+                if (sn.find()) { season = num(sn.group(1)); name = name.substring(0, sn.start()); }
+                return series(p, name, -1, season, num(d.group(2)));
+            }
         }
         if (scene || file) {
             Matcher sp = SEASON_PACK.matcher(t);
@@ -169,22 +204,16 @@ final class TitleParser {
                 return r;
             }
         }
-        if (file) {
-            String a = t.replaceAll("^\\s*\\[[^\\]]*\\]\\s*", "")
-                    .replaceAll("[\\[(](?!(?:19|20)\\d\\d[\\])])[^\\])]*[\\])]", " ").replaceAll("\\s+", " ").trim();
-            Matcher d = DASH_EPISODE.matcher(a);
-            if (d.find()) return series(p, d.group(1), -1, 1, num(d.group(2)));
-        }
         String url = page == null ? "" : page;
         for (Pattern pat : URL_SEASON_EPISODE) {
             Matcher m = pat.matcher(url);
             if (m.find()) return series(p, t.isEmpty() ? slugName(url, m.start()) : t, -1, num(m.group(1)), num(m.group(2)));
         }
         Matcher ue = URL_EPISODE.matcher(url);
-        if (ue.find()) return series(p, t.isEmpty() ? slugName(url, ue.start()) : t, -1, 1, num(ue.group(1)));
+        if (ue.find()) return series(p, t.isEmpty() ? slugName(url, ue.start()) : t, -1, urlSeason(page), num(ue.group(1)));
 
         // film: a year, or the word film / movie
-        boolean filmWord = FILM_WORD.matcher(t).find() || FILM_WORD.matcher(url).find();
+        boolean filmWord = FILM_WORD.matcher(t).find() || FILM_WORD.matcher(url).find() || URL_FILM.matcher(url).find();
         int[] y = filmYear(t);
         boolean bracketed = y != null && y[1] > 0 && "([".indexOf(t.charAt(y[1] - 1)) >= 0;
         boolean eventYear = y != null && !filmWord && !bracketed
@@ -193,7 +222,7 @@ final class TitleParser {
             p.kind = FILM;
             p.year = y[0];
             String before = t.substring(0, y[1]).replaceAll("[(\\[]\\s*$", "");
-            p.show = bracketed ? cleanWith(before, NOISE_KEEP_FILM) : clean(before);
+            p.show = cleanWith(before, NOISE_KEEP_FILM);   // an English "Movie" before the year is the name's: The Lego Movie
             if (p.show.isEmpty()) p.show = clean(t.substring(y[2]));
             if (p.show.isEmpty()) { p.show = String.valueOf(y[0]); p.year = 0; }   // "2012 filmi": the year is the name
             return p;
@@ -224,22 +253,23 @@ final class TitleParser {
         return last;
     }
 
+    /** The season in the address, or -1. */
     private static int urlSeason(String page) {
-        if (page == null) return 1;
+        if (page == null) return -1;
         Matcher m = URL_SEASON.matcher(page);
-        if (!m.find()) return 1;
+        if (!m.find()) return -1;
         return num(m.group(1) != null ? m.group(1) : m.group(2));
     }
 
     private static Parsed series(Parsed p, String t, int at, int season, int episode) {
         p.kind = SERIES;
-        if (season <= 1) {   // "Yalı Çapkını 2. Sezon Finali - 79. Bölüm", "Muhteşem Yüzyıl 139. Bölüm (4. Sezon)"
+        if (season < 0) {   // unknown: look for it anywhere in the title   // "Yalı Çapkını 2. Sezon Finali - 79. Bölüm", "Muhteşem Yüzyıl 139. Bölüm (4. Sezon)"
             Matcher a = ANY_SEASON.matcher(t);
             if (a.find()) {
                 for (int g = 1; g <= 4; g++) if (a.group(g) != null) { int n = num(a.group(g)); if (n > 0) season = n; break; }
             }
         }
-        p.season = Math.max(1, season);
+        p.season = season < 0 ? 1 : season;   // S00E01 is a special: season 0
         p.episode = episode;
         String name = at >= 0 ? t.substring(0, at) : t;
         name = ANY_SEASON.matcher(name).replaceAll(" ");

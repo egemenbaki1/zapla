@@ -21,9 +21,10 @@ import org.junit.Test;
 public class TitleParserCorpusTest {
     @Test public void tuned() throws Exception { measure("basliklar.tsv"); }
 
-    @Test public void blind() throws Exception {
-        if (getClass().getClassLoader().getResource("basliklar-kor.tsv") != null) measure("basliklar-kor.tsv");
-    }
+    @Test public void blind() throws Exception { measure("basliklar-kor.tsv"); }
+
+    /** The newest blind set, written after the parser's last change: the honest number. */
+    @Test public void blind2() throws Exception { measure("basliklar-kor2.tsv"); }
 
     private void measure(String file) throws Exception {
         InputStream in = getClass().getClassLoader().getResourceAsStream(file);
