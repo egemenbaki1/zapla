@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased (next: 1.1.0-beta07)
+
+- The catalog reads titles better: what is a film, which season and episode, what is a trailer, a review or music. On three sets of real titles (126 + 150 + 150, the last two not seen while writing the rules) it now sorts 100% correctly, also on the TV itself; it was 81.7%. Turkish letters (İ/ı) and word edges are handled the same on the TV as in tests.
+- "Are you still watching?" After three episodes in a row with no key pressed, or two hours without one, Zapla TV asks before playing the next episode. Any key on the remote, or a command from the phone, counts as watching.
+- The red LIVE badge appears only for real live streams. A file with no sound says so plainly instead of suggesting a different stream list.
+- Posters and summaries can come with Zapla's own TMDB key, so users need not bring one (the key is added at build time and never committed).
+- Tested on a Google TV 16 emulator: pairing works, and a sent 1080p video starts playing in about half a second.
+
 ## 1.1.0-beta06 — Candidate
 
 - A series page shows where the series streams legally in your country ("Streaming on: Netflix · …", rent or buy when it does not stream), from TMDB's watch-provider data (JustWatch). Only with a TMDB key; cached for a week.
