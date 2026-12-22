@@ -2,6 +2,7 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- Continue watching outside Zapla. Half-watched videos and next episodes are published to Android's Watch Next list, so Google TV's own home and launchers such as Sedir show them; a card opens Zapla TV, which finds the video again on its page and resumes. Posters are shared through a read-only provider by hashed file name; the list follows the history (a finished video leaves it). Tested on the Google TV 16 emulator: a 4-minute-in test episode appeared in Sedir's Continue panel and opened Zapla TV.
 - The catalog reads titles better: what is a film, which season and episode, what is a trailer, a review or music. On three sets of real titles (126 + 150 + 150, the last two not seen while writing the rules) it now sorts 100% correctly, also on the TV itself; it was 81.7%. Turkish letters (İ/ı) and word edges are handled the same on the TV as in tests.
 - "Are you still watching?" After three episodes in a row with no key pressed, or two hours without one, Zapla TV asks before playing the next episode. Any key on the remote, or a command from the phone, counts as watching.
 - The red LIVE badge appears only for real live streams. A file with no sound says so plainly instead of suggesting a different stream list.

@@ -12,6 +12,8 @@
     <uses-permission android:name="com.zapla.tv.permission.SHARE" />
 
     <uses-permission android:name="android.permission.INTERNET" />
+    <!-- publishes the "continue watching" shelf to Android's Watch Next row (Google TV home, Sedir) -->
+    <uses-permission android:name="com.android.providers.tv.permission.WRITE_EPG_DATA" />
     <uses-permission android:name="android.permission.ACCESS_NETWORK_STATE" />
     <!-- Telefonun TV'yi ağda bulabilmesi (mDNS) -->
     <uses-permission android:name="android.permission.CHANGE_WIFI_MULTICAST_STATE" />
@@ -114,6 +116,11 @@
             android:authorities="com.zapla.tv.share"
             android:exported="true"
             android:permission="com.zapla.tv.permission.SHARE" />
+        <!-- Watch Next posters only, by hashed file name; read by Google TV's home and launchers -->
+        <provider
+            android:name=".ArtProvider"
+            android:authorities="com.zapla.tv.art"
+            android:exported="true" />
         <!-- phone keyboard: types into the focused text box, Turkish letters included (the user turns it on in Accessibility) -->
         <service
             android:name=".TypeService"

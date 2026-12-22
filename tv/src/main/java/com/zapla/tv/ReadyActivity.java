@@ -160,6 +160,7 @@ public class ReadyActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         Ui.init(this, Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels));
         CastService.start(this);
+        WatchNextSync.later(this);
         int restored = Backup.restorePending(this);   // zapla-backup.json left in Zapla's folder (moving to a new TV)
         if (restored > 0) android.widget.Toast.makeText(this, L.t("Yedek geri yüklendi", "Backup restored"), android.widget.Toast.LENGTH_LONG).show();
         NewEpisodes.schedule(this);

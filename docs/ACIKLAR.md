@@ -29,7 +29,7 @@
 | 9 | P1 | **İzlendi eşiği** (%90 ya da jenerik), **devam koşulu** (1 dakikadan fazla izlenmiş ve %95'ten az). | Denetlenecek. | |
 | 10 | P1 | **Katalog düzeni Infuse seviyesinde:** dizi başına tek "Devam" kartı (sıradaki bölümü gösterir), "Telefondan yeni gelenler", eşleşmeyenler için düzeltme çağrısı. | Raflar var; düzen denetlenecek. | Ekran turu (TV boşken). |
 | 11 | P1 | **Android 17 yerel ağ izni.** Hedef 37 olunca `ACCESS_LOCAL_NETWORK` ve açıklama ekranı gerekecek. | Hedef 36. | Şimdiden tasarlanacak. |
-| 12 | P2 | **Google TV "İzlemeye devam" (Engage SDK).** | Yok (Sedir rafı var). | Play'e çıktıktan sonra. |
+| 12 | P2 | **Google TV "İzlemeye devam".** | **TvProvider Watch Next yayımlanıyor** (WatchNextSync, ArtProvider; emülatörde Sedir rafında doğrulandı). | Kalan: Play'e çıkınca Engage SDK (yeni Google TV sürümleri onu da okuyor); Google TV ana ekranında görünürlük gerçek cihazda denetlenecek. |
 | 13 | P2 | **OpenSubtitles karma eşleşme, otomatik senkron.** | Yok. | |
 | 14 | P2 | **Geçmişi dışa ve içe aktarma** (yeniden kurulumda kaybolmasın). | `Backup` var; denetlenecek. | |
 | 15 | P2 | **Geliştirici doğrulaması (Eylül 2026'dan beri).** GitHub APK'ları için de kayıtlı kimlik gerekiyor. | Hesap yok. | Kullanıcının hesabı açılınca. |

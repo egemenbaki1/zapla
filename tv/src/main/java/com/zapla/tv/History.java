@@ -37,6 +37,7 @@ final class History {
         JSONArray a = new JSONArray();
         for (int i = 0; i < items.size() && i < MAX; i++) a.put(items.get(i));
         prefs(c).edit().putString("items", a.toString()).apply();
+        WatchNextSync.later(c);   // Google TV's and Sedir's "continue watching" follow the history
     }
 
     /**
