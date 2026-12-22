@@ -42,7 +42,7 @@ public class PlayerActivity extends Activity {
 
     private ExoPlayer player;
     private PlayerView view;
-    private TextView title, message, notice, qualityBadge;
+    private TextView title, message, notice, qualityBadge, brand;
     private static volatile String qualityNow = "";
 
     // Ayrı kalite listeleri (ana liste olmayan siteler): kaldığı yerden geçiş için son yükleme bilgileri
@@ -107,7 +107,14 @@ public class PlayerActivity extends Activity {
         if (tracks.getGroups().isEmpty()) return;
         // Görüntü ya da ses biçimi bu oynatıcıda çözülemiyor: FFmpeg tabanlı yedek oynatıcıya geç
         if ((hasVideo && !videoOk) || (hasAudio && !audioOk)) { switchToVlc("desteklenmeyen iz: " + log); return; }
-        if (!hasAudio) showNotice(L.t("Bu kaynakta ses yok.\nTelefonda “Ana liste” kaynağını seçip tekrar gönderin.", "This source has no sound.\nPick the “Main list” source on your phone and send it again."));
+        if (!hasAudio) {
+            // only an HLS variant list can be a picture-only stream with the sound elsewhere; a plain file simply has none
+            boolean hls = MimeTypes.APPLICATION_M3U8.equals(player.getCurrentMediaItem() == null || player.getCurrentMediaItem().localConfiguration == null
+                    ? null : player.getCurrentMediaItem().localConfiguration.mimeType)
+                    || (currentUrl != null && currentUrl.toLowerCase(java.util.Locale.ROOT).contains("m3u8"));
+            showNotice(hls ? L.t("Bu kaynakta ses yok.\nTelefonda “Ana liste” kaynağını seçip tekrar gönderin.", "This source has no sound.\nPick the “Main list” source on your phone and send it again.")
+                    : L.t("Bu videoda ses yok.", "This video has no sound."));
+        }
         else if (!audioOk) showNotice(L.t("Bu videonun ses biçimi (" + audioMime + ") cihazda desteklenmiyor.", "This device can't play the video's sound format (" + audioMime + ")."));
     }
     private String titleText = "";
@@ -152,8 +159,8 @@ public class PlayerActivity extends Activity {
         top.setPadding(Ui.px(80), Ui.px(56), Ui.px(80), Ui.px(40));
         top.setBackground(new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xB3000000, 0x00000000}));
-        TextView brand = Ui.text(this, Ui.sans700, 18, 0xFFFFFFFF);
-        brand.setText(L.t("●  YAYINDA", "●  LIVE"));
+        brand = Ui.text(this, Ui.sans700, 18, 0xFFFFFFFF);
+        brand.setText(Ui.BRAND.toUpperCase(java.util.Locale.ROOT));   // "CANLI" only for a real live stream: see markLive
         brand.setLetterSpacing(.12f);
         brand.setShadowLayer(0, 0, 0, 0);
         brand.setPadding(Ui.px(14), Ui.px(7), Ui.px(14), Ui.px(7));
@@ -371,6 +378,7 @@ public class PlayerActivity extends Activity {
             }
             @Override public void onPlaybackStateChanged(int s) {
                 if (s == Player.STATE_READY) {
+                    markLive();
                     startAmbi();
                     bumpHide();   // yükleme bitti: birkaç sn sonra kontroller ve bilgi şeridi kaybolsun
                     message.setVisibility(View.GONE);
@@ -560,6 +568,12 @@ public class PlayerActivity extends Activity {
         FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(Ui.px(560), -2, Gravity.BOTTOM | Gravity.END);
         lp.setMargins(0, 0, Ui.px(80), Ui.px(150));
         root.addView(nextCard, lp);
+    }
+
+    /** The red badge says CANLI only when the stream really is live; a file or a film shows the brand. */
+    private void markLive() {
+        if (brand == null || player == null) return;
+        brand.setText(player.isCurrentMediaItemLive() ? L.t("●  CANLI", "●  LIVE") : Ui.BRAND.toUpperCase(java.util.Locale.ROOT));
     }
 
     /** Dizi bölümüyse sıradaki bölüm sitede aranır (adres kalıbından; sayfa gerçekten var mı diye denetlenir). */
