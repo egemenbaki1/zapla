@@ -5,6 +5,8 @@ import android.content.SharedPreferences;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 
+import java.util.List;
+
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -26,7 +28,15 @@ import java.util.concurrent.Executors;
  */
 final class Tmdb {
     private static final ExecutorService io = Executors.newSingleThreadExecutor();
-    private static final String API = "https://api.themoviedb.org/3/";
+    private static final String API_DEFAULT = "https://api.themoviedb.org/3/";
+    /** QA builds may point at a local stand-in (prefs "api"); release builds always talk to TMDB. */
+    private static volatile String API = API_DEFAULT;
+
+    static void useTestApi(Context c) {
+        if (!BuildConfig.DEBUG) return;
+        String a = prefs(c).getString("api", "");
+        API = a.startsWith("http") ? a : API_DEFAULT;
+    }
     private static final String IMG = "https://image.tmdb.org/t/p/w342";
     /** Runs on the main thread when new metadata arrived (the catalog screen refreshes). */
     static volatile Runnable onChange;
@@ -37,6 +47,7 @@ final class Tmdb {
 
     /** The user's own key if they entered one, else Zapla's built-in key (empty in builds without one). */
     static String key(Context c) {
+        useTestApi(c);
         String own = ownKey(c);
         return own.isEmpty() ? BuildConfig.TMDB_KEY : own;
     }
@@ -100,17 +111,39 @@ final class Tmdb {
     }
 
     private static JSONObject lookup(Context c, String kind, String show, int year) throws Exception {
+        List<JSONObject> all = candidates(c, kind, show, year, 1);
+        return all.isEmpty() ? null : all.get(0);
+    }
+
+    /**
+     * "Fix the match": TMDB's first answers for a name, each in the stored metadata form plus "name". Off the main
+     * thread. Empty when TMDB is off, unreachable or finds nothing.
+     */
+    static List<JSONObject> candidates(Context c, String kind, String show, int year, int max) throws Exception {
         boolean tv = TitleParser.SERIES.equals(kind);
         String lang = "tr".equals(L.t("tr", "en")) ? "tr-TR" : "en-US";
         String q = API + "search/" + (tv ? "tv" : "movie") + "?api_key=" + enc(key(c)) + "&language=" + lang + "&query=" + enc(show)
                 + (!tv && year > 0 ? "&year=" + year : "");
         JSONObject r = get(q);
+        return parse(r, tv, r == null ? null : genres(c, tv, lang), max);
+    }
+
+    /** A search answer → up to {@code max} entries in the stored form. Pure, for tests. */
+    static List<JSONObject> parse(JSONObject r, boolean tv, JSONObject genres, int max) throws Exception {
+        List<JSONObject> list = new java.util.ArrayList<>();
         JSONArray res = r == null ? null : r.optJSONArray("results");
-        if (res == null || res.length() == 0) return null;
-        JSONObject hit = res.getJSONObject(0);
+        if (res == null) return list;
+        for (int i = 0; i < res.length() && list.size() < max; i++) {
+            JSONObject hit = res.optJSONObject(i);
+            if (hit != null && hit.optInt("id") > 0) list.add(entry(hit, tv, genres));
+        }
+        return list;
+    }
+
+    private static JSONObject entry(JSONObject hit, boolean tv, JSONObject genres) throws Exception {
         JSONObject out = new JSONObject();
+        out.put("name", hit.optString(tv ? "name" : "title", hit.optString("original_name", hit.optString("original_title", ""))));
         JSONArray names = new JSONArray();
-        JSONObject genres = genres(c, tv, lang);
         JSONArray ids = hit.optJSONArray("genre_ids");
         if (ids != null && genres != null) for (int i = 0; i < ids.length(); i++) {
             String n = genres.optString(String.valueOf(ids.optInt(i)), "");
@@ -124,6 +157,26 @@ final class Tmdb {
         if (date.length() >= 4) out.put("year", Integer.parseInt(date.substring(0, 4)));
         out.put("tmdb", hit.optInt("id"));
         return out;
+    }
+
+    /** The user's choice for a whole show (every episode shares it); {@code pick} null = "no match". */
+    static void choose(Context c, String kind, String show, int year, JSONObject pick) {
+        String v = "";
+        if (pick != null) {
+            try { v = new JSONObject(pick.toString()).put("manual", true).toString(); } catch (Exception ignored) { }
+        }
+        prefs(c).edit().putString(metaKey(kind, show, year), v).apply();
+        Runnable r = onChange;
+        if (r != null) new android.os.Handler(android.os.Looper.getMainLooper()).post(r);
+    }
+
+    /** "Name (2019)" for the match line, or null when there is no match. */
+    static String label(JSONObject m) {
+        if (m == null) return null;
+        String n = m.optString("name", "");
+        if (n.isEmpty()) return null;
+        int y = m.optInt("year");
+        return y > 0 ? n + " (" + y + ")" : n;
     }
 
     /**

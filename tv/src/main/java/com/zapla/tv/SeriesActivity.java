@@ -21,6 +21,8 @@ import android.widget.TextView;
 
 import java.util.List;
 
+import org.json.JSONObject;
+
 /**
  * Dizi sayfası (Netflix tarzı): afiş, konu, ilerleme, "Devam et", sezon sekmeleri ve bölüm kartları.
  * Bölümler telefona gerek kalmadan buradan açılır; kaldığı yerden devam eder.
@@ -35,7 +37,7 @@ public class SeriesActivity extends Activity {
     private Catalog.Episode focusedEp;
 
     private ImageView backdrop, poster;
-    private TextView initial, title, meta, where, desc, progressText, btnResume, btnStart, btnFav, btnMark;
+    private TextView initial, title, meta, where, match, desc, progressText, btnResume, btnStart, btnFav, btnMark, btnMatch;
     private LinearLayout tabs, episodes;
     private HorizontalScrollView epScroll;
     private FrameLayout root, loading;
@@ -104,6 +106,10 @@ public class SeriesActivity extends Activity {
         where.setPadding(0, Ui.px(10), 0, 0);
         where.setVisibility(View.GONE);
         hero.addView(where);
+        match = Ui.text(this, Ui.sans500, 19, Ui.INK_DIM);   // which TMDB entry this series was matched to
+        match.setPadding(0, Ui.px(8), 0, 0);
+        match.setVisibility(View.GONE);
+        hero.addView(match);
         desc = Ui.text(this, Ui.sans500, 23, Ui.INK_DIM);
         desc.setShadowLayer(0, 0, 0, 0);
         desc.setMaxLines(3);
@@ -124,6 +130,8 @@ public class SeriesActivity extends Activity {
         buttons.addView(btnResume);
         buttons.addView(btnStart);
         buttons.addView(btnFav);
+        btnMatch = button(L.t("✎   Eşleşmeyi düzelt", "✎   Fix the match"), v -> fixMatch(series.name));
+        buttons.addView(btnMatch);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-2, -2);
         blp.topMargin = Ui.px(30);
         hero.addView(buttons, blp);
@@ -215,6 +223,65 @@ public class SeriesActivity extends Activity {
         };
     }
 
+    // ------------------------------------------------------------------ eşleşmeyi düzelt
+    private final java.util.concurrent.ExecutorService search = java.util.concurrent.Executors.newSingleThreadExecutor();
+
+    /** TMDB's first answers for {@code query}; the choice holds for the whole series. */
+    private void fixMatch(String query) {
+        android.widget.Toast.makeText(this, L.t("TMDB'de aranıyor…", "Searching TMDB…"), android.widget.Toast.LENGTH_SHORT).show();
+        search.execute(() -> {
+            List<JSONObject> found;
+            try { found = Tmdb.candidates(this, TitleParser.SERIES, query, 0, 6); } catch (Exception e) { found = null; }
+            final List<JSONObject> list = found;
+            runOnUiThread(() -> { if (!isDestroyed()) showMatches(query, list); });
+        });
+    }
+
+    private void showMatches(String query, List<JSONObject> list) {
+        List<String> rows = new java.util.ArrayList<>();
+        if (list != null) for (JSONObject c : list) {
+            String o = c.optString("overview", "").trim();
+            rows.add(Tmdb.label(c) + (o.isEmpty() ? "" : "\n" + (o.length() > 90 ? o.substring(0, 88) + "…" : o)));
+        }
+        final int found = rows.size();
+        rows.add(L.t("Başka adla ara…", "Search another name…"));
+        rows.add(L.t("Hiçbiri (eşleşme olmasın)", "None of these (no match)"));
+        String title = list == null ? L.t("TMDB'ye ulaşılamadı", "Couldn't reach TMDB")
+                : found == 0 ? L.t("“" + query + "” için sonuç yok", "No results for “" + query + "”")
+                : L.t("Bu dizi hangisi?", "Which series is this?");
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(title)
+                .setItems(rows.toArray(new String[0]), (d, which) -> {
+                    if (which < found) {
+                        Tmdb.choose(this, TitleParser.SERIES, series.name, 0, list.get(which));
+                        android.widget.Toast.makeText(this, L.t("Eşleşme kaydedildi: ", "Match saved: ") + Tmdb.label(list.get(which)), android.widget.Toast.LENGTH_SHORT).show();
+                        fill();
+                    } else if (which == found) askName(query);
+                    else {
+                        Tmdb.choose(this, TitleParser.SERIES, series.name, 0, null);
+                        fill();
+                    }
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
+    private void askName(String prefill) {
+        android.widget.EditText in = new android.widget.EditText(this);
+        in.setSingleLine(true);
+        in.setText(prefill);
+        in.setSelection(in.getText().length());
+        new android.app.AlertDialog.Builder(this)
+                .setTitle(L.t("Dizinin adı", "Series name"))
+                .setView(in)
+                .setPositiveButton(L.t("Ara", "Search"), (d, w) -> {
+                    String q = in.getText().toString().trim();
+                    if (!q.isEmpty()) fixMatch(q);
+                })
+                .setNegativeButton(android.R.string.cancel, null)
+                .show();
+    }
+
     private TextView button(String text, View.OnClickListener l) {
         TextView b = Ui.text(this, Ui.sans700, 25, Ui.INK);
         b.setText(text);
@@ -260,6 +327,14 @@ public class SeriesActivity extends Activity {
         int seasons = series.seasons.size(), total = series.count(), seen = 0;
         for (Catalog.Episode e : series.all()) if (progress.watched(e)) seen++;
         meta.setText(L.t(seasons + " Sezon   ·   " + total + " Bölüm   ·   ", seasons + " seasons   ·   " + total + " episodes   ·   ") + series.site);
+        boolean tmdb = Tmdb.enabled(this);
+        btnMatch.setVisibility(tmdb ? View.VISIBLE : View.GONE);
+        JSONObject m = Tmdb.meta(this, TitleParser.SERIES, series.name, 0);
+        String ml = Tmdb.label(m);
+        match.setText(ml != null ? "TMDB:  " + ml + (m.optBoolean("manual") ? L.t("   ·   elle seçildi", "   ·   chosen by you") : "")
+                : L.t("TMDB:  eşleşme yok", "TMDB:  no match"));
+        match.setVisibility(tmdb ? View.VISIBLE : View.GONE);
+        where.setVisibility(View.GONE);
         Tmdb.whereLater(this, TitleParser.SERIES, series.name, 0, line -> {
             if (isDestroyed()) return;
             where.setText(L.t("Yayında:  ", "Streaming on:  ") + line + "   ·   JustWatch");

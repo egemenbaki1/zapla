@@ -62,4 +62,5 @@ dependencies {
     // the hidden browser that finds the video on a series page without the phone (Grabber)
     implementation 'androidx.webkit:webkit:1.11.0'
     testImplementation 'junit:junit:4.13.2'
+    testImplementation 'org.json:json:20250517'   // the real org.json for JVM tests (android.jar has stubs only)
 }
