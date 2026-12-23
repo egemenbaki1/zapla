@@ -84,7 +84,7 @@ public class ReadyActivity extends Activity {
     private TextView sectionTitle, sectionSub, statusText, eyebrow, infoTitle, infoEpisode, infoMeta, infoRemain;
     private LinearLayout infoProgress;
     private View infoFill, infoRest;
-    private TextView btnPlay, btnEpisodes, btnRestart, btnFav, btnWatched, btnRemove, dlgExit, dlgStay;
+    private TextView btnPlay, btnEpisodes, btnRestart, btnFav, btnWatched, btnMatch, btnRemove, dlgExit, dlgStay;
     private TextView loadingTitle, loadingText;
     private ScrollView railScroll;
     private String pendingSeries;
@@ -332,8 +332,9 @@ public class ReadyActivity extends Activity {
         btnRestart = button(L.t("↺   Baştan", "↺   From the start"), v -> { if (heroEntry != null) play(heroEntry, true); });
         btnFav = button(L.t("♡   Favori", "♡   Favourite"), v -> toggleFav());
         btnWatched = button(L.t("✓   İzlendi say", "✓   Mark as watched"), v -> markWatched());
+        btnMatch = button(L.t("✎   Eşleşmeyi düzelt", "✎   Fix the match"), v -> fixFilmMatch());
         btnRemove = button(L.t("Kaldır", "Remove"), v -> removeHero());
-        for (TextView b : new TextView[]{btnPlay, btnEpisodes, btnRestart, btnFav, btnWatched, btnRemove}) buttons.addView(b);
+        for (TextView b : new TextView[]{btnPlay, btnEpisodes, btnRestart, btnFav, btnWatched, btnMatch, btnRemove}) buttons.addView(b);
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-2, -2);
         bl.topMargin = Ui.px(22);
         info.addView(buttons, bl);
@@ -1072,6 +1073,7 @@ public class ReadyActivity extends Activity {
             byId.put(e.id(), e);
             row.addView(card(e, rail));
         }
+        if (row.getChildCount() == 0) return;   // every card already sits higher up (a film in two genres): no empty heading
         hs.addView(row);
         rail.addView(hs);
         rails.addView(rail);
@@ -1213,7 +1215,11 @@ public class ReadyActivity extends Activity {
         infoEpisode.setVisibility(e.name.episode.isEmpty() ? View.GONE : View.VISIBLE);
         String host = Library.host(e.page);
         if (series) infoMeta.setText(host + "   ·   " + seriesMetaText(e.done, e.pos, e.dur, e.started, e.title));
-        else infoMeta.setText(host + (e.dur > 0 ? "   ·   " + History.time(e.dur) : ""));
+        else {
+            TitleParser.Parsed fp = filmOf(e);
+            String tm = fp == null ? null : MatchFixer.line(this, TitleParser.FILM, fp.show, fp.year);
+            infoMeta.setText(host + (e.dur > 0 ? "   ·   " + History.time(e.dur) : "") + (tm != null ? "   ·   " + tm : ""));
+        }
         boolean bar = partial || (series && e.pos > 0 && !e.done);
         infoProgress.setVisibility(bar ? View.VISIBLE : View.GONE);
         infoRemain.setText("");
@@ -1238,12 +1244,32 @@ public class ReadyActivity extends Activity {
         btnFav.setVisibility(!series && !e.page.isEmpty() ? View.VISIBLE : View.GONE);
         btnFav.setText(Library.isFavorite(this, e.page) ? L.t("✓   Favorilerde", "✓   In favourites") : L.t("♡   Favori", "♡   Favourite"));
         btnWatched.setVisibility(!series && (next || (!e.done && e.history != null)) ? View.VISIBLE : View.GONE);
+        btnMatch.setVisibility(!series && Tmdb.enabled(this) && filmOf(e) != null ? View.VISIBLE : View.GONE);
         btnRemove.setVisibility(!series && e.history != null && !next && !e.kind.equals(FAV) ? View.VISIBLE : View.GONE);
         buttons.setVisibility(View.VISIBLE);
 
         Bitmap b = Library.art(this, e.page, 400);
         backdrop.setImageBitmap(b);
         backdrop.animate().alpha(b == null ? 0f : .45f).setDuration(300).start();
+    }
+
+    /** The film this card is, as the library parsed it; null for episodes and other videos. */
+    private static TitleParser.Parsed filmOf(Entry e) {
+        if (e == null) return null;
+        TitleParser.Parsed p = TitleParser.parse(e.title, e.page);
+        return TitleParser.FILM.equals(p.kind) && !p.show.isEmpty() ? p : null;
+    }
+
+    /** A film matched to the wrong TMDB entry (genres, where it streams): pick the right one; the Films rails follow. */
+    private void fixFilmMatch() {
+        Entry e = heroEntry;
+        TitleParser.Parsed p = filmOf(e);
+        if (p == null) return;
+        MatchFixer.start(this, TitleParser.FILM, p.show, p.year, () -> {
+            rebuild();
+            if (heroEntry != null) showHero(heroEntry);
+            btnMatch.requestFocus();
+        });
     }
 
     private void toggleFav() {

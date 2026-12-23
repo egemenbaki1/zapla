@@ -130,7 +130,7 @@ public class SeriesActivity extends Activity {
         buttons.addView(btnResume);
         buttons.addView(btnStart);
         buttons.addView(btnFav);
-        btnMatch = button(L.t("✎   Eşleşmeyi düzelt", "✎   Fix the match"), v -> fixMatch(series.name));
+        btnMatch = button(L.t("✎   Eşleşmeyi düzelt", "✎   Fix the match"), v -> MatchFixer.start(this, TitleParser.SERIES, series.name, 0, this::fill));
         buttons.addView(btnMatch);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-2, -2);
         blp.topMargin = Ui.px(30);
@@ -221,65 +221,6 @@ public class SeriesActivity extends Activity {
         return new ViewOutlineProvider() {
             @Override public void getOutline(View v, Outline o) { o.setRoundRect(0, 0, v.getWidth(), v.getHeight(), Ui.px(r)); }
         };
-    }
-
-    // ------------------------------------------------------------------ eşleşmeyi düzelt
-    private final java.util.concurrent.ExecutorService search = java.util.concurrent.Executors.newSingleThreadExecutor();
-
-    /** TMDB's first answers for {@code query}; the choice holds for the whole series. */
-    private void fixMatch(String query) {
-        android.widget.Toast.makeText(this, L.t("TMDB'de aranıyor…", "Searching TMDB…"), android.widget.Toast.LENGTH_SHORT).show();
-        search.execute(() -> {
-            List<JSONObject> found;
-            try { found = Tmdb.candidates(this, TitleParser.SERIES, query, 0, 6); } catch (Exception e) { found = null; }
-            final List<JSONObject> list = found;
-            runOnUiThread(() -> { if (!isDestroyed()) showMatches(query, list); });
-        });
-    }
-
-    private void showMatches(String query, List<JSONObject> list) {
-        List<String> rows = new java.util.ArrayList<>();
-        if (list != null) for (JSONObject c : list) {
-            String o = c.optString("overview", "").trim();
-            rows.add(Tmdb.label(c) + (o.isEmpty() ? "" : "\n" + (o.length() > 90 ? o.substring(0, 88) + "…" : o)));
-        }
-        final int found = rows.size();
-        rows.add(L.t("Başka adla ara…", "Search another name…"));
-        rows.add(L.t("Hiçbiri (eşleşme olmasın)", "None of these (no match)"));
-        String title = list == null ? L.t("TMDB'ye ulaşılamadı", "Couldn't reach TMDB")
-                : found == 0 ? L.t("“" + query + "” için sonuç yok", "No results for “" + query + "”")
-                : L.t("Bu dizi hangisi?", "Which series is this?");
-        new android.app.AlertDialog.Builder(this)
-                .setTitle(title)
-                .setItems(rows.toArray(new String[0]), (d, which) -> {
-                    if (which < found) {
-                        Tmdb.choose(this, TitleParser.SERIES, series.name, 0, list.get(which));
-                        android.widget.Toast.makeText(this, L.t("Eşleşme kaydedildi: ", "Match saved: ") + Tmdb.label(list.get(which)), android.widget.Toast.LENGTH_SHORT).show();
-                        fill();
-                    } else if (which == found) askName(query);
-                    else {
-                        Tmdb.choose(this, TitleParser.SERIES, series.name, 0, null);
-                        fill();
-                    }
-                })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
-    }
-
-    private void askName(String prefill) {
-        android.widget.EditText in = new android.widget.EditText(this);
-        in.setSingleLine(true);
-        in.setText(prefill);
-        in.setSelection(in.getText().length());
-        new android.app.AlertDialog.Builder(this)
-                .setTitle(L.t("Dizinin adı", "Series name"))
-                .setView(in)
-                .setPositiveButton(L.t("Ara", "Search"), (d, w) -> {
-                    String q = in.getText().toString().trim();
-                    if (!q.isEmpty()) fixMatch(q);
-                })
-                .setNegativeButton(android.R.string.cancel, null)
-                .show();
     }
 
     private TextView button(String text, View.OnClickListener l) {
