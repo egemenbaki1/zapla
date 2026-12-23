@@ -2,6 +2,7 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- Short videos are no longer marked watched too early. "Watched" meant "last 3 minutes", so a 4-minute clip counted as watched after one minute and started over next time. Now: 90 % seen (Plex), or the last 3 minutes only for videos of 20 minutes or more (credits).
 - Subtitle look: white with a black outline and no box is now the default (Netflix and Infuse do this; it hides less of the picture). The phone's player settings has a new "Subtitle look" choice: white outline, dark box (the old look) or yellow outline. The choice is kept.
 - Audio and subtitle choices are remembered per series. Pick the original audio with English subtitles (from the phone or the TV's own track menu) and the next episode starts that way, instead of going back to Turkish each time; subtitles switched off stay off. Turkish audio no longer switches Turkish subtitles on by itself (the player picked them whatever the audio); choosing them once keeps them for that series.
 - The TV can sleep again when nothing plays. Zapla kept the screen on for as long as the player was open, so a paused, finished or failed video, or the "Still watching?" question, held the TV awake all night with a still frame on it. Now the screen is kept on only while a video plays or loads (both players, like Netflix and YouTube); paused, the TV's own screensaver and sleep timer work. If "Still watching?" gets no answer for 10 minutes, the player closes and frees the decoder. The phone no longer reads a finished video as "playing".

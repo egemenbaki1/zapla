@@ -68,14 +68,23 @@ final class History {
     }
 
     /**
-     * Konumu kaydet; en son izlenen en başa gelir. Biten videolar (son %5 veya son 3 dk) silinmez, "izlendi"
+     * Konumu kaydet; en son izlenen en başa gelir. Biten videolar (bkz. finished) silinmez, "izlendi"
      * olarak kalır ki dizide hangi bölümde olunduğu görünsün. Çok kısa açılıp kapatılan (<60 sn) video
      * mevcut kaydı bozmaz.
      */
+    /**
+     * Watched: 90 % seen (Plex), or for anything 20 min or longer, inside the last 3 min (credits). The 3-minute
+     * rule alone marked a 4-minute clip watched after one minute.
+     */
+    static boolean finished(long posMs, long durMs) {
+        if (durMs <= 0) return false;
+        return posMs >= durMs * 0.9 || durMs >= 20 * 60_000L && durMs - posMs < 180_000;
+    }
+
     static void save(Context c, String base, String title, long posMs, long durMs, JSONObject extras) {
         if (base == null || base.isEmpty() || extras == null) return;
         NewEpisodes.seen(c, extras.optString("page", null));
-        boolean finished = durMs > 0 && (posMs > durMs * 0.95 || durMs - posMs < 180_000);
+        boolean finished = finished(posMs, durMs);
         if (posMs < 60_000 && !finished) return;
         List<JSONObject> items = list(c);
         items.removeIf(o -> sameVideo(o, base, durMs));
