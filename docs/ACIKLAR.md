@@ -12,7 +12,7 @@
 - **Eşleşme bir kez:** Jeton saklanıyor; her oturumda kod sorulmuyor.
 - **Sıradaki bölüm:** Geri sayım kartı ve gizli tarayıcıyla bir sonraki bölümü bulma.
 - **Reklam engelleme:** Yalnızca kendi tarayıcısında (Play'de izinli olan biçim).
-- **Ad ayrıştırma:** Kör sette %87,3'ten %100'e çıktı (d3c89ca). Yeni bir kör setle yeniden ölçülecek.
+- **Ad ayrıştırma:** Kör sette %87,3'ten %100'e çıktı (d3c89ca). **Üçüncü kör set (23 Ara, 99 başlık): kör %97,0 (96/99; bir ıska etiket hatasıydı), düzeltmeyle %100.** Kalan: gerçek kullanıcı başlıklarından (izin verilirse, anonim) dördüncü set.
 
 ## Açıklar
 

@@ -165,12 +165,25 @@ final class TitleParser {
     private static final Pattern TURKISH_LETTER = compile("[İŞĞÇÖÜışğçöü]");
     private static final Pattern TURKISH_WORD = compile("\\b(b[öo]l[üu]m|sezon|izle|dizi|film[i]?|dublaj|par[çc]a)\\b", CI);
 
+    /** Dotted capitals anywhere in a name: G.O.R.A., S.W.A.T. */
+    private static final Pattern ACRONYM = compile("(?:^|\\s)(?:\\p{Lu}\\.){2,}\\p{Lu}?\\.?(?:\\s|$)");
+
+    /** Words that only say "this is the channel's page", e.g. "Kanal D canlı", "Show TV izle". */
+    private static final Pattern GENERIC = compile("\\b(canl[ıi]|yay[ıi]n[ıi]?|izle|live|stream|ana\\s*sayfa|full|hd|tv)\\b", CI);
+
+    /** A title that names only the channel or the site: the address's slug says more. */
+    private static boolean generic(String t, String host) {
+        String n = norm(GENERIC.matcher(t).replaceAll(" "));
+        return n.isEmpty() || CHANNELS.contains(n) || (!host.isEmpty() && n.equals(norm(host)));
+    }
+
     private static String casing(String s, String title) {
         if (s == null || s.length() < 4 || !s.matches("(?s).*\\p{L}.*")) return s;
         String in = title == null ? s : title;
         boolean turkish = TURKISH_LETTER.matcher(in).find() || TURKISH_WORD.matcher(in).find();
         Locale loc = turkish ? Locale.forLanguageTag("tr") : Locale.ROOT;
         if (s.equals(s.toLowerCase(loc))) return capitalise(s, loc);
+        if (ACRONYM.matcher(s).find()) return s;   // "G.O.R.A.", "S.W.A.T.": dotted capitals stay as written
         if (s.equals(s.toUpperCase(loc)) && s.replaceAll("[^\\p{L}]", "").length() >= 4) return capitalise(s.toLowerCase(loc), loc);
         return s;
     }
@@ -255,10 +268,10 @@ final class TitleParser {
         String url = page == null ? "" : page;
         for (Pattern pat : URL_SEASON_EPISODE) {
             Matcher m = pat.matcher(url);
-            if (m.find()) return series(p, t.isEmpty() ? slugName(url, m.start()) : t, -1, num(m.group(1)), num(m.group(2)));
+            if (m.find()) return series(p, generic(t, host) ? slugName(url, m.start()) : t, -1, num(m.group(1)), num(m.group(2)));
         }
         Matcher ue = URL_EPISODE.matcher(url);
-        if (ue.find()) return series(p, t.isEmpty() ? slugName(url, ue.start()) : t, -1, urlSeason(page), num(ue.group(1)));
+        if (ue.find()) return series(p, generic(t, host) ? slugName(url, ue.start()) : t, -1, urlSeason(page), num(ue.group(1)));
 
         // film: a year, or the word film / movie
         boolean filmWord = FILM_WORD.matcher(t).find() || FILM_WORD.matcher(url).find() || URL_FILM.matcher(url).find();
@@ -330,11 +343,19 @@ final class TitleParser {
         return p;
     }
 
+    /** Address folders that hold episodes rather than name a show. */
+    private static final Pattern SLUG_FOLDER = compile("(b[oö]l[uü]mler?|izle|dizi(ler)?|video(lar)?|episodes?|watch|series|tv|show|sezon(lar)?|seasons?)", CI);
+
     /** Name from an address slug: /dizi/breaking-bad-2-sezon-5-bolum → Breaking Bad. */
     private static String slugName(String url, int end) {
         String s = url.substring(0, Math.max(0, end));
-        s = s.substring(s.lastIndexOf('/') + 1);
-        return capitalise(s.replace('-', ' ').replace('_', ' ').trim());
+        String[] parts = s.split("/");
+        for (int i = parts.length - 1; i >= 0; i--) {   // the nearest folder that is a name, not "bolumler" or "izle"
+            String w = parts[i].replace('-', ' ').replace('_', ' ').trim();
+            if (w.isEmpty() || SLUG_FOLDER.matcher(w).matches() || w.contains(".")) continue;
+            return capitalise(w);
+        }
+        return "";
     }
 
     /** "Breaking Bad 2. Sezon izle -" → "Breaking Bad". */
@@ -349,7 +370,7 @@ final class TitleParser {
         c = c.replaceAll("^[\\s|:,.–—-]+|[\\s|:,.–—(\\[-]+$", "").trim();
         int at = c.isEmpty() ? -1 : before.indexOf(c);
         if (at >= 0 && at + c.length() < before.length() && before.charAt(at + c.length()) == '.'
-                && c.matches("(?s)(.*\\s)?(\\p{Lu}|Jr|Sr|Dr|Mr|Mrs|Ms|St|Bros|Vol|Prof)")) c = c + ".";   // "Behzat Ç.", "Sherlock Jr."
+                && (c.matches("(?s)(.*\\s)?(\\p{Lu}|Jr|Sr|Dr|Mr|Mrs|Ms|St|Bros|Vol|Prof)") || c.matches("(?s)(.*\\s)?(\\p{Lu}\\.)+\\p{Lu}"))) c = c + ".";   // and "G.O.R.A."   // "Behzat Ç.", "Sherlock Jr."
         return c;
     }
 

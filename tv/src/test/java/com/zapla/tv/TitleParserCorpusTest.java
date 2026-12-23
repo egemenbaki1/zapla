@@ -26,6 +26,9 @@ public class TitleParserCorpusTest {
     /** The newest blind set, written after the parser's last change: the honest number. */
     @Test public void blind2() throws Exception { measure("basliklar-kor2.tsv"); }
 
+    /** Third blind set (23 Dec 2026): new formats (SxxExx, 1x05, English season words, URLs only, emoji, channels). */
+    @Test public void blind3() throws Exception { measure("basliklar-kor3.tsv"); }
+
     private void measure(String file) throws Exception {
         InputStream in = getClass().getClassLoader().getResourceAsStream(file);
         assertTrue(file + " missing", in != null);
