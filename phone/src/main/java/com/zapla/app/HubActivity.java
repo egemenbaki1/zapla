@@ -346,6 +346,16 @@ public class HubActivity extends Activity implements Tv.Listener {
 
     /** One remote key; Zapla TV turns it into a key press on the TV. */
     private void key(String name) {
+        RemoteLink link = RemoteLink.get(this);
+        if (link.paired() && RemoteLink.code(name) >= 0) {   // straight to the TV's own remote service
+            link.key(name, (ok, err) -> {
+                if (!ok && System.currentTimeMillis() - lastKeyWarning > 4000) {
+                    lastKeyWarning = System.currentTimeMillis();
+                    ui.post(() -> toast(t("TV'nin kumanda servisine ulaşılamadı", "Could not reach the TV's remote service")));
+                }
+            });
+            return;
+        }
         if (!tv.connected()) {
             if (System.currentTimeMillis() - lastKeyWarning > 3000) { lastKeyWarning = System.currentTimeMillis(); toast(t("Zapla TV bulunamadı", "Zapla TV not found")); }
             return;
@@ -704,8 +714,15 @@ public class HubActivity extends Activity implements Tv.Listener {
         col.addView(pn);
 
         col.addView(heading(this, t("Kumanda", "Remote")));
-        col.addView(note(this, t("Kumanda, TV’nin ağ hata ayıklama özelliğini kullanır. Tanımadığınız izin isteklerini reddedin. Türkçe harfler için Zapla TV’de Bağlantı › Telefon klavyesi bölümünü açın.",
-                "Remote keys use network debugging on the TV. Reject unfamiliar permission requests. For accented letters, open Connect › Phone keyboard in Zapla TV.")));
+        remoteNote = note(this, "");
+        col.addView(remoteNote);
+        remoteKey = Hifi.key(this, R.drawable.i_link, t("Kumandayı eşleştir", "Pair the remote"), false, v -> { if (RemoteLink.get(this).paired()) forgetRemote(); else pairRemote(); });
+        col.addView(row(this, remoteKey));
+        fillRemote();
+        TextView kn = note(this, t("Türkçe harfler için Zapla TV’de Bağlantı › Telefon klavyesi bölümünü açın.",
+                "For accented letters, open Connect › Phone keyboard in Zapla TV."));
+        kn.setPadding(0, dp(10), 0, 0);
+        col.addView(kn);
 
         col.addView(heading(this, t("Katalog", "Catalog")));
         col.addView(note(this, t("Gönderdiğiniz videolar TV'de dizi, film ve diğer olarak ayrılır. Afiş, tür ve özetler themoviedb.org'dan kendiliğinden gelir; TMDB'ye yalnızca dizi ya da film adı gider.",
@@ -813,6 +830,69 @@ public class HubActivity extends Activity implements Tv.Listener {
                     TvInstaller.run(this, ip, p, installListener());
                 })
                 .setNegativeButton(t("Vazgeç", "Cancel"), (d, w) -> pickedApks = null).show();
+    }
+
+    // ------------------------------------------------------------------ the TV's own remote service
+    private TextView remoteNote;
+    private LinearLayout remoteKey;
+
+    private void fillRemote() {
+        if (remoteNote == null) return;
+        RemoteLink link = RemoteLink.get(this);
+        boolean on = link.paired();
+        remoteNote.setText(on
+                ? t("Tuşlar doğrudan TV'nin kendi kumanda servisine gidiyor (" + link.host() + "). USB hata ayıklama gerekmez.",
+                    "Keys go straight to the TV's own remote service (" + link.host() + "). No USB debugging needed.")
+                : t("Google TV ve Android TV'nin kendi kumandasına bir kez kodla eşleşin: USB hata ayıklama gerekmez. Eşleşmezseniz tuşlar Zapla TV üzerinden, ağ hata ayıklamasıyla gider.",
+                    "Pair once with a code to the built-in remote of Google TV and Android TV: no USB debugging. Without it, keys go through Zapla TV using network debugging."));
+        View label = remoteKey.getChildAt(remoteKey.getChildCount() - 1);
+        if (label instanceof TextView) ((TextView) label).setText(on ? t("Kumanda eşleşmesini kaldır", "Unpair the remote") : t("Kumandayı eşleştir", "Pair the remote"));
+    }
+
+    private void pairRemote() {
+        String h = tv.host == null ? null : tv.host.replaceAll(":.*$", "");
+        if (h == null) { askTvIp(this::pairRemoteAt); return; }
+        pairRemoteAt(h);
+    }
+
+    private void pairRemoteAt(String host) {
+        RemoteLink link = RemoteLink.get(this);
+        toast(t("TV'ye bağlanılıyor…", "Connecting to the TV…"));
+        link.startPairing(host, (ok, err) -> ui.post(() -> {
+            if (isFinishing()) { link.cancelPairing(); return; }
+            if (!ok) {
+                toast("noservice".equals(err)
+                        ? t("TV'nin kumanda servisi yanıt vermedi. Yalnızca Google TV ve Android TV'de bulunur.", "The TV's remote service didn't answer. Only Google TV and Android TV have it.")
+                        : t("TV'ye ulaşılamadı", "Could not reach the TV"));
+                return;
+            }
+            EditText in = input(this, "A1B2C3");
+            in.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            in.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(6), new android.text.InputFilter.AllCaps()});
+            FrameLayout box = new FrameLayout(this);
+            box.setPadding(dp(20), dp(8), dp(20), 0);
+            box.addView(in);
+            new AlertDialog.Builder(this, R.style.ZaplaDialog)
+                    .setTitle(t("TV'deki kodu yazın", "Type the code on the TV"))
+                    .setMessage(t("TV ekranında 6 karakterlik bir kod göründü.", "A 6-character code is showing on the TV."))
+                    .setView(box)
+                    .setPositiveButton(t("Eşleştir", "Pair"), (d, w) -> link.finishPairing(host, in.getText().toString(), (ok2, err2) -> ui.post(() -> {
+                        toast(ok2 ? t("Kumanda eşleşti", "Remote paired")
+                                : "code".equals(err2) ? t("Kod tutmadı, yeniden deneyin", "The code didn't match, try again")
+                                : t("Eşleşme tamamlanamadı", "Pairing didn't finish"));
+                        fillRemote();
+                    })))
+                    .setNegativeButton(t("Vazgeç", "Cancel"), (d, w) -> link.cancelPairing())
+                    .setOnCancelListener(d -> link.cancelPairing())
+                    .show();
+        }));
+    }
+
+    private void forgetRemote() {
+        confirm(t("Kumanda eşleşmesi kaldırılsın mı? Tuşlar yeniden Zapla TV üzerinden gider.", "Unpair the remote? Keys go through Zapla TV again."), () -> {
+            RemoteLink.get(this).forget();
+            fillRemote();
+        });
     }
 
     private TvInstaller.Listener installListener() {
