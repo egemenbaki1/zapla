@@ -192,4 +192,10 @@
     <string name="lang_system_sub">Cihazınızın dilini kullanır</string>
     <string name="lang_untranslated">Henüz çevrilmedi · İngilizce gösterilir</string>
     <string name="lang_translated">Çevrildi</string>
+    <string name="library_restore_title">Kitaplığın bu TV\'ye gelsin mi?</string>
+    <string name="library_restore_msg">Bu TV\'de henüz izleme geçmişi ya da favori yok. Telefonun önceki TV\'nden bir kopya sakladı (%1$d öğe). Bu TV\'deki hiçbir şey silinmez.</string>
+    <string name="library_restore_ok">Getir</string>
+    <string name="library_restore_no">Şimdi değil</string>
+    <string name="library_restored">Kitaplık getirildi</string>
+    <string name="library_restore_failed">Kitaplık getirilemedi</string>
 </resources>

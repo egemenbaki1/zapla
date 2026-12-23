@@ -196,4 +196,10 @@
     <string name="lang_system_sub">Follows your device language</string>
     <string name="lang_untranslated">Not translated yet · shown in English</string>
     <string name="lang_translated">Translated</string>
+    <string name="library_restore_title">Bring your library to this TV?</string>
+    <string name="library_restore_msg">This TV has no watch history or favourites yet. Your phone kept a copy from your other TV (%1$d items). Nothing on this TV is replaced.</string>
+    <string name="library_restore_ok">Bring it over</string>
+    <string name="library_restore_no">Not now</string>
+    <string name="library_restored">Library brought over</string>
+    <string name="library_restore_failed">Couldn\'t bring the library over</string>
 </resources>

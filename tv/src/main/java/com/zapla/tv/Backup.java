@@ -25,7 +25,7 @@ import java.util.Set;
 final class Backup {
     static final String FILE = "zapla-backup.json";
     /** Preference files that hold the user's library; pairing tokens are left out on purpose (pair again). */
-    private static final String[] PREFS = {"history", "library", "catalog", "newep", "player", "pc"};
+    private static final String[] PREFS = {"history", "library", "catalog", "newep", "player", "pc", "track_prefs", "settings"};
     /** List values merged entry by entry, with the field that identifies an entry. */
     private static final Map<String, String> LISTS = new LinkedHashMap<>();
     static {
@@ -36,6 +36,13 @@ final class Backup {
     private Backup() { }
 
     static void export(Context c, File out) throws Exception {
+        try (FileOutputStream o = new FileOutputStream(out)) {
+            o.write(toJson(c).toString().getBytes(StandardCharsets.UTF_8));
+        }
+    }
+
+    /** The library as one JSON object (GET /backup: the phone keeps a copy for the next TV). */
+    static JSONObject toJson(Context c) throws Exception {
         JSONObject prefs = new JSONObject();
         for (String name : PREFS) {
             JSONObject p = new JSONObject();
@@ -48,9 +55,7 @@ final class Backup {
             }
             prefs.put(name, p);
         }
-        try (FileOutputStream o = new FileOutputStream(out)) {
-            o.write(new JSONObject().put("zapla_backup", 1).put("prefs", prefs).toString().getBytes(StandardCharsets.UTF_8));
-        }
+        return new JSONObject().put("zapla_backup", 1).put("prefs", prefs);
     }
 
     /** Merges a backup file left in Zapla's folder, once. Returns how many values came in (0: no file). */

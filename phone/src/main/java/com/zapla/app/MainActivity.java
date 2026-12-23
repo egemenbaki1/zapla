@@ -1083,6 +1083,7 @@ public class MainActivity extends Activity implements Tv.Listener {
         tvChip.setText(host == null ? L.s(R.string.tv_searching) : L.s(R.string.tv_connected, name == null ? "TV" : name));
         tvChip.setTextColor(host == null ? DIM : Look.INK);
         Look.setLed(tvLed, host == null ? Look.OFF : Look.GREEN);
+        if (host != null) LibraryCopy.onConnected(this, tv);
     }
 
     private boolean pairing;

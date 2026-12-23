@@ -223,6 +223,12 @@ public class CastService extends Service {
                 res = new JSONObject().put("ok", ok);
                 if (!ok) res.put("error", valid ? "sedir_update" : "invalid_song");
             }
+            else if (path.equals("/backup")) res = Backup.toJson(this);
+            else if (path.equals("/restore") && method.equals("POST")) {
+                JSONObject b = new JSONObject(bodyStr);
+                if (b.optInt("zapla_backup") != 1) { code = 400; res = new JSONObject().put("error", "not a Zapla backup"); }
+                else res = new JSONObject().put("merged", Backup.restore(this, b));
+            }
             else if (path.startsWith("/status")) res = PlayerActivity.status();
             else if (path.startsWith("/tracks")) res = PlayerActivity.tracks();
             else if (path.startsWith("/play") && method.equals("POST")) { Watching.touch(); PlayerActivity.sentAt = android.os.SystemClock.elapsedRealtime(); PlayerActivity.firstFrameMs = -1; res = play(new JSONObject(bodyStr)); }
