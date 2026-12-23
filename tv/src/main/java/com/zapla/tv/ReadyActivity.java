@@ -764,8 +764,12 @@ public class ReadyActivity extends Activity {
         List<Entry> cont = new ArrayList<>(), done = new ArrayList<>(), favs = new ArrayList<>();
         Map<String, Entry> latestByPage = new HashMap<>();
         Set<String> seriesSeen = new HashSet<>();
+        final Map<String, Integer> watchRank = new HashMap<>();   // series key (or page) → place in history, 0 = newest
         for (JSONObject h : History.list(this)) {
             Entry e = fromHistory(h);
+            String rk = Library.seriesKey(e.page);
+            if (rk == null) rk = e.page;
+            if (!watchRank.containsKey(rk)) watchRank.put(rk, watchRank.size());
             if (!e.page.isEmpty() && !latestByPage.containsKey(e.page)) latestByPage.put(e.page, e);
             String sk = Library.seriesKey(e.page);
             boolean newest = sk == null || seriesSeen.add(sk);   // dizide yalnızca en son bölüm
@@ -806,8 +810,12 @@ public class ReadyActivity extends Activity {
             railScroll.setVisibility(section == S_CONNECT ? View.GONE : View.VISIBLE);
             switch (section) {
                 case S_HOME:
-                    addRail(L.t("İzlemeye devam et", "Continue watching"), cont);
-                    addRail(L.t("Sıradaki bölümler", "Next episodes"), nextEps);
+                    // one card per series: the half-watched episode, or the next one once it is finished
+                    addRail(L.t("İzlemeye devam et", "Continue watching"), UpNext.merge(cont, nextEps, x -> Library.seriesKey(x.page), x -> {
+                        String rk = Library.seriesKey(x.page);
+                        Integer r = watchRank.get(rk != null ? rk : x.page);
+                        return r == null ? Integer.MAX_VALUE : r;
+                    }));
                     addRail(L.t("Dizilerim", "My series"), seriesEntries());
                     addRail(L.t("Favoriler", "Favourites"), favs);
                     addRail(L.t("Bilgisayarım", "My computer"), pcEntries);
