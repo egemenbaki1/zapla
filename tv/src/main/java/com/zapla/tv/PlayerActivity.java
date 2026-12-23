@@ -335,8 +335,20 @@ public class PlayerActivity extends Activity {
         if (probe.blocked) {
             String why = probe.code >= 400 ? "HTTP " + probe.code : probe.note;
             lastError = why;
-            message.setText(L.t("Site bu videoyu TV'ye vermedi (", "The site didn't give this video to the TV (") + why + ").\n\n"
-                    + L.t("Telefonda videoyu tekrar oynatıp hemen ardından gönderin ya da listeden başka bir kaynak seçin.", "Play the video on your phone again and send it right after, or pick another source from the list."));
+            String host = null;
+            try { host = Uri.parse(url).getHost(); } catch (Exception ignored) { }
+            Why.Kind k = probe.code >= 400 ? Why.classify(androidx.media3.common.PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS, probe.code, host) : Why.Kind.DENIED;
+            message.setText(whyText(k, why));
+            message.setVisibility(View.VISIBLE);
+            return;
+        }
+        String probeHost = null;
+        try { probeHost = Uri.parse(url).getHost(); } catch (Exception ignored) { }
+        if (probe.code == 0 && Why.isLocal(probeHost) && probe.note != null
+                && (probe.note.contains("Timeout") || probe.note.contains("ConnectException") || probe.note.contains("NoRouteToHost"))) {
+            // a phone or computer at home that didn't answer: the player would only retry for a minute; say why now
+            lastError = probe.note;
+            message.setText(whyText(Why.Kind.PHONE_UNREACHABLE, probe.note));
             message.setVisibility(View.VISIBLE);
             return;
         }
@@ -486,13 +498,34 @@ public class PlayerActivity extends Activity {
         finish();
     }
 
+    /** Title large and bold, the advice as it is, the technical code small and dim (for support). */
+    private static CharSequence whyText(Why.Kind k, String code) {
+        String t = Why.title(k), a = Why.advice(k);
+        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder(t).append("\n\n").append(a);
+        b.setSpan(new android.text.style.RelativeSizeSpan(1.45f), 0, t.length(), 0);
+        b.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, t.length(), 0);
+        b.setSpan(new android.text.style.ForegroundColorSpan(0xFFFFFFFF), 0, t.length(), 0);
+        if (code != null && !code.isEmpty()) {
+            int at = b.length() + 2;
+            b.append("\n\n").append(code);
+            b.setSpan(new android.text.style.RelativeSizeSpan(0.62f), at, b.length(), 0);
+            b.setSpan(new android.text.style.ForegroundColorSpan(0x80FFFFFF), at, b.length(), 0);
+        }
+        return b;
+    }
+
     private void showError(PlaybackException e) {
         if (vlcCanHelp(e) && !vlcTried) { switchToVlc(e.getErrorCodeName()); return; }
         String detail = e.getErrorCodeName();
         Throwable c = e.getCause();
         if (c != null && c.getMessage() != null) detail += "\n" + c.getMessage();
+        int http = Why.httpStatus(e);
+        String host = null;
+        try { host = android.net.Uri.parse(currentUrl).getHost(); } catch (Exception ignored) { }
+        Why.Kind k = Why.classify(e.errorCode, http, host);
         lastError = detail;
-        message.setText(L.t("Video oynatılamadı\n\n", "Couldn't play the video\n\n") + detail + L.t("\n\nTelefonda başka bir video kaynağı seçmeyi deneyin.", "\n\nTry another video source on your phone."));
+        // what happened, what to try; the technical code last and small, for support
+        message.setText(whyText(k, e.getErrorCodeName() + (http > 0 ? " · HTTP " + http : "")));
         message.setVisibility(View.VISIBLE);
     }
 
