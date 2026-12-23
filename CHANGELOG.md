@@ -2,6 +2,7 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- Your library follows you to a new TV. The TV's watch history, favourites, series matches and track languages used to live only on the TV and were lost when Zapla was reinstalled or the TV replaced (Zapla could read a backup but never wrote one). Now the phone keeps a copy of each TV's library; when it meets a TV with an empty library it offers "Bring your library to this TV?", and the copy is merged entry by entry (nothing on the TV is replaced). New `GET /backup` and `POST /restore` on the TV (paired phones only).
 - A dropped connection no longer ends the video. When Wi-Fi or the phone's connection drops in the middle of a video, Zapla shows "Connection lost · reconnecting…" and tries again every 4 seconds for up to 3 minutes, then carries on from the same spot. Before, it showed an error after about 12 seconds and stayed there even when the network came back.
 - Measured speed: the TV now records how long it takes from the phone's "send" to the first picture (`firstFrameMs` in `/status`), and `scripts/olc.sh` repeats a send and reports the median and worst. First results in `docs/OLCUM.md` (emulator, local network: 355 ms median for MP4, 379 ms for MKV).
 - Short videos are no longer marked watched too early. "Watched" meant "last 3 minutes", so a 4-minute clip counted as watched after one minute and started over next time. Now: 90 % seen (Plex), or the last 3 minutes only for videos of 20 minutes or more (credits).

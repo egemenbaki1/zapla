@@ -31,5 +31,5 @@
 | 11 | P1 | **Android 17 yerel ağ izni.** Hedef 37 olunca `ACCESS_LOCAL_NETWORK` ve açıklama ekranı gerekecek. | Hedef 36. | Şimdiden tasarlanacak. |
 | 12 | P2 | **Google TV "İzlemeye devam".** | **TvProvider Watch Next yayımlanıyor** (WatchNextSync, ArtProvider; emülatörde Sedir rafında doğrulandı). | Kalan: Play'e çıkınca Engage SDK (yeni Google TV sürümleri onu da okuyor); Google TV ana ekranında görünürlük gerçek cihazda denetlenecek. |
 | 13 | P2 | **OpenSubtitles karma eşleşme, otomatik senkron.** | Yok. | |
-| 14 | P2 | **Geçmişi dışa ve içe aktarma** (yeniden kurulumda kaybolmasın). | `Backup` var; denetlenecek. | |
+| 14 | P2 | **Geçmişi dışa ve içe aktarma** (yeniden kurulumda kaybolmasın). | **Denetlendi ve kapatıldı:** `Backup` geri yükleyebiliyor ama hiçbir yerde yedek almıyordu; dosya da uygulamayla birlikte siliniyordu. Şimdi telefon her TV'nin kitaplığını saklıyor (`GET /backup`), boş TV'ye "Kitaplığın bu TV'ye gelsin mi?" diye öneriyor (`POST /restore`, girdi girdi birleştirme). Ses ve altyazı dili (`track_prefs`) ve dil seçimi de yedekte. Emülatörde TV ucu doğrulandı (9 → 10 kayıt; 400 ve 401). | Kalan: telefondaki öneri penceresini gerçek telefonda denemek. |
 | 15 | P2 | **Geliştirici doğrulaması (Eylül 2026'dan beri).** GitHub APK'ları için de kayıtlı kimlik gerekiyor. | Hesap yok. | Kullanıcının hesabı açılınca. |
