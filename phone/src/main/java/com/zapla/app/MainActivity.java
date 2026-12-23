@@ -1277,24 +1277,26 @@ public class MainActivity extends Activity implements Tv.Listener {
             double speed = st == null ? 1 : st.optDouble("speed", 1);
             long sleep = st == null ? 0 : st.optLong("sleepMin", 0);
             double delay = st == null ? 0 : st.optDouble("subDelay", 0);
+            final int look = st == null ? 1 : st.optInt("subLook", 1);
             String[][] items = {
                     {L.s(R.string.set_speed), num(speed) + "×"},
                     {L.s(R.string.set_sleep), sleep > 0 ? L.s(R.string.min_left, (int) sleep) : L.s(R.string.tag_off)},
                     {L.s(R.string.set_sub_size), null},
                     {L.s(R.string.set_sub_pos), null},
                     {L.s(R.string.set_sub_delay), L.s(R.string.sec_fmt, (delay > 0 ? "+" : "") + num(delay))},
-                    {L.s(R.string.set_aspect), null}};
+                    {L.s(R.string.set_aspect), null},
+                    {L.s(R.string.set_sub_look), null}};
             final int aspect = st == null ? 0 : st.optInt("aspect", 0);
             List<Sheet.Row> rows = new ArrayList<>();
             for (int i = 0; i < items.length; i++) {
                 final int w = i;
-                rows.add(new Sheet.Row(items[i][0], null, () -> settingsPick(w, speed, aspect, delay)).tag(items[i][1]));
+                rows.add(new Sheet.Row(items[i][0], null, () -> settingsPick(w, speed, aspect, delay, look)).tag(items[i][1]));
             }
             Sheet.list(this, L.s(R.string.settings_title), null, rows);
         });
     }
 
-    private void settingsPick(int w, double speed, int aspect, double delay) {
+    private void settingsPick(int w, double speed, int aspect, double delay, int look) {
                         if (w == 0) choose(L.s(R.string.set_speed), new String[]{num(0.75) + "×", L.s(R.string.speed_normal), num(1.25) + "×", num(1.5) + "×", "2×"},
                                 new double[]{0.75, 1, 1.25, 1.5, 2}, speed, "speed");
                         else if (w == 1) choose(L.s(R.string.set_sleep), new String[]{L.s(R.string.tag_off), L.s(R.string.minutes, 15), L.s(R.string.minutes, 30), L.s(R.string.minutes, 45), L.s(R.string.minutes, 60), L.s(R.string.minutes, 90)},
@@ -1305,6 +1307,8 @@ public class MainActivity extends Activity implements Tv.Listener {
                                 new double[]{0.04, 0.10, 0.18}, -1, "subPos");
                         else if (w == 5) choose(L.s(R.string.set_aspect), new String[]{L.s(R.string.aspect_fit), L.s(R.string.aspect_zoom), L.s(R.string.aspect_stretch)},
                                 new double[]{0, 1, 2}, aspect, "aspect");
+                        else if (w == 6) choose(L.s(R.string.set_sub_look), new String[]{L.s(R.string.look_outline), L.s(R.string.look_box), L.s(R.string.look_yellow)},
+                                new double[]{1, 0, 2}, look, "subLook");
                         else choose(L.s(R.string.delay_title),
                                 new String[]{"−2 sn", "−1 sn", "−0,5 sn", "0 (normal)", "+0,5 sn", "+1 sn", "+2 sn"},
                                 new double[]{-2, -1, -0.5, 0, 0.5, 1, 2}, delay, "subDelay");

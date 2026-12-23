@@ -143,6 +143,10 @@
     <string name="pos_bottom">En altta</string>
     <string name="pos_raised">Biraz yukarıda</string>
     <string name="pos_high">Yukarıda</string>
+    <string name="set_sub_look">Altyazı görünümü</string>
+    <string name="look_outline">Beyaz kenarlıklı</string>
+    <string name="look_box">Koyu kutulu</string>
+    <string name="look_yellow">Sarı kenarlıklı</string>
     <string name="aspect_fit">Sığdır (normal)</string>
     <string name="aspect_zoom">Yakınlaştır (siyah bantları doldur)</string>
     <string name="aspect_stretch">Ekrana yay</string>

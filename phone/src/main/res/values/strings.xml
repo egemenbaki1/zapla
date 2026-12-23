@@ -147,6 +147,10 @@
     <string name="pos_bottom">At the bottom</string>
     <string name="pos_raised">Slightly raised</string>
     <string name="pos_high">Higher</string>
+    <string name="set_sub_look">Subtitle look</string>
+    <string name="look_outline">White outline</string>
+    <string name="look_box">Dark box</string>
+    <string name="look_yellow">Yellow outline</string>
     <string name="aspect_fit">Fit (normal)</string>
     <string name="aspect_zoom">Zoom (fill black bars)</string>
     <string name="aspect_stretch">Stretch to screen</string>

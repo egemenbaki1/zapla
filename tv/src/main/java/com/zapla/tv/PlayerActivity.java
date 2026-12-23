@@ -143,11 +143,9 @@ public class PlayerActivity extends Activity {
         // Duraklatınca kontroller "süresiz" açık kalmasın; gizlemeyi kendi zamanlayıcımız da garanti eder
         view.setControllerAutoShow(false);
         view.setKeepContentOnPlayerReset(false);
-        // TV'de uzaktan okunur altyazı: büyük, yarı saydam arka planlı
+        // TV'de uzaktan okunur altyazı: büyük; görünüm (kenarlıklı / kutulu / sarı) ayarlardan, applySubStyle
         if (view.getSubtitleView() != null) {
-            view.getSubtitleView().setStyle(new androidx.media3.ui.CaptionStyleCompat(
-                    0xFFFFFFFF, 0x99000000, 0x00000000, androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW, 0xFF000000,
-                    Ui.sans600));
+            view.getSubtitleView().setStyle(subLook(SUB_OUTLINE));
             view.getSubtitleView().setFractionalTextSize(0.058f);
             view.getSubtitleView().setBottomPaddingFraction(0.07f);
             view.getSubtitleView().setApplyEmbeddedStyles(false);
@@ -896,6 +894,7 @@ public class PlayerActivity extends Activity {
                 o.put("speed", speedNow);
                 o.put("sleepMin", sleepAt > 0 ? Math.max(0, (sleepAt - System.currentTimeMillis()) / 60000) : 0);
                 o.put("subDelay", a.subDelaySec);
+                o.put("subLook", a.subLookNow());
                 o.put("aspect", aspectNow);
             }
             // only while the player screen is open: a closed one's old error is not today's news
@@ -1026,11 +1025,41 @@ public class PlayerActivity extends Activity {
     private static volatile int aspectNow = 0;
 
     // ---------------- altyazı görünümü (kalıcı)
+    static final int SUB_BOX = 0, SUB_OUTLINE = 1, SUB_YELLOW = 2;
+
+    /**
+     * Subtitle looks. Default: white with a black outline and no box (Netflix, Infuse), which hides less of the
+     * picture; the old semi-transparent box stays for busy scenes; yellow outline for those who read it best.
+     */
+    static androidx.media3.ui.CaptionStyleCompat subLook(int look) {
+        int none = 0x00000000;
+        switch (look) {
+            case SUB_BOX: return new androidx.media3.ui.CaptionStyleCompat(0xFFFFFFFF, 0x99000000, none,
+                    androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW, 0xFF000000, Ui.sans600);
+            case SUB_YELLOW: return new androidx.media3.ui.CaptionStyleCompat(0xFFFFE15A, none, none,
+                    androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE, 0xFF000000, Ui.sans600);
+            default: return new androidx.media3.ui.CaptionStyleCompat(0xFFFFFFFF, none, none,
+                    androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE, 0xFF000000, Ui.sans600);
+        }
+    }
+
+    private int subLookNow() { return getSharedPreferences("player", MODE_PRIVATE).getInt("subLook", SUB_OUTLINE); }
+
+    void setSubLook(int look) {
+        if (look < SUB_BOX || look > SUB_YELLOW) return;
+        getSharedPreferences("player", MODE_PRIVATE).edit().putInt("subLook", look).apply();
+        if (view.getSubtitleView() != null) view.getSubtitleView().setStyle(subLook(look));
+        showNotice(look == SUB_BOX ? L.t("Altyazı: kutulu", "Subtitles: boxed")
+                : look == SUB_YELLOW ? L.t("Altyazı: sarı kenarlıklı", "Subtitles: yellow outline")
+                : L.t("Altyazı: kenarlıklı", "Subtitles: outline"));
+    }
+
     void applySubStyle(float size, float pos) {
         android.content.SharedPreferences sp = getSharedPreferences("player", MODE_PRIVATE);
         if (size > 0) sp.edit().putFloat("subSize", size).apply();
         if (pos >= 0) sp.edit().putFloat("subPos", pos).apply();
         if (view.getSubtitleView() != null) {
+            view.getSubtitleView().setStyle(subLook(subLookNow()));
             view.getSubtitleView().setFractionalTextSize(sp.getFloat("subSize", 0.058f));
             view.getSubtitleView().setBottomPaddingFraction(sp.getFloat("subPos", 0.07f));
         }
@@ -1147,6 +1176,7 @@ public class PlayerActivity extends Activity {
             case "subsize": a.applySubStyle((float) value, -1); return;
             case "subpos": a.applySubStyle(-1, (float) value); return;
             case "subdelay": a.subDelay(value); return;
+            case "sublook": a.setSubLook((int) value); return;
             case "aspect": a.setAspect((int) value, true); return;
             case "stop": a.finish(); return;
         }
