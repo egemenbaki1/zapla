@@ -32,6 +32,7 @@ final class MatchFixer {
         JSONObject m = Tmdb.meta(a, kind, show, year);
         String ml = Tmdb.label(m);
         if (ml != null) return "TMDB:  " + ml + (m.optBoolean("manual") ? L.t("   ·   elle seçildi", "   ·   chosen by you") : "");
+        if (Tmdb.unmatched(a, kind, show, year)) return L.t("TMDB:  bulunamadı", "TMDB:  not found");
         return m != null ? L.t("TMDB:  eşleşme yok", "TMDB:  no match") : null;
     }
 

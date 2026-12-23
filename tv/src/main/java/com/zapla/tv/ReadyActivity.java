@@ -60,7 +60,7 @@ public class ReadyActivity extends Activity {
 
     private static final int BG = 0xFF0A0B0E;
     private static final int NAV_W = 340, CX = 384;   // menü genişliği, içeriğin sol kenarı
-    private static final String CONTINUE = "continue", NEXT = "next", FAV = "fav", DONE = "done", SERIES = "series", LATER = "later";
+    private static final String CONTINUE = "continue", NEXT = "next", FAV = "fav", DONE = "done", SERIES = "series", LATER = "later", MATCH = "match";
     /** The phone saved a page for later while Home is open: show it at once. Held here, the prefs keep only a weak reference. */
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener laterListener = (p, k) -> {
         if ("later".equals(k)) runOnUiThread(() -> { if (!isFinishing() && !isDestroyed()) rebuild(); });
@@ -76,6 +76,8 @@ public class ReadyActivity extends Activity {
         boolean done, started;
         JSONObject history, extras;
         Library.Name name;
+        String matchKind;   // MATCH cards: the TitleParser kind and year TMDB was asked with
+        int matchYear;
 
         String id() { return kind + "|" + (key != null ? key : page); }
     }
@@ -842,6 +844,7 @@ public class ReadyActivity extends Activity {
                     addRail(L.t("Favoriler", "Favourites"), favs);
                     addRail(L.t("Bilgisayarım", "My computer"), pcEntries);
                     addRail(L.t("Son izlenenler", "Recently watched"), done.size() > 12 ? done.subList(0, 12) : done);
+                    addRail(L.t("Eşleşme bekleyenler", "Waiting for a match"), unmatched());
                     break;
                 case S_SERIES:
                     addRail(L.t("Dizilerim", "My series"), seriesEntries());
@@ -885,6 +888,58 @@ public class ReadyActivity extends Activity {
             if (card != null) card.requestFocus();
             else if (section >= 0 && section < navItems.size()) navItems.get(section).requestFocus();
         });
+    }
+
+    /** Series and films TMDB found nothing for: no poster, no genre. One press opens "Fix the match". */
+    private List<Entry> unmatched() {
+        List<Entry> out = new ArrayList<>();
+        if (!Tmdb.enabled(this)) return out;
+        for (Catalog.Series cs : Catalog.all(this)) {
+            if (cs.name == null || cs.name.isEmpty() || !Tmdb.unmatched(this, TitleParser.SERIES, cs.name, 0)) continue;
+            out.add(matchEntry(TitleParser.SERIES, cs.name, 0, cs.key, cs.all().isEmpty() ? "" : cs.all().get(0).page));
+        }
+        for (Index.Show s : Index.shows(this, TitleParser.FILM)) {
+            if (s.name == null || s.name.isEmpty() || !Tmdb.unmatched(this, TitleParser.FILM, s.name, s.year)) continue;
+            out.add(matchEntry(TitleParser.FILM, s.name, s.year, s.key, s.items.get(0).optString("page")));
+        }
+        return out;
+    }
+
+    private static Entry matchEntry(String kind, String show, int year, String key, String page) {
+        Entry e = new Entry();
+        e.kind = MATCH;
+        e.key = kind + ":" + key;
+        e.page = page;
+        e.title = show;
+        e.name = new Library.Name();
+        e.name.show = show;
+        e.name.episode = TitleParser.SERIES.equals(kind) ? L.t("Dizi", "Series") : year > 0 ? L.t("Film · ", "Film · ") + year : L.t("Film", "Film");
+        e.matchKind = kind;
+        e.matchYear = year;
+        return e;
+    }
+
+    private void fixMatch(Entry e) {
+        MatchFixer.start(this, e.matchKind, e.name.show, e.matchYear, () -> {
+            rebuild();
+            if (heroEntry == null || byId.containsKey(heroEntry.id())) return;
+            // the card left its rail (matched now): the hero would keep describing it, so move to the first card
+            rails.postDelayed(() -> {   // after the dialog has gone and handed focus back (to the card that no longer exists)
+                if (isFinishing()) return;
+                View first = firstCard(rails);
+                if (first != null) first.requestFocus();
+                else showSectionInfo();
+            }, 300);
+        });
+    }
+
+    private static View firstCard(ViewGroup g) {
+        for (int i = 0; i < g.getChildCount(); i++) {
+            View c = g.getChildAt(i);
+            if (c.getTag() instanceof String && c.isFocusable()) return c;
+            if (c instanceof ViewGroup) { View f = firstCard((ViewGroup) c); if (f != null) return f; }
+        }
+        return null;
     }
 
     /** Films and other videos from the title index: unfinished first, then by genre (TMDB) or all, then the rest. */
@@ -1165,7 +1220,7 @@ public class ReadyActivity extends Activity {
                 railScroll.smoothScrollTo(0, rail.getTop());   // odaktaki raf görünür alanın en üstünde
             }
         });
-        card.setOnClickListener(v -> { if (e.kind.equals(SERIES)) openSeries(e); else play(e, false); });
+        card.setOnClickListener(v -> { if (e.kind.equals(MATCH)) fixMatch(e); else if (e.kind.equals(SERIES)) openSeries(e); else play(e, false); });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.px(410), Ui.px(186));
         lp.rightMargin = Ui.px(26);
         card.setLayoutParams(lp);
@@ -1198,6 +1253,7 @@ public class ReadyActivity extends Activity {
         if (e.kind.equals(NEXT)) return badge(L.t("YENİ BÖLÜM", "NEW EPISODE"), Ui.RED);
         if (e.done) return badge(L.t("İZLENDİ ✓", "WATCHED ✓"), Ui.GREEN);
         if (e.kind.equals(LATER)) return badge(L.t("SONRA İZLE", "WATCH LATER"), Ui.INK_DIM);
+        if (e.kind.equals(MATCH)) return badge(L.t("✎ EŞLEŞTİR", "✎ FIX MATCH"), Ui.RED);
         if (e.dur <= 0) return badge(e.kind.equals(FAV) ? L.t("♡ FAVORİ", "♡ FAVOURITE") : Library.host(e.page).toUpperCase(java.util.Locale.ROOT), Ui.INK_DIM);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -1228,6 +1284,7 @@ public class ReadyActivity extends Activity {
     // ------------------------------------------------------------------ bilgi şeridi (odaklanan içerik)
     private void showHero(Entry e) {
         heroEntry = e;
+        if (e.kind.equals(MATCH)) { showMatchHero(e); return; }
         boolean series = e.kind.equals(SERIES), next = e.kind.equals(NEXT);
         boolean partial = !series && !e.done && e.dur > 0 && e.pos > 0 && !next;
         eyebrow.setText(series ? L.t("DİZİ", "SERIES") : next ? L.t("SIRADAKİ BÖLÜM", "NEXT EPISODE") : e.kind.equals(FAV) ? L.t("FAVORİ", "FAVOURITE") : e.kind.equals(LATER) ? L.t("TELEFONDAN · SONRA İZLE", "FROM YOUR PHONE · WATCH LATER") : e.done ? L.t("İZLENDİ", "WATCHED") : L.t("İZLEMEYE DEVAM ET", "CONTINUE WATCHING"));
@@ -1273,6 +1330,24 @@ public class ReadyActivity extends Activity {
         Bitmap b = Library.art(this, e.page, 400);
         backdrop.setImageBitmap(b);
         backdrop.animate().alpha(b == null ? 0f : .45f).setDuration(300).start();
+    }
+
+    /** A series or film TMDB found nothing for: say so, and make "Fix the match" the one action. */
+    private void showMatchHero(Entry e) {
+        eyebrow.setText(L.t("TMDB'DE BULUNAMADI", "NOT FOUND ON TMDB"));
+        eyebrow.setTextColor(Ui.RED);
+        infoTitle.setText(e.name.show);
+        infoEpisode.setText(e.name.episode);
+        infoEpisode.setVisibility(View.VISIBLE);
+        infoMeta.setText(L.t("Afiş, tür ve özet için doğru kaydı seçin ya da başka bir adla arayın.",
+                "Pick the right entry, or search under another name, to get the poster, genres and summary."));
+        infoProgress.setVisibility(View.GONE);
+        infoRemain.setText("");
+        btnPlay.setText(L.t("✎   Eşleştir", "✎   Fix the match"));
+        btnPlay.setOnClickListener(v -> { if (heroEntry != null && heroEntry.kind.equals(MATCH)) fixMatch(heroEntry); });
+        for (View b : new View[]{btnEpisodes, btnRestart, btnFav, btnWatched, btnMatch, btnRemove}) b.setVisibility(View.GONE);
+        buttons.setVisibility(View.VISIBLE);
+        backdrop.animate().alpha(0f).setDuration(300).start();
     }
 
     /** The film this card is, as the library parsed it; null for episodes and other videos. */

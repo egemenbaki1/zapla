@@ -92,6 +92,11 @@ final class Tmdb {
         try { return new JSONObject(s); } catch (Exception e) { return null; }
     }
 
+    /** TMDB was asked and found nothing for this name (stored as an empty answer). */
+    static boolean unmatched(Context c, String kind, String show, int year) {
+        return enabled(c) && "".equals(prefs(c).getString(metaKey(kind, show, year), null));
+    }
+
     static void lookupLater(Context c, String kind, String show, int year) {
         if (TitleParser.OTHER.equals(kind) || show == null || show.trim().isEmpty() || !enabled(c)) return;
         Context app = c.getApplicationContext();
@@ -161,7 +166,9 @@ final class Tmdb {
 
     /** The user's choice for a whole show (every episode shares it); {@code pick} null = "no match". */
     static void choose(Context c, String kind, String show, int year, JSONObject pick) {
-        String v = "";
+        // "None of these" is the viewer's answer, not TMDB's: kept apart from an empty answer, so it leaves the
+        // "Waiting for a match" rail and is never looked up again
+        String v = "{\"manual\":true,\"none\":true}";
         if (pick != null) {
             try { v = new JSONObject(pick.toString()).put("manual", true).toString(); } catch (Exception ignored) { }
         }
