@@ -23,6 +23,7 @@ public class StoreListingTest {
     private static String read(File f) throws Exception {
         assertTrue("missing " + f, f.isFile());
         String s = new String(Files.readAllBytes(f.toPath()), StandardCharsets.UTF_8);
+        s = s.replace("\r\n", "\n");   // a Windows checkout turns line ends into CRLF; Play counts LF
         while (s.endsWith("\n")) s = s.substring(0, s.length() - 1);
         return s;
     }
