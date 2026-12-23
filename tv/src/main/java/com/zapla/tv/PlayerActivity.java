@@ -332,6 +332,8 @@ public class PlayerActivity extends Activity {
     private void start(String url, DefaultHttpDataSource.Factory http, Probe probe, String hint,
                        java.util.List<MediaItem.SubtitleConfiguration> subs, java.util.List<String[]> audios) {
         android.util.Log.i("Zapla", "oynat: " + url + " | " + probe);
+        hadPicture = false;
+        failingSince = 0;
         currentUrl = url;
         lastProbe = probe;
         speedNow = 1f;
@@ -396,10 +398,12 @@ public class PlayerActivity extends Activity {
                     player.prepare();
                     return;
                 }
+                if (reconnect(error)) return;
                 showError(error);
             }
             @Override public void onPlaybackStateChanged(int s) {
                 if (s == Player.STATE_READY) {
+                    if (failingSince > 0) { failingSince = 0; showNotice(L.t("Bağlantı geri geldi", "Connection is back")); }
                     markLive();
                     startAmbi();
                     bumpHide();   // yükleme bitti: birkaç sn sonra kontroller ve bilgi şeridi kaybolsun
@@ -417,6 +421,7 @@ public class PlayerActivity extends Activity {
             }
             @Override public void onVideoSizeChanged(androidx.media3.common.VideoSize vs) { updateQualityBadge(vs.width, vs.height); }
             @Override public void onRenderedFirstFrame() {
+                hadPicture = true;
                 if (sentAt <= 0 || firstFrameMs >= 0) return;
                 firstFrameMs = android.os.SystemClock.elapsedRealtime() - sentAt;
                 android.util.Log.i("Zapla", "ilk kare: " + firstFrameMs + " ms (gönderimden)");
@@ -574,7 +579,23 @@ public class PlayerActivity extends Activity {
         return b;
     }
 
+    private boolean hadPicture;
+    private long failingSince;
+
+    /** A network drop after the picture started: say so and try again from the same spot (Reconnect). */
+    private boolean reconnect(PlaybackException e) {
+        long now = System.currentTimeMillis();
+        if (!Reconnect.retry(e.errorCode, hadPicture, failingSince == 0 ? 0 : now - failingSince)) return false;
+        if (failingSince == 0) failingSince = now;
+        message.setText(L.t("Bağlantı koptu · yeniden bağlanılıyor…", "Connection lost · reconnecting…"));
+        message.setVisibility(View.VISIBLE);
+        final ExoPlayer p = player;
+        view.postDelayed(() -> { if (player == p && p != null && p.getPlayerError() != null) p.prepare(); }, Reconnect.EVERY_MS);
+        return true;
+    }
+
     private void showError(PlaybackException e) {
+        failingSince = 0;
         if (vlcCanHelp(e) && !vlcTried) { switchToVlc(e.getErrorCodeName(), e.errorCode); return; }
         String detail = e.getErrorCodeName();
         Throwable c = e.getCause();
@@ -895,7 +916,8 @@ public class PlayerActivity extends Activity {
                 o.put("position", v[0] / 1000.0);
                 o.put("duration", v[1] / 1000.0);
                 o.put("playing", playing[0] && v[2] != Player.STATE_ENDED);   // an ended video is not playing
-                o.put("buffering", v[2] == Player.STATE_BUFFERING);
+                o.put("buffering", v[2] == Player.STATE_BUFFERING || a.failingSince > 0);
+                if (a.failingSince > 0) o.put("reconnecting", true);
                 o.put("title", a.titleText);
                 o.put("audio", audioInfo);
                 o.put("quality", qualityNow);
