@@ -292,6 +292,8 @@ public class PlayerActivity extends Activity {
         } catch (Exception ignored) { }
         historyExtras = History.extrasOf(intent);
         historyKey = History.keyOf(intent.getStringExtra("page"), titleText);
+        series = Library.seriesKey(intent.getStringExtra("page"));
+        subsChecked = false;
         findNextEpisode(intent.getStringExtra("page"), token);
         Index.add(this, intent, historyKey, titleText);
         // Kaldığı yer video süresi belli olunca (ilk STATE_READY) aranır: aynı sayfadaki farklı bölümler süreyle ayrılır
@@ -374,11 +376,10 @@ public class PlayerActivity extends Activity {
                 .setSeekForwardIncrementMs(10_000)
                 .build();
         view.setPlayer(player);
-        // Türkçe ses öncelikli; Türkçe altyazı yalnızca ses Türkçe değilse kendiliğinden açılır
-        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
-                .setPreferredAudioLanguage("tr")
-                .setPreferredTextLanguage("tr")
-                .build());
+        // Türkçe ses öncelikli; Türkçe altyazı yalnızca ses Türkçe değilse kendiliğinden açılır. Bu dizide başka
+        // bir dil seçildiyse o (TrackPrefs).
+        player.setTrackSelectionParameters(TrackPrefs.apply(player.getTrackSelectionParameters().buildUpon(),
+                TrackPrefs.audio(this, series), TrackPrefs.text(this, series)).build());
         final boolean[] retried = {false};
         player.addListener(new Player.Listener() {
             @Override public void onEvents(Player p, Player.Events events) {
@@ -405,7 +406,14 @@ public class PlayerActivity extends Activity {
                     if (!resumeFromHistory()) fixStartPosition();
                 }
             }
-            @Override public void onTracksChanged(androidx.media3.common.Tracks tracks) { checkTracks(tracks); }
+            @Override public void onTrackSelectionParametersChanged(androidx.media3.common.TrackSelectionParameters p) {
+                if (!autoTracks) tracksPicked = true;   // the phone or the TV's own track menu changed something
+            }
+            @Override public void onTracksChanged(androidx.media3.common.Tracks tracks) {
+                checkTracks(tracks);
+                dropSameLanguageSubtitles(tracks);
+                if (tracksPicked) { tracksPicked = false; rememberTracks(tracks); }
+            }
             @Override public void onVideoSizeChanged(androidx.media3.common.VideoSize vs) { updateQualityBadge(vs.width, vs.height); }
         });
 
@@ -437,6 +445,42 @@ public class PlayerActivity extends Activity {
 
     private boolean startFromBeginning, resumeCheck;
     private String historyKey;
+    /** Library.seriesKey of the page, or null when this is not an episode: track choices are kept per series. */
+    private String series;
+    private boolean tracksPicked, autoTracks, subsChecked;
+
+    /**
+     * Turkish audio needs no Turkish subtitles: the player picks the subtitle language it prefers whatever the audio,
+     * so on first tracks, with nothing saved for the series, a subtitle in the audio's language is switched off.
+     */
+    private void dropSameLanguageSubtitles(androidx.media3.common.Tracks tracks) {
+        if (subsChecked || player == null || tracks.isEmpty()) return;
+        subsChecked = true;
+        if (TrackPrefs.text(this, series) != null) return;
+        String audio = null, text = null;
+        for (androidx.media3.common.Tracks.Group g : tracks.getGroups())
+            for (int i = 0; i < g.length; i++) if (g.isTrackSelected(i)) {
+                if (g.getType() == C.TRACK_TYPE_AUDIO) audio = g.getTrackFormat(i).language;
+                if (g.getType() == C.TRACK_TYPE_TEXT) text = g.getTrackFormat(i).language;
+            }
+        if (!TrackPrefs.sameLanguage(audio, text)) return;
+        autoTracks = true;
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build());
+        autoTracks = false;
+    }
+
+    /** After a pick, keeps the audio and subtitle languages now playing for this series (TrackPrefs). */
+    private void rememberTracks(androidx.media3.common.Tracks tracks) {
+        if (series == null || player == null) return;
+        if (player.getTrackSelectionParameters().disabledTrackTypes.contains(C.TRACK_TYPE_TEXT))
+            TrackPrefs.save(this, series, C.TRACK_TYPE_TEXT, TrackPrefs.OFF);
+        for (androidx.media3.common.Tracks.Group g : tracks.getGroups()) {
+            if (!g.isSelected() || g.getType() != C.TRACK_TYPE_AUDIO && g.getType() != C.TRACK_TYPE_TEXT) continue;
+            for (int i = 0; i < g.length; i++)
+                if (g.isTrackSelected(i)) TrackPrefs.save(this, series, g.getType(), g.getTrackFormat(i).language);
+        }
+    }
 
     /** Daha önce yarım bırakıldıysa kaldığı yerin 10 sn öncesinden devam eder; hiç izlenmediyse baştan. */
     private boolean resumeFromHistory() {

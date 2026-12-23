@@ -24,8 +24,8 @@
 | 4 | P0 | **Ölçüm:** gönderimden ilk kareye süre, 2 saatlik oturum, kopma sonrası toparlanma. | Ölçülmedi. | `scripts/olc.sh` + `docs/OLCUM.md`. |
 | 5 | P1 | **Eşleşmeyi düzelt.** TMDB yanlış afiş bulursa ilk 5 aday ve arama kutusu; seçim bütün diziye uygulanır. | Yok. | Dizi sayfasına "Eşleşmeyi düzelt". |
 | 6 | P1 | **"Neden oynamadı?"** HTTP durumu, DRM, desteklenmeyen kodek, eksik başlık, ağ yalıtımı. Düz dille. | **TV tarafı yapıldı:** `Why` sınıfı (10 tür, birim testli), oynatıcı ve ön denetim düz dille; yerel cihaz yanıt vermezse anında. | **Telefon da gösteriyor** (/status `why`, `whyAdvice`). **VLC de** (ilk oynatıcının kodu taşınıyor; hiç okunamayan dosya artık sessizce kapanmıyor) ve VLC telefondan yönetiliyor (durum, oynat/duraklat, sarma). Kalan: telefon arayüzü gerçek telefonda görülecek. |
-| 7 | P1 | **Altyazı:** gömülü MKV izleri, siyah kutusuz kenarlıklı stil, zaman kaydırma, dizi başına dil hatırlama. | Sayfa altyazıları var. Stil ve zaman kaydırma denetlenecek. | Oynatıcı ayarları. |
-| 8 | P1 | **Ses izi tercihi dizi başına hatırlansın.** | Denetlenecek. | |
+| 7 | P1 | **Altyazı:** gömülü MKV izleri, siyah kutusuz kenarlıklı stil, zaman kaydırma, dizi başına dil hatırlama. | Sayfa altyazıları, boyut/konum ve gecikme (ayrı dosyada) var; dizi başına dil hatırlanıyor (#8). Kalan: kutusuz kenarlıklı stil seçeneği, gömülü izlerde gecikme. | Oynatıcı ayarları. |
+| 8 | P1 | **Ses izi tercihi dizi başına hatırlansın.** | **Yapıldı:** `TrackPrefs` ses ve altyazı dilini dizi anahtarına göre saklıyor (telefon ve TV menüsü); Türkçe seste Türkçe altyazı kendiliğinden açılmıyor. Emülatörde 3 senaryo doğrulandı. | |
 | 9 | P1 | **İzlendi eşiği** (%90 ya da jenerik), **devam koşulu** (1 dakikadan fazla izlenmiş ve %95'ten az). | Denetlenecek. | |
 | 10 | P1 | **Katalog düzeni Infuse seviyesinde:** dizi başına tek "Devam" kartı (sıradaki bölümü gösterir), "Telefondan yeni gelenler", eşleşmeyenler için düzeltme çağrısı. | Raflar var; düzen denetlenecek. | Ekran turu (TV boşken). |
 | 11 | P1 | **Android 17 yerel ağ izni.** Hedef 37 olunca `ACCESS_LOCAL_NETWORK` ve açıklama ekranı gerekecek. | Hedef 36. | Şimdiden tasarlanacak. |
