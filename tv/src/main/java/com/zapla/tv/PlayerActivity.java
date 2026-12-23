@@ -374,7 +374,7 @@ public class PlayerActivity extends Activity {
 
         if (player != null) player.release();
         player = new ExoPlayer.Builder(this)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(new androidx.media3.datasource.DefaultDataSource.Factory(this, http)))
+                .setMediaSourceFactory(sources(http))
                 .setSeekBackIncrementMs(10_000)
                 .setSeekForwardIncrementMs(10_000)
                 .build();
@@ -436,7 +436,7 @@ public class PlayerActivity extends Activity {
         if (!audios.isEmpty()) {
             // Görüntü ve ses(ler) ayrı listelerde: hepsini tek yayında birleştir
             android.util.Log.i("Zapla", "birleştiriliyor: görüntü + " + audios.size() + " ses listesi");
-            DefaultMediaSourceFactory f = new DefaultMediaSourceFactory(new androidx.media3.datasource.DefaultDataSource.Factory(this, http));
+            DefaultMediaSourceFactory f = sources(http);
             androidx.media3.exoplayer.source.MediaSource[] parts = new androidx.media3.exoplayer.source.MediaSource[audios.size() + 1];
             parts[0] = f.createMediaSource(item.build());
             for (int i = 0; i < audios.size(); i++) {
@@ -1099,14 +1099,27 @@ public class PlayerActivity extends Activity {
 
     private double subDelaySec = 0;
 
-    /** Harici altyazıyı kaydır; dosya yeniden okunsun diye yayın aynı yerden yeniden hazırlanır. */
+    /** Her kaynak aynı fabrikadan: videonun içindeki altyazı izleri subDelaySec kadar kaydırılarak okunur. */
+    private DefaultMediaSourceFactory sources(androidx.media3.datasource.DataSource.Factory http) {
+        return new DefaultMediaSourceFactory(new androidx.media3.datasource.DefaultDataSource.Factory(this, http),
+                new SubShift(new androidx.media3.extractor.DefaultExtractorsFactory(), Math.round(subDelaySec * 1_000_000)));
+    }
+
+    /** Altyazıyı kaydır: ayrı dosyalar yeniden yazılır, videonun içindekiler okunurken kaydırılır; yayın aynı yerden yeniden hazırlanır. */
     private void subDelay(double sec) {
+        if (!hasTextTrack()) { showNotice(L.t("Bu videoda altyazı yok", "This video has no subtitles")); return; }
         subDelaySec = sec;
-        int n = Subs.shift(this, sec);
-        if (n == 0) { showNotice(L.t("Gecikme yalnızca ayrı altyazı dosyalarında ayarlanabilir", "Delay can only be set for separate subtitle files")); return; }
+        Subs.shift(this, sec);
         pendingSeekMs = player.getCurrentPosition();
         start(currentUrl, lastHttp, lastProbe, lastHint, lastSubs, lastAudios);
         showNotice(L.t("Altyazı gecikmesi: ", "Subtitle delay: ") + (sec > 0 ? "+" : "") + fmt(sec) + L.t(" sn", " s"));
+    }
+
+    private boolean hasTextTrack() {
+        if (player == null) return false;
+        for (androidx.media3.common.Tracks.Group g : player.getCurrentTracks().getGroups())
+            if (g.getType() == C.TRACK_TYPE_TEXT && g.length > 0) return true;
+        return false;
     }
 
     /** Desteklenen görüntü izleri (grup, iz), çözünürlüğe göre yüksekten düşüğe. */
