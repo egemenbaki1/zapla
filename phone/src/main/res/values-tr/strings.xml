@@ -113,6 +113,8 @@
     <string name="unreachable_body">TV\'ye ulaşılamadı. %1$s TV, çıkınca bellekte yer tutmamak için kapanır; TV\'de %1$s TV\'yi açıp tekrar deneyin.\n\nAçıksa: TV ile telefonun aynı Wi‑Fi ağında olduğundan emin olun.</string>
     <string name="appclosed_body">TV şu an başka bir uygulamada. TV\'de %1$s TV\'yi açıp tekrar “TV\'de oynat”a dokunun.\n\nİpucu: TV\'deki “Başka uygulama açıkken de yayın açılsın” iznini verirseniz bu adıma gerek kalmaz.</string>
     <string name="cast_ok">TV\'de oynatılıyor</string>
+    <string name="later_ok">TV\'ye kaydedildi: Ana Sayfa\'da “Telefondan gelenler” altında</string>
+    <string name="later_no_page">Önce videolu bir sayfa açın</string>
     <string name="send_failed">Gönderilemedi: %1$s</string>
     <string name="tv_unreachable_short">TV\'ye ulaşılamadı</string>
     <string name="auto_quality">Otomatik (internet hızına göre)</string>

@@ -2,6 +2,7 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- Watch later on TV. On the phone, a long press on the send key saves the page to the TV instead of playing it now. Home shows it at once under "Sent from your phone" (marked WATCH LATER, with Remove); choosing it finds the video on the page and plays it, and it leaves the list as soon as it starts. The list is part of the library backup.
 - Ready for Android 17's local network permission. Both apps declare ACCESS_LOCAL_NETWORK and ask for it when they target API 37 on an Android 17 device (the phone before it looks for the TV, the TV when it opens); below target 37 the system still grants it with internet access, so nothing changes today.
 - Fix the match for films too. A film's card on Home and in Films shows its TMDB match ("TMDB: Silent Harbour (2023) · chosen by you") and has a "Fix the match" button with the same list as series; the Films rails move the film to its right genre at once. Films that belong to two genres no longer leave an empty heading in the second one.
 - One "Continue watching" row on Home, as Infuse and Netflix do it: each series has one card, the half-watched episode or, once that is finished, the next one; films and other videos sit among them by when you last watched. The separate "Next episodes" row is gone from Home (the Series section keeps it).

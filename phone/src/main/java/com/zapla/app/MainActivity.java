@@ -352,6 +352,7 @@ public class MainActivity extends Activity implements Tv.Listener {
         castHint = text(12, DIM, true);
         key.addView(castHint);
         key.setOnClickListener(v -> castClicked());
+        key.setOnLongClickListener(v -> { watchLater(); return true; });   // save the page on the TV, play it later from there
         Look.pressable(key);
         castKey = key;
         d.addView(key, new LinearLayout.LayoutParams(-1, -2));
@@ -1174,6 +1175,22 @@ public class MainActivity extends Activity implements Tv.Listener {
     }
 
     private void send(Sniffer.Video v) { send(v, new ArrayList<>(), new ArrayList<>()); }
+
+    /** "Watch later on TV": only the page goes; the TV finds the video on it when the viewer picks it there. */
+    private void watchLater() {
+        if (pageUrl == null || !pageUrl.startsWith("http")) { Toast.makeText(this, L.s(R.string.later_no_page), Toast.LENGTH_SHORT).show(); return; }
+        if (!tv.connected()) { askManualIp(); return; }
+        try {
+            JSONObject body = new JSONObject().put("page", pageUrl).put("title", web.getTitle() == null ? "" : web.getTitle());
+            tv.post("/later", body, (res, err) -> {
+                if (err instanceof Tv.PairingRequired) return;
+                if (err != null || res == null || !res.optBoolean("ok")) { tvUnreachable(); return; }
+                Toast.makeText(this, L.s(R.string.later_ok), Toast.LENGTH_LONG).show();
+            });
+        } catch (Exception e) {
+            Toast.makeText(this, L.s(R.string.send_failed, e.getMessage()), Toast.LENGTH_LONG).show();
+        }
+    }
 
     /** TV cevap vermedi: Zapla TV kapalıdır (çıkınca kapanır) ya da ağ farklıdır. */
     private void tvUnreachable() {

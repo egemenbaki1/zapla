@@ -60,7 +60,11 @@ public class ReadyActivity extends Activity {
 
     private static final int BG = 0xFF0A0B0E;
     private static final int NAV_W = 340, CX = 384;   // menü genişliği, içeriğin sol kenarı
-    private static final String CONTINUE = "continue", NEXT = "next", FAV = "fav", DONE = "done", SERIES = "series";
+    private static final String CONTINUE = "continue", NEXT = "next", FAV = "fav", DONE = "done", SERIES = "series", LATER = "later";
+    /** The phone saved a page for later while Home is open: show it at once. Held here, the prefs keep only a weak reference. */
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener laterListener = (p, k) -> {
+        if ("later".equals(k)) runOnUiThread(() -> { if (!isFinishing() && !isDestroyed()) rebuild(); });
+    };
     private static final int S_HOME = 0, S_SERIES = 1, S_FILMS = 2, S_FAVS = 3, S_DONE = 4, S_CONNECT = 5, S_EXIT = 6;
     private static String[] nav() { return new String[]{L.t("⌂    Ana Sayfa", "⌂    Home"), L.t("▤    Diziler", "▤    Series"), L.t("▶    Filmler", "▶    Films"), L.t("♡    Favoriler", "♡    Favourites"), L.t("✓    İzlenenler", "✓    Watched"), L.t("⇄    Bağlantı", "⇄    Connect"), L.t("✕    Çıkış", "✕    Exit")}; }
     private static String[] titles() { return new String[]{L.t("Ana Sayfa", "Home"), L.t("Diziler", "Series"), L.t("Filmler", "Films"), L.t("Favoriler", "Favourites"), L.t("İzlenenler", "Watched"), L.t("Bağlantı", "Connect"), ""}; }
@@ -154,6 +158,7 @@ public class ReadyActivity extends Activity {
     protected void onCreate(Bundle state) {
         super.onCreate(state);
         LocalNet.ask(this);   // Android 17, target 37: the phone's connections to the TV need it
+        getSharedPreferences("library", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(laterListener);
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::backAction);
@@ -596,6 +601,7 @@ public class ReadyActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        getSharedPreferences("library", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(laterListener);
         grabber.cancel();
         io.shutdownNow();
         super.onDestroy();
@@ -778,6 +784,19 @@ public class ReadyActivity extends Activity {
             if (e.done) done.add(e);
             else if (newest && stillCurrent(e)) cont.add(e);
         }
+        // saved on the phone for later: until it is played (then it is in the history and leaves this list)
+        List<Entry> later = new ArrayList<>();
+        for (JSONObject o : Library.later(this)) {
+            String pg = o.optString("page");
+            if (latestByPage.containsKey(pg)) { Library.removeLater(this, pg); continue; }
+            Entry e = new Entry();
+            e.kind = LATER;
+            e.page = pg;
+            e.title = o.optString("title");
+            if (e.title.isEmpty()) e.title = Library.host(pg);
+            e.name = Library.parse(e.title);
+            later.add(e);
+        }
         for (JSONObject f : Library.favorites(this)) {
             Entry e = new Entry();
             e.kind = FAV;
@@ -818,6 +837,7 @@ public class ReadyActivity extends Activity {
                         Integer r = watchRank.get(rk != null ? rk : x.page);
                         return r == null ? Integer.MAX_VALUE : r;
                     }));
+                    addRail(L.t("Telefondan gelenler", "Sent from your phone"), later);
                     addRail(L.t("Dizilerim", "My series"), seriesEntries());
                     addRail(L.t("Favoriler", "Favourites"), favs);
                     addRail(L.t("Bilgisayarım", "My computer"), pcEntries);
@@ -1177,6 +1197,7 @@ public class ReadyActivity extends Activity {
         }
         if (e.kind.equals(NEXT)) return badge(L.t("YENİ BÖLÜM", "NEW EPISODE"), Ui.RED);
         if (e.done) return badge(L.t("İZLENDİ ✓", "WATCHED ✓"), Ui.GREEN);
+        if (e.kind.equals(LATER)) return badge(L.t("SONRA İZLE", "WATCH LATER"), Ui.INK_DIM);
         if (e.dur <= 0) return badge(e.kind.equals(FAV) ? L.t("♡ FAVORİ", "♡ FAVOURITE") : Library.host(e.page).toUpperCase(java.util.Locale.ROOT), Ui.INK_DIM);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -1209,7 +1230,7 @@ public class ReadyActivity extends Activity {
         heroEntry = e;
         boolean series = e.kind.equals(SERIES), next = e.kind.equals(NEXT);
         boolean partial = !series && !e.done && e.dur > 0 && e.pos > 0 && !next;
-        eyebrow.setText(series ? L.t("DİZİ", "SERIES") : next ? L.t("SIRADAKİ BÖLÜM", "NEXT EPISODE") : e.kind.equals(FAV) ? L.t("FAVORİ", "FAVOURITE") : e.done ? L.t("İZLENDİ", "WATCHED") : L.t("İZLEMEYE DEVAM ET", "CONTINUE WATCHING"));
+        eyebrow.setText(series ? L.t("DİZİ", "SERIES") : next ? L.t("SIRADAKİ BÖLÜM", "NEXT EPISODE") : e.kind.equals(FAV) ? L.t("FAVORİ", "FAVOURITE") : e.kind.equals(LATER) ? L.t("TELEFONDAN · SONRA İZLE", "FROM YOUR PHONE · WATCH LATER") : e.done ? L.t("İZLENDİ", "WATCHED") : L.t("İZLEMEYE DEVAM ET", "CONTINUE WATCHING"));
         eyebrow.setTextColor(e.done && !next ? Ui.GREEN : Ui.RED);
         infoTitle.setText(e.name.show);
         infoEpisode.setText(e.name.episode);
@@ -1246,7 +1267,7 @@ public class ReadyActivity extends Activity {
         btnFav.setText(Library.isFavorite(this, e.page) ? L.t("✓   Favorilerde", "✓   In favourites") : L.t("♡   Favori", "♡   Favourite"));
         btnWatched.setVisibility(!series && (next || (!e.done && e.history != null)) ? View.VISIBLE : View.GONE);
         btnMatch.setVisibility(!series && Tmdb.enabled(this) && filmOf(e) != null ? View.VISIBLE : View.GONE);
-        btnRemove.setVisibility(!series && e.history != null && !next && !e.kind.equals(FAV) ? View.VISIBLE : View.GONE);
+        btnRemove.setVisibility(!series && (e.kind.equals(LATER) || (e.history != null && !next && !e.kind.equals(FAV))) ? View.VISIBLE : View.GONE);
         buttons.setVisibility(View.VISIBLE);
 
         Bitmap b = Library.art(this, e.page, 400);
@@ -1296,6 +1317,13 @@ public class ReadyActivity extends Activity {
 
     private void removeHero() {
         Entry e = heroEntry;
+        if (e != null && e.kind.equals(LATER)) {   // taken off the phone's list
+            Library.removeLater(this, e.page);
+            focusedId = null;
+            rebuild();
+            focusContent();
+            return;
+        }
         if (e == null || e.key == null) return;
         History.removeItem(this, e.key);
         focusedId = null;
@@ -1312,6 +1340,7 @@ public class ReadyActivity extends Activity {
                 @Override public void ready(Intent player) {
                     if (seq != loadSeq) return;
                     hideLoading();
+                    if (LATER.equals(e.kind)) Library.removeLater(ReadyActivity.this, e.page);   // it plays now: the catalog and history take over
                     internalLaunch = !fromOutside;
                     fromOutside = false;
                     startActivity(player.putExtra("fromStart", fromStart));

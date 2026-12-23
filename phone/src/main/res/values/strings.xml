@@ -117,6 +117,8 @@
     <string name="unreachable_body">Couldn’t reach your TV. %1$s TV closes when you leave it so it doesn’t use memory. Open %1$s TV on your TV and try again.\n\nIf it’s open, make sure your TV and phone are on the same Wi‑Fi.</string>
     <string name="appclosed_body">Your TV is in another app right now. Open %1$s TV on your TV and tap “Play on TV” again.\n\nTip: if you allow “Open casts over other apps” on the TV, you won’t need this step.</string>
     <string name="cast_ok">Playing on TV</string>
+    <string name="later_ok">Saved on the TV: open it from Home, under “Sent from your phone”</string>
+    <string name="later_no_page">Open a page with a video first</string>
     <string name="send_failed">Couldn’t send: %1$s</string>
     <string name="tv_unreachable_short">Couldn’t reach your TV</string>
     <string name="auto_quality">Auto (based on connection speed)</string>

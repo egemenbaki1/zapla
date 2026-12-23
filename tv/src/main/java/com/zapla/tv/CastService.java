@@ -232,6 +232,7 @@ public class CastService extends Service {
             else if (path.startsWith("/status")) res = PlayerActivity.status();
             else if (path.startsWith("/tracks")) res = PlayerActivity.tracks();
             else if (path.startsWith("/play") && method.equals("POST")) { Watching.touch(); PlayerActivity.sentAt = android.os.SystemClock.elapsedRealtime(); PlayerActivity.firstFrameMs = -1; res = play(new JSONObject(bodyStr)); }
+            else if (path.startsWith("/later") && method.equals("POST")) res = later(new JSONObject(bodyStr));
             else if (path.startsWith("/sendstatus")) res = sendState;
             else if (path.startsWith("/send") && method.equals("POST")) { Watching.touch(); res = send(new JSONObject(bodyStr)); }
             else if (path.startsWith("/youtube") && method.equals("POST")) res = youtube(new JSONObject(bodyStr));
@@ -556,6 +557,19 @@ public class CastService extends Service {
      *  - Dizi bölümü sayfası: sitedeki tüm sezon ve bölümler çıkarılır, TV'de dizi ekranı açılır (play=true ise bölüm hemen oynar).
      *  - Diğer sayfalar (film vb.): TV sayfayı kendisi açıp videoyu yakalar ve oynatır.
      */
+    /** "Watch later on TV": the phone saves a page; the TV lists it on Home and plays it from the page when chosen. */
+    private JSONObject later(JSONObject req) throws Exception {
+        String page = req.optString("page", "").trim();
+        if (!page.matches("(?i)^https?://[^\\s]+$") || page.length() > 2000)
+            return new JSONObject().put("ok", false).put("error", "page");
+        String title = req.optString("title", "").trim();
+        if (title.length() > 300) title = title.substring(0, 300);
+        Library.addLater(this, page, title);
+        final String shown = title.isEmpty() ? Library.host(page) : title;
+        main.post(() -> android.widget.Toast.makeText(this, L.t("Sonra izle: ", "Watch later: ") + shown, android.widget.Toast.LENGTH_SHORT).show());
+        return new JSONObject().put("ok", true);
+    }
+
     private JSONObject send(JSONObject req) throws Exception {
         String url = req.optString("url", "").trim();
         if (!url.matches("(?i)^https?://[^\\s]+$") || url.length() > 2000)

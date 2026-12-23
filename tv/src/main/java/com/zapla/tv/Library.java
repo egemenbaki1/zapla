@@ -252,6 +252,43 @@ final class Library {
         return !had;
     }
 
+    // ------------------------------------------------------------------ sonra izle (telefondan)
+    static final int LATER_MAX = 40;
+
+    /** Pages the phone saved for later ("Watch later on TV"), newest first; played ones leave the list. */
+    static List<JSONObject> later(Context c) {
+        List<JSONObject> out = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(prefs(c).getString("later", "[]"));
+            for (int i = 0; i < a.length(); i++) out.add(a.getJSONObject(i));
+        } catch (Exception ignored) { }
+        return out;
+    }
+
+    static synchronized void addLater(Context c, String page, String title) {
+        saveLater(c, withLater(later(c), page, title, System.currentTimeMillis()));
+    }
+
+    static synchronized void removeLater(Context c, String page) {
+        List<JSONObject> l = later(c);
+        if (l.removeIf(o -> page.equals(o.optString("page")))) saveLater(c, l);
+    }
+
+    /** The list with {@code page} on top (a page sent twice moves up, it is not listed twice), at most {@link #LATER_MAX}. */
+    static List<JSONObject> withLater(List<JSONObject> l, String page, String title, long now) {
+        List<JSONObject> out = new ArrayList<>(l);
+        out.removeIf(o -> page.equals(o.optString("page")));
+        try { out.add(0, new JSONObject().put("page", page).put("title", title == null ? "" : title).put("time", now)); } catch (Exception ignored) { }
+        while (out.size() > LATER_MAX) out.remove(out.size() - 1);
+        return out;
+    }
+
+    private static void saveLater(Context c, List<JSONObject> l) {
+        JSONArray a = new JSONArray();
+        for (JSONObject o : l) a.put(o);
+        prefs(c).edit().putString("later", a.toString()).apply();
+    }
+
     // ------------------------------------------------------------------ kapak görselleri
     private static File artDir(Context c) {
         File d = new File(c.getFilesDir(), "art");

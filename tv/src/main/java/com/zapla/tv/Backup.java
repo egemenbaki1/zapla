@@ -31,6 +31,7 @@ final class Backup {
     static {
         LISTS.put("history/items", "key");
         LISTS.put("library/favs", "page");
+        LISTS.put("library/later", "page");
     }
 
     private Backup() { }
