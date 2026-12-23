@@ -326,6 +326,9 @@ public class PlayerActivity extends Activity {
 
     private int loadToken = 0;
 
+    /** When the phone's /play arrived, and how long until the first picture (scripts/olc.sh; -1 = not yet). */
+    static volatile long sentAt = 0, firstFrameMs = -1;
+
     private void start(String url, DefaultHttpDataSource.Factory http, Probe probe, String hint,
                        java.util.List<MediaItem.SubtitleConfiguration> subs, java.util.List<String[]> audios) {
         android.util.Log.i("Zapla", "oynat: " + url + " | " + probe);
@@ -413,6 +416,11 @@ public class PlayerActivity extends Activity {
                 if (tracksPicked) { tracksPicked = false; rememberTracks(tracks); }
             }
             @Override public void onVideoSizeChanged(androidx.media3.common.VideoSize vs) { updateQualityBadge(vs.width, vs.height); }
+            @Override public void onRenderedFirstFrame() {
+                if (sentAt <= 0 || firstFrameMs >= 0) return;
+                firstFrameMs = android.os.SystemClock.elapsedRealtime() - sentAt;
+                android.util.Log.i("Zapla", "ilk kare: " + firstFrameMs + " ms (gönderimden)");
+            }
         });
 
         MediaItem.Builder item = new MediaItem.Builder()
@@ -895,6 +903,7 @@ public class PlayerActivity extends Activity {
                 o.put("sleepMin", sleepAt > 0 ? Math.max(0, (sleepAt - System.currentTimeMillis()) / 60000) : 0);
                 o.put("subDelay", a.subDelaySec);
                 o.put("subLook", a.subLookNow());
+                if (firstFrameMs >= 0) o.put("firstFrameMs", firstFrameMs);
                 o.put("aspect", aspectNow);
             }
             // only while the player screen is open: a closed one's old error is not today's news
