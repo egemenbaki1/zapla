@@ -2,6 +2,7 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- Ready for Android 17's local network permission. Both apps declare ACCESS_LOCAL_NETWORK and ask for it when they target API 37 on an Android 17 device (the phone before it looks for the TV, the TV when it opens); below target 37 the system still grants it with internet access, so nothing changes today.
 - Fix the match for films too. A film's card on Home and in Films shows its TMDB match ("TMDB: Silent Harbour (2023) · chosen by you") and has a "Fix the match" button with the same list as series; the Films rails move the film to its right genre at once. Films that belong to two genres no longer leave an empty heading in the second one.
 - One "Continue watching" row on Home, as Infuse and Netflix do it: each series has one card, the half-watched episode or, once that is finished, the next one; films and other videos sit among them by when you last watched. The separate "Next episodes" row is gone from Home (the Series section keeps it).
 - Fix the match. A series page now says which TMDB entry it was matched to ("TMDB: Night Train (2024)"), and "Fix the match" lists TMDB's first answers with year and a line of summary, plus "Search another name…" and "None of these". The choice holds for the whole series (genres, where it streams) and is marked "chosen by you"; automatic matching never overwrites it. Shown only when TMDB is on.

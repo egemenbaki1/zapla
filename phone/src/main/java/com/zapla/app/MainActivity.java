@@ -137,8 +137,15 @@ public class MainActivity extends Activity implements Tv.Listener {
     }
 
     @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        if (code == LocalNet.REQUEST && results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) tv.start();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        LocalNet.ask(this);   // Android 17, target 37: without it the TV can't be found or reached
         tv.start();
         onTvChanged(tv.name, tv.host);
         if (web != null) web.onResume();
