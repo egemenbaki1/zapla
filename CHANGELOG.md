@@ -2,6 +2,13 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- Better sorting of sent titles into series and films. A fourth blind set of 90 titles scored 86.7% before the fix and 100% after; the other four sets stay at 100%. Now understood:
+  - anime release titles ("[Group] Name - 05 (1080p)");
+  - "S2 B48", "S2 Ep12" and "Name - E03";
+  - `/season/4/episode/8` addresses;
+  - generic titles such as "Player", which now take the name from the address.
+
+  Live streams numbered like episodes stay out of the series list.
 - A Google Play build (`:tv:bundleStore`, `:phone:bundleStore`) without the ADB paths that Play's device-abuse policy rejects.
   - On the TV, remote keys go only through the TV's own remote service: `/key` answers `noadb` and the phone asks to pair the remote. Volume still works.
   - Typing goes only through the accessibility helper (`/text` answers `helper` otherwise).

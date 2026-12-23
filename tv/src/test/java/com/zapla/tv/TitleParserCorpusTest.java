@@ -29,6 +29,9 @@ public class TitleParserCorpusTest {
     /** Third blind set (23 Dec 2026): new formats (SxxExx, 1x05, English season words, URLs only, emoji, channels). */
     @Test public void blind3() throws Exception { measure("basliklar-kor3.tsv"); }
 
+    /** Fourth blind set (23 Dec 2026): no-space Turkish, season-less episodes, anime releases, [year], URL paths. */
+    @Test public void blind4() throws Exception { measure("basliklar-kor4.tsv"); }
+
     private void measure(String file) throws Exception {
         InputStream in = getClass().getClassLoader().getResourceAsStream(file);
         assertTrue(file + " missing", in != null);

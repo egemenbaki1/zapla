@@ -74,6 +74,7 @@ final class TitleParser {
     /** Season and episode in a title, most specific first. Group 1 = season, group 2 = episode. */
     private static final Pattern[] SEASON_EPISODE = {
             compile("\\bS(\\d{1,2})\\s*[._-]?\\s*E(\\d{1,3})\\b", CI),
+            compile("\\bS(\\d{1,2})\\s*[._-]?\\s*(?:Ep\\.?\\s*|B)(\\d{1,4})\\b", CI),   // "S2 Ep12", Turkish "S2 B48" (sezon, bölüm)
             compile("\\b(\\d{1,2})\\s*\\.?\\s*Sezon\\s*[,:–-]?\\s*(\\d{1,4})\\s*\\.?\\s*B[öo]l[üu]m", CI),
             compile("\\bSezon\\s*(\\d{1,2})\\s*[,:–-]?\\s*B[öo]l[üu]m\\s*(\\d{1,4})", CI),
             compile("\\bSeason\\s*(\\d{1,2})\\s*[,:–-]?\\s*(?:Episode|Ep\\.?)\\s*(\\d{1,4})", CI),
@@ -85,6 +86,7 @@ final class TitleParser {
             compile("\\b(\\d{1,4})\\s*\\.\\s*B[öo]l[üu]m", CI),
             compile("\\bB[öo]l[üu]m\\s*(\\d{1,4})\\b", CI),
             compile("\\b(?:Episode|Ep\\.?)\\s*(\\d{1,4})\\b", CI),
+            compile("\\s[-–]\\s+E(\\d{1,3})\\b", CI),   // "Blue Eye Samurai - E03"
     };
     /** The same in addresses: /dizi-adi-2-sezon-5-bolum, /show/season-2/episode-5, /show-s02e05. */
     private static final Pattern[] URL_SEASON_EPISODE = {
@@ -92,7 +94,7 @@ final class TitleParser {
             compile("[/-](\\d{1,2})-sezon-(\\d{1,4})-bolum", CI),
             compile("sezon-(\\d{1,2})-bolum-(\\d{1,4})", CI),
             compile("sezon-(\\d{1,2})/bolum-(\\d{1,4})", CI),
-            compile("season-(\\d{1,2})[/-]episode-(\\d{1,4})", CI),
+            compile("season[-/](\\d{1,2})[/-]episode[-/](\\d{1,4})", CI),   // season-2/episode-5, /season/4/episode/8
             compile("-s(\\d{1,2})e(\\d{1,3})\\b", CI),
     };
     private static final Pattern URL_EPISODE = compile("[/-](\\d{1,4})-bolum\\b", CI);
@@ -124,6 +126,8 @@ final class TitleParser {
                     + "dünya\\s*kupası|world\\s*cup|lig\\w*|league|podcast|röportaj|interview|festival\\w*|ödül\\w*|awards?)\\b", CI);
     /** Anime release: "[Group] Name - 47 (1080p) [ABCD].mkv" → Name, episode 47. */
     private static final Pattern DASH_EPISODE = compile("^(.+?)\\s+-\\s+(\\d{1,4})(?:v\\d)?$");
+    /** A live stream, even one numbered like an episode: "Minecraft Survival Bölüm 5 Canlı Yayın". */
+    private static final Pattern LIVE = compile("\\b(canl[ıi]\\s+yay[ıi]n\\w*|live\\s*stream\\w*)\\b", CI);
     private static final Pattern VIDEO_EXT = compile("\\.(mkv|mp4|m4v|avi|webm|mov|ts|m3u8|flv|wmv)$", CI);
     private static final Pattern RESOLUTION = compile("\\b(2160p|1080p|720p|480p|4k|uhd)\\b", CI);
     /** A film section in the address: /film/, /filmler/, /movies/. */
@@ -169,7 +173,7 @@ final class TitleParser {
     private static final Pattern ACRONYM = compile("(?:^|\\s)(?:\\p{Lu}\\.){2,}\\p{Lu}?\\.?(?:\\s|$)");
 
     /** Words that only say "this is the channel's page", e.g. "Kanal D canlı", "Show TV izle". */
-    private static final Pattern GENERIC = compile("\\b(canl[ıi]|yay[ıi]n[ıi]?|izle|live|stream|ana\\s*sayfa|full|hd|tv)\\b", CI);
+    private static final Pattern GENERIC = compile("\\b(canl[ıi]|yay[ıi]n[ıi]?|izle|live|stream|ana\\s*sayfa|full|hd|tv|watch|player|oynat[ıi]c[ıi])\\b", CI);
 
     /** A title that names only the channel or the site: the address's slug says more. */
     private static boolean generic(String t, String host) {
@@ -221,7 +225,7 @@ final class TitleParser {
             t = RELEASE_TAGS.matcher(t).replaceAll(" ").replaceAll("\\s+", " ").trim();
         }
 
-        if (TRAILER.matcher(t).find() || ABOUT.matcher(t).find() || MUSIC.matcher(t).find()) {
+        if (TRAILER.matcher(t).find() || ABOUT.matcher(t).find() || MUSIC.matcher(t).find() || LIVE.matcher(t).find()) {
             p.show = clean(t);
             return p;
         }
@@ -245,11 +249,13 @@ final class TitleParser {
                 return series(p, t, m.start(), urlSeason(page), num(m.group(1)));
             }
         }
-        if (file) {
+        // anime releases come as files, or as titles that keep the group tag or the resolution
+        boolean release = file || t.startsWith("[") || RESOLUTION.matcher(t).find();
+        if (release) {
             String a = t.replaceAll("^\\s*\\[[^\\]]*\\]\\s*", "")
                     .replaceAll("[\\[(](?!(?:19|20)\\d\\d[\\])])[^\\])]*[\\])]", " ").replaceAll("\\s+", " ").trim();
             Matcher d = DASH_EPISODE.matcher(a);
-            if (d.find()) {
+            if (d.find() && !d.group(2).matches("(19|20)\\d\\d")) {   // "Name - 2019" is a year, not episode 2019
                 String name = d.group(1);
                 int season = -1;
                 Matcher sn = compile("\\s+S(\\d{1,2})$", CI).matcher(name);
