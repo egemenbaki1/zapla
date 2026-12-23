@@ -236,7 +236,12 @@ public class VlcActivity extends Activity {
 
     private void onEvent(MediaPlayer.Event e) {
         switch (e.type) {
+            case MediaPlayer.Event.Paused:
+            case MediaPlayer.Event.Stopped:
+                getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);   // paused: the TV may sleep
+                break;
             case MediaPlayer.Event.Playing:
+                getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 spinner.setVisibility(View.GONE);
                 message.setVisibility(View.GONE);
                 break;
@@ -261,6 +266,7 @@ public class VlcActivity extends Activity {
 
     /** VLC gives no reason; the first player's does. Both failed, so a format problem stays one. */
     private void failed() {
+        getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         spinner.setVisibility(View.GONE);
         Why.Kind k = whyCode > 0 ? Why.classify(whyCode, 0, host) : Why.Kind.BROKEN;
         if (k == Why.Kind.OTHER) k = Why.Kind.BROKEN;

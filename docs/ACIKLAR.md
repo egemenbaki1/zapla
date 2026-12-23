@@ -19,7 +19,7 @@
 | # | Öncelik | Açık | Bugün | Ne yapılacak |
 |---|---|---|---|---|
 | 1 | P0 | **Kumanda ve TV'ye kurulum USB hata ayıklama istiyor.** Sıradan kullanıcı bu adımı yapmaz. | ADB zorunlu. | Kurulum Play'den yapılacak (ADB'ye gerek kalmaz). Kumanda için Android TV Remote v2 protokolü kullanılacak; Google TV uygulamasının yolu bu, bir kez kodla eşleşiyor. ADB yalnızca "İleri" seçeneği olacak. |
-| 2 | P0 | **"Hâlâ izliyor musunuz?" koruması.** Uyuyan kullanıcıda bölümler sabaha kadar akmamalı (Plex: 2 saat). | Yok. | Etkileşimsiz 3 bölümden ya da 2 saatten sonra sıradaki bölümde sor. Cevap gelmezse dur. |
+| 2 | P0 | **"Hâlâ izliyor musunuz?" koruması.** Uyuyan kullanıcıda bölümler sabaha kadar akmamalı (Plex: 2 saat). | **Yapıldı:** `Watching` (3 otomatik bölüm ya da 2 saat etkileşimsiz → sor; 10 dk yanıt yoksa oynatıcı kapanır). Ekran yalnızca oynarken açık tutuluyor (duraklat/bitti/hata/soru → TV uyuyabilir). | Etkileşimsiz 3 bölümden ya da 2 saatten sonra sıradaki bölümde sor. Cevap gelmezse dur. |
 | 3 | P0 | **Mağaza sürümünde indirme yok.** Google, Web Video Caster'a Aralık 2026'da indirmeyi kısıtlattı. | Telefonda web videosu indirme yok (doğrulanacak). | Mağaza sürümü denetimi. |
 | 4 | P0 | **Ölçüm:** gönderimden ilk kareye süre, 2 saatlik oturum, kopma sonrası toparlanma. | Ölçülmedi. | `scripts/olc.sh` + `docs/OLCUM.md`. |
 | 5 | P1 | **Eşleşmeyi düzelt.** TMDB yanlış afiş bulursa ilk 5 aday ve arama kutusu; seçim bütün diziye uygulanır. | Yok. | Dizi sayfasına "Eşleşmeyi düzelt". |

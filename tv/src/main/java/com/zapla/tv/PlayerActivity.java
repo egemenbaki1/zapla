@@ -131,7 +131,7 @@ public class PlayerActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);   // until the player says otherwise (awake())
         if (Ui.serifMedium == null) Ui.init(this, Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels));
 
         FrameLayout root = new FrameLayout(this);
@@ -381,6 +381,11 @@ public class PlayerActivity extends Activity {
                 .build());
         final boolean[] retried = {false};
         player.addListener(new Player.Listener() {
+            @Override public void onEvents(Player p, Player.Events events) {
+                if (events.containsAny(Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_PLAYER_ERROR))
+                    awake(Watching.keepAwake(p.getPlayWhenReady(), p.getPlayerError() == null
+                            && (p.getPlaybackState() == Player.STATE_READY || p.getPlaybackState() == Player.STATE_BUFFERING)));
+            }
             @Override public void onPlayerError(PlaybackException error) {
                 // Dosya sanıp açamadıysak bir kez de HLS olarak dene
                 if (!retried[0] && finalMime == null && error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED) {
@@ -566,7 +571,13 @@ public class PlayerActivity extends Activity {
     private LinearLayout nextCard;
     private TextView nextShow, nextEp, nextCount;
     private volatile String nextPage, nextTitle;
-    private long endedAt;
+    private long endedAt, askingSince;
+
+    /** Screen stays on only while something plays (Watching.keepAwake). */
+    private void awake(boolean on) {
+        if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
 
     private void buildNextCard(FrameLayout root) {
         nextCard = new LinearLayout(this);
@@ -652,8 +663,11 @@ public class PlayerActivity extends Activity {
                 nextCard.setTranslationY(Ui.px(30));
                 nextCard.animate().alpha(1f).translationY(0).setDuration(300).start();
             } else if (!show) nextCard.setVisibility(View.GONE);
+            if (!(ended && Watching.shouldAsk())) askingSince = 0;
             if (ended && Watching.shouldAsk()) {
                 // nobody has pressed anything for a long while: wait for an answer, start nothing
+                if (askingSince == 0) askingSince = System.currentTimeMillis();
+                if (Watching.shouldGiveUp(System.currentTimeMillis() - askingSince)) { saveHistory(); finish(); return; }
                 nextCount.setText(L.t("Hâlâ izliyor musunuz?  OK: devam · Geri: çık", "Still watching?  OK: go on · Back: exit"));
             } else if (ended) {
                 long left = 10 - (System.currentTimeMillis() - endedAt) / 1000;
@@ -830,7 +844,7 @@ public class PlayerActivity extends Activity {
                 synchronized (lock) { if (!done[0]) lock.wait(1000); }
                 o.put("position", v[0] / 1000.0);
                 o.put("duration", v[1] / 1000.0);
-                o.put("playing", playing[0]);
+                o.put("playing", playing[0] && v[2] != Player.STATE_ENDED);   // an ended video is not playing
                 o.put("buffering", v[2] == Player.STATE_BUFFERING);
                 o.put("title", a.titleText);
                 o.put("audio", audioInfo);

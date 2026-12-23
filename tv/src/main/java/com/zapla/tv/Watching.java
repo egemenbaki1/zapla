@@ -36,4 +36,15 @@ final class Watching {
     static boolean shouldAsk(int autoInARow, long idleMs) {
         return autoInARow >= MAX_AUTO || idleMs >= MAX_IDLE_MS;
     }
+
+    /** Unanswered this long, the player closes: the decoder is freed and the TV can go to sleep. */
+    static final long GIVE_UP_MS = 10 * 60_000L;
+
+    static boolean shouldGiveUp(long askingForMs) { return askingForMs >= GIVE_UP_MS; }
+
+    /**
+     * Keep the screen on only while a video plays or loads to play (like Netflix and YouTube). Paused, ended,
+     * failed or waiting for "Still watching?", the TV's own screensaver and sleep timer work again.
+     */
+    static boolean keepAwake(boolean playWhenReady, boolean loadingOrPlaying) { return playWhenReady && loadingOrPlaying; }
 }
