@@ -23,7 +23,7 @@
 | 3 | P0 | **Mağaza sürümünde indirme yok.** Google, Web Video Caster'a Aralık 2026'da indirmeyi kısıtlattı. | Telefonda web videosu indirme yok (doğrulanacak). | Mağaza sürümü denetimi. |
 | 4 | P0 | **Ölçüm:** gönderimden ilk kareye süre, 2 saatlik oturum, kopma sonrası toparlanma. | Ölçülmedi. | `scripts/olc.sh` + `docs/OLCUM.md`. |
 | 5 | P1 | **Eşleşmeyi düzelt.** TMDB yanlış afiş bulursa ilk 5 aday ve arama kutusu; seçim bütün diziye uygulanır. | Yok. | Dizi sayfasına "Eşleşmeyi düzelt". |
-| 6 | P1 | **"Neden oynamadı?"** HTTP durumu, DRM, desteklenmeyen kodek, eksik başlık, ağ yalıtımı. Düz dille. | **TV tarafı yapıldı:** `Why` sınıfı (10 tür, birim testli), oynatıcı ve ön denetim düz dille; yerel cihaz yanıt vermezse anında. | Kalan: aynı açıklamanın telefona bildirimi; VLC hata yolu (VLC kod vermiyor). |
+| 6 | P1 | **"Neden oynamadı?"** HTTP durumu, DRM, desteklenmeyen kodek, eksik başlık, ağ yalıtımı. Düz dille. | **TV tarafı yapıldı:** `Why` sınıfı (10 tür, birim testli), oynatıcı ve ön denetim düz dille; yerel cihaz yanıt vermezse anında. | **Telefon da gösteriyor** (/status `why`, `whyAdvice`). Kalan: VLC hata yolu (VLC kod vermiyor); telefon arayüzü gerçek telefonda görülecek. |
 | 7 | P1 | **Altyazı:** gömülü MKV izleri, siyah kutusuz kenarlıklı stil, zaman kaydırma, dizi başına dil hatırlama. | Sayfa altyazıları var. Stil ve zaman kaydırma denetlenecek. | Oynatıcı ayarları. |
 | 8 | P1 | **Ses izi tercihi dizi başına hatırlansın.** | Denetlenecek. | |
 | 9 | P1 | **İzlendi eşiği** (%90 ya da jenerik), **devam koşulu** (1 dakikadan fazla izlenmiş ve %95'ten az). | Denetlenecek. | |

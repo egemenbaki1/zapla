@@ -39,6 +39,8 @@ import java.util.Map;
 public class PlayerActivity extends Activity {
     private static PlayerActivity current;
     private static volatile String lastError = "";
+    /** The plain-words reason shown on the TV, for the phone's remote too (empty while nothing failed). */
+    private static volatile String whyTitle = "", whyAdvice = "";
 
     private ExoPlayer player;
     private PlayerView view;
@@ -233,6 +235,7 @@ public class PlayerActivity extends Activity {
         title.setText(titleText);
         message.setVisibility(View.GONE);
         lastError = "";
+        whyTitle = ""; whyAdvice = "";
 
         Map<String, String> headers = CastService.asMap(intent.getSerializableExtra("headers"));
         String ua = headers.remove("User-Agent");
@@ -501,6 +504,7 @@ public class PlayerActivity extends Activity {
     /** Title large and bold, the advice as it is, the technical code small and dim (for support). */
     private static CharSequence whyText(Why.Kind k, String code) {
         String t = Why.title(k), a = Why.advice(k);
+        whyTitle = t; whyAdvice = a;
         android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder(t).append("\n\n").append(a);
         b.setSpan(new android.text.style.RelativeSizeSpan(1.45f), 0, t.length(), 0);
         b.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, t.length(), 0);
@@ -834,7 +838,9 @@ public class PlayerActivity extends Activity {
                 o.put("subDelay", a.subDelaySec);
                 o.put("aspect", aspectNow);
             }
-            o.put("error", lastError);
+            // only while the player screen is open: a closed one's old error is not today's news
+            o.put("error", a != null ? lastError : "");
+            if (a != null && !lastError.isEmpty() && !whyTitle.isEmpty()) o.put("why", whyTitle).put("whyAdvice", whyAdvice);
         } catch (Exception ignored) { }
         return o;
     }

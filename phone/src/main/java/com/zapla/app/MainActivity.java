@@ -1350,6 +1350,15 @@ public class MainActivity extends Activity implements Tv.Listener {
             if (remoteBox.getVisibility() == View.VISIBLE) {
                 tv.status((res, err) -> {
                     if (res == null) return;
+                    String errNow = res.optString("error", ""), whyNow = res.optString("why", "");
+                    if (!res.optBoolean("active") && !errNow.isEmpty()) {   // the TV refused before playing: say why, not "ended"
+                        String adv = res.optString("whyAdvice", "");
+                        remoteTime.setText(whyNow.isEmpty() ? L.s(R.string.tv_failed) : whyNow + (adv.isEmpty() ? "" : "\n" + adv));
+                        remoteTag.setText(L.s(R.string.ended_tag));
+                        remoteTag.setBackground(round(Look.OFF, 7));
+                        castingActive = false;
+                        return;
+                    }
                     if (!res.optBoolean("active")) {
                         remoteTime.setText(L.s(R.string.playback_ended));
                         remoteTag.setText(L.s(R.string.ended_tag));
@@ -1372,7 +1381,8 @@ public class MainActivity extends Activity implements Tv.Listener {
                     long sl = res.optLong("sleepMin", 0);
                     setVal.setText(num(sp) + "×" + (sl > 0 ? L.s(R.string.sleep_status, (int) sl) : L.s(R.string.sleep_off)));
                     String err2 = res.optString("error", "");
-                    remoteTime.setText(!err2.isEmpty() ? L.s(R.string.tv_failed)
+                    String why = res.optString("why", ""), whyAdv = res.optString("whyAdvice", "");
+                    remoteTime.setText(!err2.isEmpty() ? (why.isEmpty() ? L.s(R.string.tv_failed) : why + (whyAdv.isEmpty() ? "" : "\n" + whyAdv))
                             : (q.isEmpty() ? "" : q)
                               + (res.optBoolean("buffering") ? (q.isEmpty() ? "" : "  ·  ") + L.s(R.string.loading) : "")
                               + ("yok".equals(au) ? L.s(R.string.no_audio_hint) : ""));
