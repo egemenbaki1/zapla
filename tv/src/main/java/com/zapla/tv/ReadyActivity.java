@@ -518,6 +518,11 @@ public class ReadyActivity extends Activity {
 
     /** Sedir'daki "İzlemeye devam et" kartı ya da oynatıcının "Sıradaki bölüm" isteği. */
     private void handleResume(Intent i) {
+        if (i != null && BuildConfig.DEBUG && i.getBooleanExtra("clipcheck", false)) {   // adb: focus clipping check
+            i.removeExtra("clipcheck");
+            ClipCheck.run(this, root);
+            return;
+        }
         // set the language from outside (tests, support): extra "lang" = "tr", "en" or "system"
         if (i != null && i.hasExtra("lang")) {
             String tag = i.getStringExtra("lang");
