@@ -1,0 +1,1 @@
+Telefondan gönderilen videoları oynatır, dizi ve film kataloğuna dönüştürür.

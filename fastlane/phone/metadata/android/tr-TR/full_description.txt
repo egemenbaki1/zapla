@@ -1,0 +1,21 @@
+Zapla, telefonda bulduğunuz videoyu evdeki Android TV ya da Google TV'de oynatır. TV'de "Zapla TV" uygulaması gerekir.
+
+BUL VE GÖNDER
+• Zapla'nın tarayıcısında açtığınız sayfadaki videoyu bulur; tek dokunuşla TV'ye gönderin.
+• Telefondaki video dosyalarını da gönderebilirsiniz.
+• Uzun basınca "Sonra izle": video TV'de sizi bekler.
+
+TV'Yİ TELEFONDAN YÖNETİN
+• Oynat, duraklat, ileri ve geri sar, altyazı ve ses izi seçin.
+• Kumanda: yön tuşları, geri, ana ekran ve ses.
+• TV'deki arama kutularına telefondan yazın (isteğe bağlı, TV'de izin verirseniz).
+
+KENDİLİĞİNDEN KATALOG
+• TV, gönderdiklerinizi dizi, sezon, bölüm ve film olarak düzenler, nerede kaldığınızı hatırlar.
+• Kitaplığınızı yedekleyip yeni TV'ye taşıyabilirsiniz.
+
+GİZLİLİK
+• Hesap yok, sunucu yok, reklam ve izleme yok.
+• Eşleşme ve kitaplık yalnızca sizin cihazlarınızda durur.
+
+Telefon ve TV aynı ev ağında olmalıdır. Zapla açık kaynaklıdır (GPL-3.0). Yalnızca izleme hakkınız olan içerikleri gönderin.

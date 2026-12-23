@@ -1,0 +1,24 @@
+Zapla TV plays the videos you send from the Zapla app on your phone, and remembers them.
+
+SEND, WATCH, CARRY ON
+• Send a video you found on your phone to the TV with one tap; the TV opens it even while another app is on.
+• Zapla remembers where you stopped. For a series, the next episode is ready.
+• "Watch later" picks from your phone wait on the TV in the "Sent from your phone" row.
+
+A CATALOG THAT SORTS ITSELF
+• What you send is sorted into series, seasons, episodes and films.
+• TMDB matching brings posters, genres and summaries. Fix a wrong match with the remote.
+• Series pages show where the show is streaming (JustWatch data).
+
+PLAYER
+• HLS, DASH, MP4 and MKV; SRT and VTT subtitles, and subtitles inside MKV files.
+• Audio and subtitle tracks, subtitle delay, size and position, playback speed, sleep timer.
+• Unfinished videos appear in Google TV's "Continue watching" row.
+
+PRIVACY
+• No account, no servers, no ads, no tracking.
+• Your library and watch history stay on your phone and your TV.
+
+Install the "Zapla" app from Google Play on your phone. Both devices must be on the same home network.
+
+Zapla is open source (GPL-3.0). Only send content you have the right to watch.
