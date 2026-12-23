@@ -108,7 +108,7 @@ public class PlayerActivity extends Activity {
         audioInfo = !hasAudio ? "yok" : audioOk ? "var" : "desteksiz " + audioMime;
         if (tracks.getGroups().isEmpty()) return;
         // Görüntü ya da ses biçimi bu oynatıcıda çözülemiyor: FFmpeg tabanlı yedek oynatıcıya geç
-        if ((hasVideo && !videoOk) || (hasAudio && !audioOk)) { switchToVlc("desteklenmeyen iz: " + log); return; }
+        if ((hasVideo && !videoOk) || (hasAudio && !audioOk)) { switchToVlc("desteklenmeyen iz: " + log, PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED); return; }
         if (!hasAudio) {
             // only an HLS variant list can be a picture-only stream with the sound elsewhere; a plain file simply has none
             boolean hls = MimeTypes.APPLICATION_M3U8.equals(player.getCurrentMediaItem() == null || player.getCurrentMediaItem().localConfiguration == null
@@ -488,12 +488,13 @@ public class PlayerActivity extends Activity {
     }
 
     /** Aynı videoyu (başlık, sayfa, başlıklar, ses/altyazı dosyaları ve konumla) VLC oynatıcıda açar. */
-    private void switchToVlc(String why) {
+    /** {@code code}: ExoPlayer's error, so VLC can explain it in plain words if it fails too. */
+    private void switchToVlc(String why, int code) {
         if (vlcTried || currentUrl == null || isFinishing()) return;
         vlcTried = true;
         android.util.Log.i("Zapla", "VLC'ye geçiliyor: " + why);
         long pos = player != null ? player.getCurrentPosition() : 0;
-        Intent i = new Intent(this, VlcActivity.class).putExtras(getIntent()).putExtra("url", currentUrl)
+        Intent i = new Intent(this, VlcActivity.class).putExtras(getIntent()).putExtra("url", currentUrl).putExtra("whyCode", code)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if (pos > 5000) i.putExtra("startMs", pos);
         if (player != null) { player.release(); player = null; view.setPlayer(null); }
@@ -502,7 +503,7 @@ public class PlayerActivity extends Activity {
     }
 
     /** Title large and bold, the advice as it is, the technical code small and dim (for support). */
-    private static CharSequence whyText(Why.Kind k, String code) {
+    static CharSequence whyText(Why.Kind k, String code) {
         String t = Why.title(k), a = Why.advice(k);
         whyTitle = t; whyAdvice = a;
         android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder(t).append("\n\n").append(a);
@@ -519,7 +520,7 @@ public class PlayerActivity extends Activity {
     }
 
     private void showError(PlaybackException e) {
-        if (vlcCanHelp(e) && !vlcTried) { switchToVlc(e.getErrorCodeName()); return; }
+        if (vlcCanHelp(e) && !vlcTried) { switchToVlc(e.getErrorCodeName(), e.errorCode); return; }
         String detail = e.getErrorCodeName();
         Throwable c = e.getCause();
         if (c != null && c.getMessage() != null) detail += "\n" + c.getMessage();
@@ -806,6 +807,7 @@ public class PlayerActivity extends Activity {
 
     // ------------------------------------------------------------------ uzaktan kumanda
     static JSONObject status() {
+        if (current == null && VlcActivity.live()) return VlcActivity.status();
         JSONObject o = new JSONObject();
         try {
             PlayerActivity a = current;
@@ -1068,7 +1070,7 @@ public class PlayerActivity extends Activity {
             return;
         }
         PlayerActivity a = current;
-        if (a == null) return;
+        if (a == null) { VlcActivity.control(action, value); return; }   // the video moved to VLC
         if (action.equals("stop")) { a.finish(); return; }   // video yüklenmemiş olsa da (hata ekranı) kapat
         if (a.player == null) return;
         ExoPlayer p = a.player;

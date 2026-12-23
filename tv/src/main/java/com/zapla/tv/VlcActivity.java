@@ -43,6 +43,54 @@ public class VlcActivity extends Activity {
     private JSONObject historyExtras;
     private long startMs, resumeMs = -1;
     private boolean resumeChecked, ended;
+    private int whyCode;
+    private String host;
+
+    /** The open VLC screen, for the phone's remote (status and controls), like PlayerActivity.current. */
+    private static volatile VlcActivity current;
+    private static volatile String vlcError = "", whyTitle = "", whyAdvice = "";
+
+    static boolean live() { return current != null; }
+
+    /** The same fields as PlayerActivity.status(), so the phone needs no change. */
+    static JSONObject status() {
+        JSONObject o = new JSONObject();
+        try {
+            VlcActivity a = current;
+            MediaPlayer p = a == null ? null : a.mp;
+            o.put("active", p != null && vlcError.isEmpty());
+            if (p != null && vlcError.isEmpty()) {
+                o.put("position", Math.max(0, p.getTime()) / 1000.0);
+                o.put("duration", Math.max(0, p.getLength()) / 1000.0);
+                o.put("playing", p.isPlaying());
+                o.put("buffering", a.spinner != null && a.spinner.getVisibility() == View.VISIBLE);
+                o.put("title", a.titleText);
+                o.put("quality", "VLC");
+                o.put("speed", p.getRate());
+            }
+            o.put("error", a != null ? vlcError : "");
+            if (a != null && !vlcError.isEmpty()) o.put("why", whyTitle).put("whyAdvice", whyAdvice);
+        } catch (Exception ignored) { }
+        return o;
+    }
+
+    /** Remote actions; runs on the main thread (CastService posts it there). */
+    static void control(String action, double value) {
+        VlcActivity a = current;
+        if (a == null) return;
+        if (action.equals("stop")) { a.finish(); return; }
+        MediaPlayer p = a.mp;
+        if (p == null) return;
+        switch (action) {
+            case "toggle": if (p.isPlaying()) p.pause(); else p.play(); break;
+            case "play": p.play(); break;
+            case "pause": p.pause(); break;
+            case "seek": if (!Double.isNaN(value) && value >= 0) p.setTime((long) (value * 1000)); break;
+            case "seekby": p.setTime(Math.max(0, p.getTime() + (long) (value * 1000))); break;
+            default: return;
+        }
+        a.showControls();
+    }
 
     @Override
     protected void attachBaseContext(android.content.Context base) {
@@ -59,6 +107,10 @@ public class VlcActivity extends Activity {
         Intent in = getIntent();
         String url = in.getStringExtra("url");
         if (url == null) { finish(); return; }
+        current = this;
+        vlcError = ""; whyTitle = ""; whyAdvice = "";
+        whyCode = in.getIntExtra("whyCode", 0);
+        host = Uri.parse(url).getHost();
         titleText = in.getStringExtra("title");
         if (titleText == null || titleText.isEmpty()) titleText = Uri.parse(url).getHost();
         startMs = in.getLongExtra("startMs", 0);
@@ -195,17 +247,28 @@ public class VlcActivity extends Activity {
                 maybeResume();
                 break;
             case MediaPlayer.Event.EndReached:
+                // VLC "ends" a file it could not read at all; that is a failure, not the end of a film
+                if (mp != null && mp.getLength() <= 0 && mp.getTime() <= 0) { failed(); break; }
                 ended = true;
                 saveHistory();
                 finish();
                 break;
             case MediaPlayer.Event.EncounteredError:
-                spinner.setVisibility(View.GONE);
-                message.setText(L.t("Bu video oynatılamadı.\n\nSite videoyu TV'ye vermiyor olabilir; telefonda başka bir kaynak seçip tekrar gönderin.", "Couldn't play this video.\n\nThe site may not be giving it to the TV; pick another source on your phone and send it again."));
-                message.setVisibility(View.VISIBLE);
-                showControls();
+                failed();
                 break;
         }
+    }
+
+    /** VLC gives no reason; the first player's does. Both failed, so a format problem stays one. */
+    private void failed() {
+        spinner.setVisibility(View.GONE);
+        Why.Kind k = whyCode > 0 ? Why.classify(whyCode, 0, host) : Why.Kind.BROKEN;
+        if (k == Why.Kind.OTHER) k = Why.Kind.BROKEN;
+        whyTitle = Why.title(k); whyAdvice = Why.advice(k);
+        vlcError = "VLC · " + (whyCode > 0 ? androidx.media3.common.PlaybackException.getErrorCodeName(whyCode) : "EncounteredError");
+        message.setText(PlayerActivity.whyText(k, vlcError));
+        message.setVisibility(View.VISIBLE);
+        showControls();
     }
 
     /** Daha önce yarım bırakıldıysa kaldığı yerin 10 sn öncesinden devam (süre bilinince). */
@@ -297,6 +360,7 @@ public class VlcActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (current == this) current = null;
         release();
         super.onDestroy();
     }
