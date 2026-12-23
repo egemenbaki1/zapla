@@ -34,5 +34,8 @@ android {
         release {
             signingConfig v('storeFile', 'SEDIR_STORE_FILE') ? signingConfigs.upload : signingConfigs.debug
         }
+        store {   // Google Play build: the same upload key; Play App Signing re-signs it
+            signingConfig v('storeFile', 'SEDIR_STORE_FILE') ? signingConfigs.upload : signingConfigs.debug
+        }
     }
 }

@@ -15,13 +15,23 @@ android {
         targetSdk 36
         versionCode rootProject.ext.zaplaVersionCode
         versionName rootProject.ext.zaplaVersionName
+        // ADB path: installing Zapla TV on the TV over network ADB. Play's device-abuse policy rejects it, so the "store" build leaves it out.
+        buildConfigField 'boolean', 'ADB_TOOLS', 'true'
     }
+
+    buildFeatures { buildConfig true }
 
     buildTypes {
         release {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        // Google Play build: release without the ADB path. ./gradlew :phone:bundleStore
+        store {
+            initWith release
+            matchingFallbacks = ['release']
+            buildConfigField 'boolean', 'ADB_TOOLS', 'false'
         }
     }
 

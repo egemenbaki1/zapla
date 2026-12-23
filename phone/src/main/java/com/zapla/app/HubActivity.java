@@ -363,6 +363,10 @@ public class HubActivity extends Activity implements Tv.Listener {
         try {
             tv.post("/key", new JSONObject().put("key", name), (r, e) -> {
                 if (e != null && System.currentTimeMillis() - lastKeyWarning > 3000) { lastKeyWarning = System.currentTimeMillis(); fail(e); }
+                else if (r != null && "noadb".equals(r.optString("error")) && System.currentTimeMillis() - lastKeyWarning > 5000) {
+                    lastKeyWarning = System.currentTimeMillis();   // a Play build of Zapla TV: keys go through the TV's own remote service
+                    toast(t("Ayarlar › Kumanda'dan kumandayı eşleştirin", "Pair the remote in Settings › Remote"));
+                }
                 else if (r != null && !r.optString("error").isEmpty() && System.currentTimeMillis() - lastKeyWarning > 5000) {
                     lastKeyWarning = System.currentTimeMillis();
                     toast(t("TV'de hata ayıklama iznini onaylayın", "Accept the debugging prompt on the TV"));
@@ -460,6 +464,10 @@ public class HubActivity extends Activity implements Tv.Listener {
                     if (e != null) { fail(e); return; }
                     if ("unavailable".equals(r.optString("mode"))) {
                         toast(t("TV’de düzenlenebilir bir alan seçin", "Select an editable field on TV"));
+                        return;
+                    }
+                    if ("helper".equals(r.optString("mode"))) {   // a Play build of Zapla TV types only through its helper
+                        toast(t("Zapla TV’de Bağlantı › Telefon klavyesi bölümünü açın", "Open Connect › Phone keyboard in Zapla TV"));
                         return;
                     }
                     tx.setText("");
@@ -758,13 +766,15 @@ public class HubActivity extends Activity implements Tv.Listener {
         col.addView(themeMsg);
         col.addView(row(this, Hifi.key(this, R.drawable.i_plus, t("Sedir'e tema gönder", "Send theme to Sedir"), false, v -> pickTheme())));
 
-        col.addView(heading(this, t("TV'ye kur", "Install on TV")));
-        installMsg = note(this, t("Zapla TV'yi bu telefondan TV'ye kurar. TV'de Ayarlar › Cihaz Tercihleri › Geliştirici seçenekleri › USB hata ayıklama açık olmalı.",
-                "Installs Zapla TV on the TV from this phone. On the TV, turn on Settings › Device Preferences › Developer options › USB debugging."));
-        col.addView(installMsg);
-        col.addView(row(this,
-                Hifi.key(this, R.drawable.i_down, t("İndir ve kur", "Download and install"), false, v -> askTvIp(null)),
-                Hifi.key(this, R.drawable.i_plus, t("APK seç", "Choose APK"), false, v -> pickApks())));
+        if (BuildConfig.ADB_TOOLS) {   // over network ADB: left out of the Play build, where Zapla TV comes from Play
+            col.addView(heading(this, t("TV'ye kur", "Install on TV")));
+            installMsg = note(this, t("Zapla TV'yi bu telefondan TV'ye kurar. TV'de Ayarlar › Cihaz Tercihleri › Geliştirici seçenekleri › USB hata ayıklama açık olmalı.",
+                    "Installs Zapla TV on the TV from this phone. On the TV, turn on Settings › Device Preferences › Developer options › USB debugging."));
+            col.addView(installMsg);
+            col.addView(row(this,
+                    Hifi.key(this, R.drawable.i_down, t("İndir ve kur", "Download and install"), false, v -> askTvIp(null)),
+                    Hifi.key(this, R.drawable.i_plus, t("APK seç", "Choose APK"), false, v -> pickApks())));
+        }
 
         col.addView(heading(this, t("Dil", "Language")));
         TextView tr = chip(this, "Türkçe", v -> Lang.set(this, "tr")), en = chip(this, "English", v -> Lang.set(this, "en"));
@@ -822,11 +832,11 @@ public class HubActivity extends Activity implements Tv.Listener {
                 .setPositiveButton(t("Devam", "Continue"), (d, w) -> {
                     String ip = in.getText().toString().trim();
                     if (!ip.matches("[0-9A-Za-z.:-]+")) { toast(t("Geçersiz adres", "Invalid address")); return; }
-                    if (then != null) { installMsg.setText(t("TV'ye bağlanılıyor…", "Connecting to the TV…")); then.run(ip); return; }
+                    if (then != null) { if (installMsg != null) installMsg.setText(t("TV'ye bağlanılıyor…", "Connecting to the TV…")); then.run(ip); return; }
                     installing = true;
                     List<Uri> p = pickedApks;
                     pickedApks = null;
-                    installMsg.setText(t("Başlıyor…", "Starting…"));
+                    if (installMsg != null) installMsg.setText(t("Başlıyor…", "Starting…"));
                     TvInstaller.run(this, ip, p, installListener());
                 })
                 .setNegativeButton(t("Vazgeç", "Cancel"), (d, w) -> pickedApks = null).show();

@@ -15,6 +15,8 @@ android {
         targetSdk 36
         versionCode rootProject.ext.zaplaVersionCode
         versionName rootProject.ext.zaplaVersionName
+        // ADB path: the phone remote and ASCII typing through the TV's own network debugging. Play's device-abuse policy rejects it, so the "store" build leaves it out.
+        buildConfigField 'boolean', 'SELF_ADB', 'true'
         // Include native playback on 64-bit-only TVs as well as older 32-bit boxes.
         ndk { abiFilters 'armeabi-v7a', 'arm64-v8a' }
         // Zapla's own TMDB key, so posters and summaries work without the user making an account.
@@ -28,6 +30,12 @@ android {
             minifyEnabled true
             shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
+        }
+        // Google Play build: release without the ADB path. ./gradlew :tv:bundleStore
+        store {
+            initWith release
+            matchingFallbacks = ['release']
+            buildConfigField 'boolean', 'SELF_ADB', 'false'
         }
     }
 

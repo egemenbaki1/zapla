@@ -2,6 +2,15 @@
 
 Henüz Play hesabı yok. Bu belge, hesap açıldığı gün iki uygulamanın da gönderilebilmesi için gerekenleri ve verilecek yanıtları toplar. İki ayrı mağaza kaydı vardır: `com.zapla.app` (telefon) ve `com.zapla.tv` (TV).
 
+## Mağaza derlemesi
+
+`store` derleme türü (`:tv:bundleStore`, `:phone:bundleStore`) ADB yollarını çıkarır; ayrıntı RELEASE.md'de. Play'e yalnızca bu derleme yüklenir.
+- TV'de kumanda tuşları kendi ADB'si üzerinden gitmez; telefon TV'nin kendi kumanda servisiyle eşleşir.
+- Yazı yalnızca erişilebilirlik yardımcısıyla gider.
+- Telefonda ADB ile TV'ye kurulum yok.
+
+Not: Kumandanın TV'nin kumanda servisiyle eşleşmesi gerçek bir Google TV'de henüz denenmedi. Mağaza sürümünde kumanda tuşları yalnızca bu yoldan çalıştığı için, yüklemeden önce bu deneme şart.
+
 ## Mağaza metinleri
 
 `fastlane/<uygulama>/metadata/android/<dil>/` altında, fastlane `supply` düzeninde:

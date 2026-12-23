@@ -40,7 +40,11 @@ final class AdbLocal {
     private static final int VERSION = 0x01000000, MAXDATA = 4096;
 
     /** Komutu çalıştırır ve çıktısını döndürür. */
+    /** False in the Play build: no connection to the TV's debugging port is ever made. */
+    static final boolean ON = BuildConfig.SELF_ADB;
+
     static String shell(Context c, String command, int port) throws Exception {
+        if (!ON) throw new UnsupportedOperationException("noadb");
         KeyPair kp = keys(c);
         try (Socket s = new Socket()) {
             s.connect(new InetSocketAddress("127.0.0.1", port), 3000);

@@ -37,6 +37,7 @@ final class TvInstaller {
 
     /** Downloads the latest release (picked == null) or uses the picked files, then installs on host. */
     static void run(Context c, String host, List<Uri> picked, Listener l) {
+        if (!BuildConfig.ADB_TOOLS) return;   // the Play build has no ADB installer: R8 drops it whole
         new Thread(() -> {
             Adb adb = null;
             try {
