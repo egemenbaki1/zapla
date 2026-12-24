@@ -84,6 +84,30 @@ final class RemoteLink {
         });
     }
 
+    /** Types text into the field the TV shows, over the TV's own remote service. */
+    void text(String t, Done done) {
+        String host = host();
+        if (host == null || t == null || t.isEmpty()) { if (done != null) done.run(false, "text"); return; }
+        one.execute(() -> {
+            for (int attempt = 0; attempt < 2; attempt++) {
+                try {
+                    boolean fresh = remote == null || !remote.alive();
+                    if (fresh) {
+                        remote = AtvRemote.connect(identity(), host, Build.MODEL, version());
+                        Thread.sleep(400);   // the TV says which field is up right after connecting
+                    }
+                    remote.text(t);
+                    if (done != null) done.run(true, null);
+                    return;
+                } catch (Exception e) {
+                    if (remote != null) remote.close();
+                    remote = null;
+                    if (attempt == 1 && done != null) done.run(false, e.getClass().getSimpleName());
+                }
+            }
+        });
+    }
+
     /** Step 1 of pairing: the TV shows a 6-character code when {@code done} hears ok. */
     void startPairing(String host, Done done) {
         one.execute(() -> {

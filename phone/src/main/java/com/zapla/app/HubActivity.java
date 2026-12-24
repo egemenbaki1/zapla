@@ -458,7 +458,14 @@ public class HubActivity extends Activity implements Tv.Listener {
         Runnable send = () -> {
             String s = tx.getText().toString();
             if (s.isEmpty()) return;
-            if (!tv.connected()) { toast(t("Zapla TV bulunamadı", "Zapla TV not found")); return; }
+            if (!tv.connected()) {   // without Zapla TV: the TV's own remote service, once paired
+                if (RemoteLink.get(this).paired()) {
+                    RemoteLink.get(this).text(s, (ok, err) -> runOnUiThread(() -> {
+                        if (ok) tx.setText(""); else toast(t("TV'ye yazılamadı", "Couldn't type on the TV"));
+                    }));
+                } else toast(t("Zapla TV bulunamadı", "Zapla TV not found"));
+                return;
+            }
             try {
                 tv.post("/text", new JSONObject().put("text", s), (r, e) -> {
                     if (e != null) { fail(e); return; }

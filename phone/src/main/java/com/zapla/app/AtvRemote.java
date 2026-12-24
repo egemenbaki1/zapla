@@ -375,6 +375,18 @@ final class AtvRemote implements AutoCloseable {
     }
 
     private void answer(List<Field> fs) throws IOException {
+        Field edit = field(fs, 21), show = field(fs, 22);
+        if (edit != null) {   // the TV's text field changed: its counters are the ones the next edit must carry
+            List<Field> e = parse(edit.data);
+            Field ime = field(e, 1), fld = field(e, 2);
+            if (ime != null) imeCounter = (int) ime.value;
+            if (fld != null) fieldCounter = (int) fld.value;
+        }
+        if (show != null) {   // a text field came up on the TV
+            Field st = field(parse(show.data), 2);
+            Field fld = st == null ? null : field(parse(st.data), 1);
+            if (fld != null) fieldCounter = (int) fld.value;
+        }
         Field ping = field(fs, 8);
         if (ping != null) {
             Field v = field(parse(ping.data), 1);
@@ -392,6 +404,19 @@ final class AtvRemote implements AutoCloseable {
     /** Opens a link or an app on the TV (for example {@code market://launch?id=…} or an https deep link). */
     void open(String link) throws IOException {
         send(new Pb().msg(90, new Pb().str(1, link)));
+    }
+
+    private volatile int imeCounter, fieldCounter;
+
+    /**
+     * Types into the text field the TV shows (search boxes, sign-in forms), any letters, Turkish included: one batch
+     * edit carrying the TV's own counters, as the Google TV app does. Nothing happens when no field is up.
+     */
+    void text(String t) throws IOException {
+        int end = Math.max(0, t.length() - 1);
+        Pb obj = new Pb().varint(1, end).varint(2, end).str(3, t);
+        Pb info = new Pb().varint(1, 1).msg(2, obj);
+        send(new Pb().msg(21, new Pb().varint(1, imeCounter).varint(2, fieldCounter).msg(3, info)));
     }
 
     boolean alive() { return !closed && !s.isClosed(); }

@@ -183,6 +183,14 @@ public class AtvRemoteTest {
                 keys.set(AtvRemote.field(key, 1).value + "/" + AtvRemote.field(key, 2).value);
                 List<AtvRemote.Field> link = AtvRemote.parse(AtvRemote.field(readMsg(s), 90).data);
                 keys.set(keys.get() + " " + new String(AtvRemote.field(link, 1).data));
+                // a search box comes up (counters 7 and 3), then the phone types into it
+                sendMsg(s, new AtvRemote.Pb().msg(21, new AtvRemote.Pb().varint(1, 7).varint(2, 3)));
+                List<AtvRemote.Field> ed = AtvRemote.parse(AtvRemote.field(readMsg(s), 21).data);
+                List<AtvRemote.Field> info = AtvRemote.parse(AtvRemote.field(ed, 3).data);
+                List<AtvRemote.Field> obj = AtvRemote.parse(AtvRemote.field(info, 2).data);
+                keys.set(keys.get() + " " + AtvRemote.field(ed, 1).value + "/" + AtvRemote.field(ed, 2).value
+                        + " " + AtvRemote.field(info, 1).value + " " + new String(AtvRemote.field(obj, 3).data, java.nio.charset.StandardCharsets.UTF_8)
+                        + " " + AtvRemote.field(obj, 1).value);
             } catch (Throwable e) { keys.set(e); }
         });
         r.start();
@@ -190,9 +198,11 @@ public class AtvRemoteTest {
             Thread.sleep(300);   // let the pump answer the ping
             remote.key(24);
             remote.open("market://launch?id=com.zapla.tv");
+            Thread.sleep(300);   // the field shows up
+            remote.text("Şahsiyet");
             r.join(5000);
         }
-        assertEquals("24/3 market://launch?id=com.zapla.tv", keys.get());
+        assertEquals("24/3 market://launch?id=com.zapla.tv 7/3 1 Şahsiyet 7", keys.get());
     }
 
     @Test(expected = AtvRemote.BadCode.class)
