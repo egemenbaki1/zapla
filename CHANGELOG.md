@@ -2,6 +2,7 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- Phone (Play build): the TV installer that downloads an APK from GitHub is compiled out entirely (it was already unreachable from the UI); the store APK carries no download address. No video download feature exists in either build.
 - Screen reader: the Connect screen's settings are read with their state ("Phone keyboard, off. Select to turn on"), computed when read, so it is right after returning from system settings.
 - Screen reader labels on the series page and on every button whose text changes (Play/Resume/Next, Favourite…): read without symbols; episode cards read "Episode 3, Season 1, watched".
 - Zapla TV for screen readers: the menu and home cards now have spoken labels ("Home" instead of "⌂ Home"; "Gece Treni, season 1, episode 3, 1 minute left" instead of the S01E03 code, a placeholder letter and an IP address).

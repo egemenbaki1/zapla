@@ -857,6 +857,7 @@ public class HubActivity extends Activity implements Tv.Listener {
                     String ip = in.getText().toString().trim();
                     if (!ip.matches("[0-9A-Za-z.:-]+")) { toast(t("Geçersiz adres", "Invalid address")); return; }
                     if (then != null) { if (installMsg != null) installMsg.setText(t("TV'ye bağlanılıyor…", "Connecting to the TV…")); then.run(ip); return; }
+                    if (!BuildConfig.ADB_TOOLS) return;   // Play build: no code is fetched from outside the store, and this lets R8 drop the installer entirely
                     installing = true;
                     List<Uri> p = pickedApks;
                     pickedApks = null;
@@ -1098,7 +1099,7 @@ public class HubActivity extends Activity implements Tv.Listener {
             if (data.getData() != null) sendTheme(data.getData());
             return;
         }
-        if (req != REQ_APKS) return;
+        if (req != REQ_APKS || !BuildConfig.ADB_TOOLS) return;
         List<Uri> uris = new ArrayList<>();
         if (data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
         else if (data.getData() != null) uris.add(data.getData());
