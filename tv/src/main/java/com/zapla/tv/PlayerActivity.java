@@ -1008,8 +1008,8 @@ public class PlayerActivity extends Activity {
         if (player == null || historyExtras == null) return;
         long d = player.getDuration();
         History.save(this, historyKey == null ? titleText : historyKey, titleText, player.getCurrentPosition(),
-                d == C.TIME_UNSET ? 0 : d, historyExtras);
-        Index.progress(this, historyKey, player.getCurrentPosition(), d == C.TIME_UNSET ? 0 : d);
+                d == C.TIME_UNSET ? 0 : d, historyExtras, creditsLeft);
+        Index.progress(this, historyKey, player.getCurrentPosition(), d == C.TIME_UNSET ? 0 : d, creditsLeft);
     }
 
     @Override

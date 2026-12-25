@@ -76,15 +76,29 @@ final class History {
      * Watched: 90 % seen (Plex), or for anything 20 min or longer, inside the last 3 min (credits). The 3-minute
      * rule alone marked a 4-minute clip watched after one minute.
      */
-    static boolean finished(long posMs, long durMs) {
+    static boolean finished(long posMs, long durMs) { return finished(posMs, durMs, -1); }
+
+    /**
+     * Watched: 90 %, or (20 min and longer) the last 3 min, or the series' learned credits have begun. A 45 min episode
+     * whose credits run 5 min is watched when they start (40:00), not at 40:30; stopping there no longer leaves it as
+     * "5 min left" on the home. The learned value is trusted only as IntroSkip learns it: at most 8 min, on a video
+     * longer than 10 min; 10 s of grace for a viewer who stops just before the credits.
+     */
+    static boolean finished(long posMs, long durMs, long creditsLeftMs) {
         if (durMs <= 0) return false;
-        return posMs >= durMs * 0.9 || durMs >= 20 * 60_000L && durMs - posMs < 180_000;
+        if (posMs >= durMs * 0.9 || durMs >= 20 * 60_000L && durMs - posMs < 180_000) return true;
+        return creditsLeftMs > 0 && creditsLeftMs <= 8 * 60_000L && durMs > 10 * 60_000L
+                && posMs >= durMs - creditsLeftMs - 10_000;
     }
 
     static void save(Context c, String base, String title, long posMs, long durMs, JSONObject extras) {
+        save(c, base, title, posMs, durMs, extras, -1);
+    }
+
+    static void save(Context c, String base, String title, long posMs, long durMs, JSONObject extras, long creditsLeftMs) {
         if (base == null || base.isEmpty() || extras == null) return;
         NewEpisodes.seen(c, extras.optString("page", null));
-        boolean finished = finished(posMs, durMs);
+        boolean finished = finished(posMs, durMs, creditsLeftMs);
         if (posMs < 60_000 && !finished) return;
         List<JSONObject> items = list(c);
         items.removeIf(o -> sameVideo(o, base, durMs));
