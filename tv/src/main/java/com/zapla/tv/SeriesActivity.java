@@ -226,6 +226,7 @@ public class SeriesActivity extends Activity {
     private TextView button(String text, View.OnClickListener l) {
         TextView b = Ui.text(this, Ui.sans700, 25, Ui.INK);
         b.setText(text);
+        Spoken.follow(b);   // a screen reader says "Play", not "▶ Play"
         b.setGravity(Gravity.CENTER);
         b.setSingleLine(true);
         b.setPadding(Ui.px(32), 0, Ui.px(32), 0);
@@ -416,6 +417,9 @@ public class SeriesActivity extends Activity {
             col.addView(track, new LinearLayout.LayoutParams(-1, Ui.px(5)));
         }
         card.addView(col, new FrameLayout.LayoutParams(-1, -1));
+        // read once, in words: "3. Bölüm, 1. Sezon, izlendi" (not the big number, then the same again)
+        card.setContentDescription(L.episode(e.number) + ", " + (e.finale ? L.t("sezon finali", "season finale") : L.season(e.season))
+                + (watched ? L.t(", izlendi", ", watched") : frac > 0 ? L.t(", yarım kaldı, yüzde ", ", part watched, ") + Math.round(frac * 100) + L.t("", " percent") : ""));
 
         View ring = new View(this);
         GradientDrawable rg = Ui.rounded(20, 0, 0);

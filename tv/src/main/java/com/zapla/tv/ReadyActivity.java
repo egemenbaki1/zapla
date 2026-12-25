@@ -468,6 +468,7 @@ public class ReadyActivity extends Activity {
     private TextView button(String text, View.OnClickListener l) {
         TextView b = Ui.text(this, Ui.sans700, 22, Ui.INK);
         b.setText(text);
+        Spoken.follow(b);   // a screen reader says "Play", not "▶ Play"
         b.setGravity(Gravity.CENTER);
         b.setSingleLine(true);
         b.setPadding(Ui.px(28), 0, Ui.px(28), 0);

@@ -17,6 +17,7 @@ public class SpokenTest {
         assertEquals("Çıkış", Spoken.nav("✕    Çıkış"));
         assertEquals("İzlenenler", Spoken.nav("✓    İzlenenler"));
         assertEquals("Diziler", Spoken.nav("Diziler"));
+        assertEquals("Sıradaki, 1. Sezon 2. Bölüm", Spoken.nav("▶   Sıradaki  ·  1. Sezon 2. Bölüm"));
     }
 
     @Test public void episodesInWords() {

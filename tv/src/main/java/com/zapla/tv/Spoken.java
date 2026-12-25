@@ -14,12 +14,22 @@ final class Spoken {
     private static final Pattern SE = Pattern.compile("(?i)\\bS(\\d{1,2})\\s*E(\\d{1,3})\\b");
     private static final Pattern X = Pattern.compile("\\b(\\d{1,2})x(\\d{1,3})\\b");
 
+    /** Keeps a view's spoken label as its text without the leading symbol, also when the text changes later. */
+    static void follow(android.widget.TextView v) {
+        v.setContentDescription(nav(String.valueOf(v.getText())));
+        v.addTextChangedListener(new android.text.TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void onTextChanged(CharSequence s, int a, int b, int c) { }
+            @Override public void afterTextChanged(android.text.Editable s) { v.setContentDescription(nav(s.toString())); }
+        });
+    }
+
     /** A menu line without its leading symbol. */
     static String nav(String shown) {
         String s = shown.trim();
         int i = 0;
         while (i < s.length() && !Character.isLetterOrDigit(s.codePointAt(i))) i += Character.charCount(s.codePointAt(i));
-        return s.substring(i).trim();
+        return s.substring(i).trim().replaceAll("\\s*·\\s*", ", ");
     }
 
     /** An episode label in words; anything else is returned as it is, with "·" read as a pause. */
