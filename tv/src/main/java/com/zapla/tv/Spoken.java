@@ -24,6 +24,23 @@ final class Spoken {
         });
     }
 
+    /** "Telefon klavyesi, kapalı. Açmak için seçin": a setting read with its state, and what selecting it does. */
+    static String toggle(String label, boolean on, String hint) {
+        String s = nav(label) + ", " + (on ? L.t("açık", "on") : L.t("kapalı", "off"));
+        return hint == null || hint.isEmpty() ? s : s + ". " + hint;
+    }
+
+    /** Reads a setting's state when the screen reader reaches it, so it is right after a trip to the system settings. */
+    static void live(android.view.View v, java.util.function.Supplier<String> said) {
+        v.setAccessibilityDelegate(new android.view.View.AccessibilityDelegate() {
+            @Override public void onInitializeAccessibilityNodeInfo(android.view.View host, android.view.accessibility.AccessibilityNodeInfo info) {
+                super.onInitializeAccessibilityNodeInfo(host, info);
+                info.setContentDescription(said.get());
+            }
+        });
+        v.setContentDescription(said.get());
+    }
+
     /** A menu line without its leading symbol. */
     static String nav(String shown) {
         String s = shown.trim();

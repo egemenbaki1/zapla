@@ -1043,6 +1043,10 @@ public class ReadyActivity extends Activity {
         boolean granted = Settings.canDrawOverlays(this);
         TextView perm = button(granted ? L.t("●   Başka uygulama açıkken de yayın açılır", "●   Casts open even while another app is on") : L.t("Başka uygulama açıkken de yayın açılsın", "Open casts while another app is on"), v -> askOverlay());
         if (granted) { perm.setFocusable(false); perm.setTextColor(Ui.GREEN); perm.setBackground(null); perm.setPadding(0, 0, 0, 0); }
+        String permNote = L.t("İzin verilmezse telefondan yayın yalnızca " + Ui.BRAND + " açıkken gelir. İzin vermek için seçin.", "Without it, casts arrive only while " + Ui.BRAND + " is open. Select to allow.");
+        Spoken.live(perm, () -> Settings.canDrawOverlays(this)
+                ? Spoken.toggle(L.t("Başka uygulama açıkken de yayın açılması", "Opening casts while another app is on"), true, null)
+                : Spoken.toggle(L.t("Başka uygulama açıkken de yayın açılması", "Opening casts while another app is on"), false, permNote));
         connectPanel.addView(perm);
         if (!granted) {
             TextView note = Ui.text(this, Ui.sans500, 20, Ui.INK_DIM);
@@ -1057,7 +1061,10 @@ public class ReadyActivity extends Activity {
             internalLaunch = true;
             startActivity(new android.content.Intent(this, LegalActivity.class));
         }));
-        options.addView(button(L.t("Telefon klavyesi", "Phone keyboard"), v -> keyboardConsent()));
+        TextView keyboard = button(L.t("Telefon klavyesi", "Phone keyboard"), v -> keyboardConsent());
+        Spoken.live(keyboard, () -> Spoken.toggle(L.t("Telefon klavyesi", "Phone keyboard"), TypeService.allowed(this) && TypeService.ready(),
+                TypeService.allowed(this) && TypeService.ready() ? L.t("Ayarlar için seçin", "Select for settings") : L.t("Açmak için seçin", "Select to turn on")));
+        options.addView(keyboard);
         connectPanel.addView(options);
     }
 

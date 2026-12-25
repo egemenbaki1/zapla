@@ -36,4 +36,9 @@ public class SpokenTest {
         assertEquals("11 minutes", Spoken.duration("11 min"));
         assertEquals("Gece Treni 1. sezon 3. bölüm, 1 dakika kaldı", Spoken.card("Gece Treni S01E03", "", "1 dakika kaldı"));
     }
+
+    @org.junit.Test public void toggleSaysItsState() {
+        assertEquals("Telefon klavyesi, kapalı. Açmak için seçin", Spoken.toggle("Telefon klavyesi", false, "Açmak için seçin"));
+        assertEquals("Başka uygulama açıkken de yayın açılması, açık", Spoken.toggle("●   Başka uygulama açıkken de yayın açılması", true, null));
+    }
 }
