@@ -192,9 +192,57 @@ final class TitleParser {
         return s;
     }
 
+    private static final String[] ORDINALS = {"birinci", "ikinci", "üçüncü", "dördüncü", "beşinci", "altıncı", "yedinci", "sekizinci", "dokuzuncu", "onuncu"};
+    private static final Pattern ORDINAL_SEASON = compile(
+            "\\b(birinci|ikinci|üçüncü|ucuncu|dördüncü|dorduncu|beşinci|besinci|altıncı|altinci|yedinci|sekizinci|dokuzuncu|onuncu)\\s+sezon\\b", CI);
+    private static final Pattern ROMAN_SEASON = compile("\\b(season|sezon)\\s+(i{1,3}|iv|v|vi{1,3}|ix|x)\\b", CI);
+    private static final Pattern ROMAN_DASH = compile("^(.+?)\\s+(II|III|IV|V|VI)\\s+-\\s+(\\d{1,4})\\b");
+    private static final Pattern PART_EPISODE = compile("\\bpart\\s+(\\d{1,2})(?=\\s*[-–:,]?\\s*(?:episode|ep\\.?|b[öo]l[üu]m)\\s*\\d)", CI);
+    private static final Pattern S_COMMA_EP = compile("\\bS(\\d{1,2})\\s*,\\s*Ep?\\.?\\s*(\\d{1,3})\\b", CI);
+    private static final Pattern HASH_EPISODE = compile("(\\S)\\s+#(\\d{1,3})(?=\\s*(?:[|–—-]|$))");
+    /** IPTV lists put a language or country before the name: "TR | Kuruluş Osman", "EN| The Witcher", "TR: Yalı Çapkını". */
+    private static final Pattern IPTV_PREFIX = compile("^(?:TR|EN|DE|FR|AR|US|UK|ES|IT|NL|RU|AZ|GR)\\s*[|:]\\s*");
+    private static final Pattern FILM_CUE = compile("\\btek\\s*par[çc]a\\b|\\b(?:t[üu]rk[çc]e\\s*dublaj|altyaz[ıi]l[ıi])\\s+izle\\b", CI);
+
+    /** Rewrites ways of writing a season or episode into the ones read below: "İkinci Sezon" → "2. Sezon", "Season IV" → "Season 4". */
+    static String canonical(String t) {
+        t = IPTV_PREFIX.matcher(t).replaceFirst("");
+        Matcher m = ORDINAL_SEASON.matcher(t);
+        StringBuffer b = new StringBuffer();
+        while (m.find()) {
+            String w = m.group(1).toLowerCase(new Locale("tr")).replace("ucuncu", "üçüncü").replace("dorduncu", "dördüncü").replace("besinci", "beşinci").replace("altinci", "altıncı");
+            int n = java.util.Arrays.asList(ORDINALS).indexOf(w) + 1;
+            m.appendReplacement(b, n > 0 ? n + ". Sezon" : Matcher.quoteReplacement(m.group()));
+        }
+        m.appendTail(b);
+        t = b.toString();
+        m = ROMAN_SEASON.matcher(t);
+        b = new StringBuffer();
+        while (m.find()) m.appendReplacement(b, m.group(1) + " " + roman(m.group(2)));
+        m.appendTail(b);
+        t = b.toString();
+        m = ROMAN_DASH.matcher(t);   // anime: "Mob Psycho 100 II - 03" is season 2
+        if (m.find()) t = m.group(1) + " S" + roman(m.group(2)) + " - " + m.group(3) + t.substring(m.end());
+        t = PART_EPISODE.matcher(t).replaceAll("Season $1");   // "Part 2 - Episode 4" (Money Heist): a season
+        t = S_COMMA_EP.matcher(t).replaceAll("S$1E$2");   // "S4, Ep2"
+        t = HASH_EPISODE.matcher(t).replaceAll("$1 Bölüm $2");   // "Bizimkiler #5 | …"
+        return t;
+    }
+
+    static int roman(String r) {
+        int n = 0, last = 0;
+        for (int i = r.length() - 1; i >= 0; i--) {
+            int v = "IVX".indexOf(Character.toUpperCase(r.charAt(i)));
+            v = v == 0 ? 1 : v == 1 ? 5 : 10;
+            n += v < last ? -v : v;
+            last = Math.max(last, v);
+        }
+        return n;
+    }
+
     private static Parsed parse0(String title, String page) {
         Parsed p = new Parsed();
-        String t = title == null ? "" : title.trim();
+        String t = canonical(title == null ? "" : title.trim());
         String host = hostWord(page);
 
         // drop segments that only name the site ("Dizibox", "Netflix.com")
@@ -294,6 +342,7 @@ final class TitleParser {
             if (p.show.isEmpty()) { p.show = String.valueOf(y[0]); p.year = 0; }   // "2012 filmi": the year is the name
             return p;
         }
+        if (y == null && !filmWord && FILM_CUE.matcher(t).find()) filmWord = true;   // "Tek Parça izle", "Türkçe Dublaj izle": a film site
         if (filmWord && y == null) {
             p.kind = FILM;
             // the name is the first part: "Sintel - Blender Open Movie", "Ölümlü Dünya 2 Filmi İzle - Netflix"

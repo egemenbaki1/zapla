@@ -12,7 +12,7 @@
 - **Eşleşme bir kez:** Jeton saklanıyor; her oturumda kod sorulmuyor.
 - **Sıradaki bölüm:** Geri sayım kartı ve gizli tarayıcıyla bir sonraki bölümü bulma.
 - **Reklam engelleme:** Yalnızca kendi tarayıcısında (Play'de izinli olan biçim).
-- **Ad ayrıştırma:** Kör sette %87,3'ten %100'e çıktı (d3c89ca). **Üçüncü kör set (23 Ara, 99 başlık): kör %97,0 (96/99; bir ıska etiket hatasıydı), düzeltmeyle %100.** **Dördüncü kör set (23 Ara, 90 başlık; anime yayınları, boşluksuz Türkçe, sezonsuz bölüm, [yıl], adres yolları): kör %86,7 (78/90). İki ıska etiket hatasıydı; 10 gerçek ıska düzeltildi, dört kör set de %100.** Kalan: gerçek kullanıcı başlıklarından (izin verilirse, anonim) dördüncü set.
+- **Ad ayrıştırma:** Kör sette %87,3'ten %100'e çıktı (d3c89ca). **Üçüncü kör set (23 Ara, 99 başlık): kör %97,0 (96/99; bir ıska etiket hatasıydı), düzeltmeyle %100.** **Beşinci kör set (25 Ara, 90 başlık, ayrıştırıcıyı görmemiş ayrı bir ajan yazdı): kör %83,3 (75/90; bir ıska etiket hatası), düzeltmeyle %100; diğer setler %100 kaldı** (sıra sözcüklü ve Roma rakamlı sezon, IPTV öneki, "Part 2 - Episode 4", "S4, Ep2", "#5", "Tek Parça izle"). **Dördüncü kör set (23 Ara, 90 başlık; anime yayınları, boşluksuz Türkçe, sezonsuz bölüm, [yıl], adres yolları): kör %86,7 (78/90). İki ıska etiket hatasıydı; 10 gerçek ıska düzeltildi, dört kör set de %100.** Kalan: gerçek kullanıcı başlıklarından (izin verilirse, anonim) dördüncü set.
 
 ## Açıklar
 

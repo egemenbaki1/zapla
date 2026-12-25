@@ -24,6 +24,29 @@ Video oynarken sunucu kapatıldı, ileri sarıldı (yeni veri gereksin diye), 20
 Ölçülmesi gerekenler: Mi Box (gerçek cihaz, 4K TV), internetten HLS, 2 saatlik oturum.
 Rakipler bu sayıyı yayımlamıyor; Web Video Caster ve LocalCast'te elle ölçülecek.
 
+## Ad ayrıştırma, beşinci kör set (25 Ara 2026)
+
+`tv/src/test/resources/basliklar-kor5.tsv`, 90 başlık; ayrıştırıcıyı ve önceki setleri hiç açmamış ayrı bir ajan yazdı.
+
+| Ölçüm | Sonuç |
+|---|---|
+| Kör | 75/90 = %83,3 |
+| Etiket düzeltmesiyle (1 satır: ASCII "Kis.Uykusu") | 76/90 = %84,4 |
+| Düzeltmeden sonra | 90/90 = %100 |
+
+Diğer setler yine %100: kör 1 150/150, kör 2 150/150, kör 3 99/99, kör 4 90/90, ayarlı set 126/126.
+
+Düzeltilen ıskalar (`TitleParser.canonical`, ayrıştırmadan önce bilinen biçime çeviriyor):
+- Sıra sözcüklü sezon: "İkinci Sezon", "Üçüncü Sezon", "Birinci Sezon" (3 başlık).
+- Roma rakamı: "Season IV", "Season II", anime "Mob Psycho 100 II - 03" (3).
+- IPTV dil öneki: "TR |", "TR:", "EN|" (3).
+- "Part 2 - Episode 4" (bölümden önceki Part bir sezon; filmin "Part 2"si olduğu gibi kalıyor).
+- "S4, Ep2".
+- "Bizimkiler #5".
+- Yılsız film siteleri: "Tek Parça izle", "Türkçe Dublaj izle" (2).
+
+Son iki setin kör sonuçları (%86,7 ve %83,3), yeni yazanın her seferinde yeni biçim bulduğunu gösteriyor. Asıl ölçü gerçek kullanıcı başlıkları olacak.
+
 ## Ad ayrıştırma, dördüncü kör set (23 Ara 2026)
 
 `tv/src/test/resources/basliklar-kor4.tsv`, 90 başlık; ayrıştırıcının koduna bakılmadan yazıldı.

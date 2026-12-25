@@ -1,0 +1,94 @@
+# Kör test seti 5 (25 Ara 2026): ayrıştırıcının koduna bakılmadan yazıldı.
+# Biçim: kind|show|season|episode|year<TAB>BAŞLIK<TAB>URL
+# Kural: sezon yazmayan bölümde sezon 1; filmde yıl yoksa 0.
+# Ölçüm: kör 75/90 = %83,3. Etiket düzeltmesi (ölçümden sonra, bir satır): ASCII dosya adı "Kis.Uykusu" Türkçe harf taşımıyor ("Kis Uykusu"). Düzeltmeden sonra 90/90.
+series|Kızılcık Şerbeti|1|45|0	Kızılcık Şerbeti 45. Bölüm Full HD İzle - Diziyo	https://www.diziyo.cx/kizilcik-serbeti-45-bolum-izle
+series|Yalı Çapkını|1|12|0	Yalı Çapkını 12.Bölüm izle | Dizibox	https://www.dizibox.live/yali-capkini-12-bolum-izle/
+series|Kuruluş Osman|1|150|0	Kuruluş Osman 150. Bölüm Sezon Finali Tek Parça izle	https://www.atv.com.tr/kurulus-osman/150-bolum/izle
+series|Bir Zamanlar Çukurova|3|20|0	Bir Zamanlar Çukurova 3. Sezon 20. Bölüm HD izle - Dizilla	
+series|Ezel|1|7|0	Ezel 7. Bölüm - Full HD - YouTube	https://m.youtube.com/watch?v=Qx7aB2kLm9E
+series|Sen Çal Kapımı|2|15|0	Sen Çal Kapımı 2. Sezon 15. Bölüm izle	
+series|Muhteşem Yüzyıl|4|3|0	Muhteşem Yüzyıl 4.Sezon 3.Bölüm izle | Dizifon	https://www.dizifon.net/muhtesem-yuzyil-4-sezon-3-bolum
+series|Behzat Ç.|1|9|0	Behzat Ç. 9. Bölüm izle | BluTV	
+series|Leyla ile Mecnun|1|42|0	Leyla ile Mecnun 42. Bölüm - TRT 1	
+series|Teşkilat|1|88|0	Teşkilat 88. Bölüm son bölüm izle	https://www.trt1.com.tr/diziler/teskilat/bolum/88
+series|Uzak Şehir|1|10|0	Uzak Şehir 10. Bölüm | Son Bölüm Full İzle	
+series|Kurtlar Vadisi Pusu|1|250|0	Kurtlar Vadisi Pusu 250. Bölüm HD	
+series|Arka Sokaklar|1|700|0	Arka Sokaklar 700. Bölüm - Kanal D	https://www.kanald.com.tr/arka-sokaklar/bolumler/700-bolum
+series|Masumlar Apartmanı|1|33|0	Masumlar Apartmanı 33. Bölüm İzle - Dizilab	
+series|Gibi|2|4|0	Gibi İkinci Sezon 4. Bölüm - Exxen	
+series|Avrupa Yakası|3|12|0	Avrupa Yakası Üçüncü Sezon 12. Bölüm	
+series|Çukur|4|39|0	Çukur 4.Sezon 39.Bölüm Final izle	
+series|Diriliş Ertuğrul|5|10|0	Diriliş Ertuğrul 5. Sezon 10. Bölüm HD izle	https://www.dizibox.live/dirilis-ertugrul-5-sezon-10-bolum-izle/
+series|Kızıl Goncalar|1|5|0	Kızıl Goncalar 5.Bölüm Tek Parça Full HD | NOW	
+series|Şahsiyet|1|6|0	Şahsiyet 6. Bölüm - puhutv	https://puhutv.com/sahsiyet-1-bolum-6-izle
+series|Aşk-ı Memnu|1|79|0	Aşk-ı Memnu 79. Bölüm (Final) | HD	
+series|Yargı|3|95|0	Yargı 3. Sezon 95. Bölüm Sezon Finali izle	https://www.kanald.com.tr/yargi/bolumler/95-bolum
+series|Kardeşlerim|1|120|0	Kardeşlerim 120.bölüm full izle	
+series|Kara Sevda|2|74|0	Kara Sevda 2. Sezon 74. Bölümü izle - Star TV	
+series|Kuzey Güney|2|80|0	Kuzey Güney 2. Sezon 80. Bölüm	
+series|Ezel|2|15|0	Ezel 2. Sezon 15. Bölüm | Dizi İzle	
+series|Gaddar|1|8|0	Gaddar 8. Bölüm izle Full HD - Dizifun	https://dizifun.org/gaddar-8-bolum
+series|Hudutsuz Sevda|1|40|0	Hudutsuz Sevda 40. Bölüm FİNAL izle	
+series|Bir Gece Masalı|1|12|0	Bir Gece Masalı 12. Bölüm @atvturkiye - YouTube	https://m.youtube.com/watch?v=pL3kRt8sVw0
+series|Bizimkiler|1|5|0	Bizimkiler #5 | Nostalji Dizi Arşivi - YouTube	
+series|Kuruluş Osman|6|5|0	TR | Kuruluş Osman S06 E05	http://iptv.example-panel.net:8080/series/kullanici/sifre/41205.mkv
+series|Yalı Çapkını|2|30|0	TR: Yalı Çapkını S02E30 HD	
+series|The Witcher|3|8|0	EN| The Witcher S03E08 4K	
+series|Sen Anlat Karadeniz|1|45|0	Sen Anlat Karadeniz 45. Bölüm - Tek Parça	
+series|Breaking Bad|5|14|0	Breaking Bad S05E14 Ozymandias - Watch Online Free | Fmovies	https://fmovies.to/tv/breaking-bad-5-14
+series|The Office|2|1|0	Watch The Office Season 2 Episode 1 Online | 123Movies	https://123movies.ws/episode/the-office-season-2-episode-1/
+series|Game of Thrones|8|3|0	Game of Thrones 8x03 - The Long Night	
+series|Stranger Things|4|7|0	Stranger Things 4. Sezon 7. Bölüm Türkçe Altyazılı izle	https://www.dizipal.com/dizi/stranger-things/sezon-4/bolum-7
+series|9-1-1|6|10|0	9-1-1 S06E10 720p HDTV x264	
+series|The Last of Us|1|3|0	The Last of Us 1. Sezon 3. Bölüm Türkçe Dublaj izle - Dizipal	
+series|Friends|10|17|0	Friends - Season 10, Episode 17 | The Last One	
+series|Peaky Blinders|6|1|0	Peaky Blinders Season 6 Ep. 1 - Black Day	
+series|House of the Dragon|2|8|0	House of the Dragon 2.Sezon 8.Bölüm (Sezon Finali) Türkçe Altyazı	
+series|The Bear|3|5|0	The.Bear.S03E05.1080p.WEB.h264-ETHEL	
+series|Dark|2|8|0	Dark 2. Sezon 8. Bölüm izle | Netflix	https://www.netflix.com/watch/80997078
+series|Succession|4|10|0	Succession S4 E10 "With Open Eyes" | Max	
+series|Severance|2|3|0	Severance — Season 2, Episode 3: Who Is Alive? - Apple TV+	https://tv.apple.com/tr/episode/who-is-alive/umc.cmc.4x5y6z
+series|The Mandalorian|3|1|0	The Mandalorian 3x01 | Disney+	
+series|Money Heist|2|4|0	Money Heist: Part 2 - Episode 4 | Netflix	
+series|Vikings|4|15|0	Vikings Season IV Episode 15	
+series|Westworld|2|10|0	Westworld Season II - Episode 10 - The Passenger	
+series|Sherlock|3|3|0	Sherlock 3. Sezon 3. Bölüm - His Last Vow - Türkçe Altyazılı	
+series|Better Call Saul|6|13|0	Better Call Saul 6x13 Saul Gone	
+series|The Boys|4|1|0	The Boys - S4 Ep 1 - Department of Dirty Tricks - Prime Video	https://www.primevideo.com/detail/the-boys-s4/ep1
+series|True Detective|1|4|0	True Detective Ep. 4 – Who Goes There	
+series|Chernobyl|1|5|0	Chernobyl - Episode 5 - Vichnaya Pamyat | HBO	
+series|Squid Game|2|6|0	Squid Game 2. Sezon 6. Bölüm | Netflix	https://www.netflix.com/watch/81751421
+series|Slow Horses|4|2|0	Slow Horses — S4, Ep2 - Apple TV+	
+series|Jujutsu Kaisen|1|7|0	[Erai-raws] Jujutsu Kaisen - 07 [1080p][Multiple Subtitle]	
+series|One Piece|1|1100|0	One Piece 1100. Bölüm Türkçe Altyazılı izle - TurkAnime	https://www.turkanime.co/video/one-piece-1100-bolum
+series|Sousou no Frieren|1|12|0	[SubsPlease] Sousou no Frieren - 12 (1080p) [A1B2C3D4]	
+series|Shingeki no Kyojin|3|5|0	Shingeki no Kyojin Season 3 - 05 [1080p]	
+series|Naruto Shippuden|1|350|0	Naruto Shippuden 350. Bölüm izle | AnimeciX	https://animecix.net/titles/naruto-shippuden/season/1/episode/350
+series|Chainsaw Man|1|8|0	Chainsaw Man - 08 [1080p] | AnimeKai	https://animekai.to/watch/chainsaw-man-ep-8
+series|Spy x Family|1|25|0	Spy x Family - 25 [1080p][HEVC]	
+series|Mob Psycho 100|2|3|0	Mob Psycho 100 II - 03 [1080p]	
+series|Bleach|1|366|0	Bleach 366. Bölüm Türkçe Altyazılı	
+series|Dandadan|1|3|0	Dandadan 3. Bölüm Türkçe Altyazılı - Anizm	https://anizm.net/dandadan-3-bolum
+film|1917|0|0|2019	1917 (2019) Türkçe Dublaj Full HD izle - Filmmodu	https://www.filmmodu.org/1917-izle
+film|Blade Runner 2049|0|0|2017	Blade.Runner.2049.2017.1080p.BluRay.x264	
+film|Inception|0|0|2010	Inception.2010.1080p.WEB-DL.DD5.1.H264	
+film|Babam ve Oğlum|0|0|2005	Babam ve Oğlum (2005) izle | Full HD Yerli Film	
+film|Ayla|0|0|2017	Ayla [2017] Full HD Tek Parça izle	
+film|Dune: Part Two|0|0|2024	Dune: Part Two (2024) - Türkçe Altyazılı izle	https://www.hdfilmcehennemi.nl/dune-part-two-izle/
+film|Oppenheimer|0|0|2023	Oppenheimer 2023 1080p Türkçe Dublaj izle	
+film|Kis Uykusu|0|0|2014	Kis.Uykusu.2014.1080p.WEB-DL.AAC	
+film|Hababam Sınıfı|0|0|1975	Hababam Sınıfı (1975) - Full Film	https://m.youtube.com/watch?v=Hb4mS1n1f75
+film|2012|0|0|2009	2012 (2009) Türkçe Dublaj izle - HDFilmCehennemi	
+film|Interstellar|0|0|0	Interstellar Türkçe Dublaj izle | Netflix	https://www.netflix.com/watch/70305903
+film|Gladiator II|0|0|2024	Gladiator II (2024) Full HD izle	https://www.fullhdfilmizlesene.pw/film/gladiator-ii-izle/
+film|Rocky IV|0|0|1985	Rocky.IV.1985.REMASTERED.1080p.BluRay	
+film|Recep İvedik 6|0|0|2019	Recep İvedik 6 Full izle (2019) - Yerli Film	
+film|The Matrix|0|0|1999	The Matrix (1999) | Watch on HBO Max	
+film|Parasite|0|0|2019	Parasite.2019.KOREAN.1080p.BluRay.x264	
+film|Kelebekler|0|0|2018	Kelebekler (2018) - Tek Parça izle - BluTV	https://www.blutv.com/film/kelebekler
+film|Ölümlü Dünya|0|0|0	Ölümlü Dünya Full HD Tek Parça izle | Yerli Komedi	
+film|Harry Potter and the Deathly Hallows Part 2|0|0|2011	Harry Potter and the Deathly Hallows Part 2 (2011) 1080p	
+film|Joker|0|0|2019	Joker.2019.2160p.UHD.BluRay.x265-TERMiNAL	
+film|Mission: Impossible|0|0|1996	Mission: Impossible (1996) izle	
+series|Seksenler|1|9|0	Seksenler Birinci Sezon 9. Bölüm - TRT 1	

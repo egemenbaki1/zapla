@@ -32,6 +32,9 @@ public class TitleParserCorpusTest {
     /** Fourth blind set (23 Dec 2026): no-space Turkish, season-less episodes, anime releases, [year], URL paths. */
     @Test public void blind4() throws Exception { measure("basliklar-kor4.tsv"); }
 
+    /** Fifth blind set (25 Dec 2026): site suffixes, roman numerals, ordinal seasons, "Ep."/"#5", release names, numbers in names. */
+    @Test public void blind5() throws Exception { measure("basliklar-kor5.tsv"); }
+
     private void measure(String file) throws Exception {
         InputStream in = getClass().getClassLoader().getResourceAsStream(file);
         assertTrue(file + " missing", in != null);
