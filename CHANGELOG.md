@@ -2,6 +2,7 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- Live streams recover: falling behind the live window goes back to the live edge instead of an error (before, it switched to VLC, which crashed on it); a live stream stuck loading for 20 s jumps back to live and reloads. At most 4 times in 5 minutes.
 - Credits, learned: skip a series' credits by hand once (a skip in the last 8 minutes that reaches the last minute) and the next-episode card comes as the credits begin in later episodes, instead of the fixed last 2.5 minutes.
 - Skip intro, learned: skip an episode's intro by hand once (arrows or the phone) and the next episodes of that series offer "OK ⏭ Girişi atla" at the same moment. No database or account.
 - Fix: quick Right/Left presses while the controls are open now all seek (before, the presses after the controls opened moved between buttons: 4 of 9 seeked).

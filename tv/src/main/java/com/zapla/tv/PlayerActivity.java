@@ -403,6 +403,11 @@ public class PlayerActivity extends Activity {
                     player.prepare();
                     return;
                 }
+                if (LiveRecover.behind(error.errorCode) && liveRecover.allow(android.os.SystemClock.uptimeMillis())) {
+                    android.util.Log.i("ZaplaLive", "behind the live window: back to the live edge");
+                    toLiveEdge(L.t("Canlı yayına yetişildi", "Caught up with the live stream"));
+                    return;
+                }
                 if (reconnect(error)) return;
                 showError(error);
             }
@@ -550,7 +555,9 @@ public class PlayerActivity extends Activity {
     private static boolean vlcCanHelp(PlaybackException e) {
         int c = e.errorCode;
         if (c >= 6000) return false;   // DRM
-        return c != PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
+        // a live stream that keeps falling behind is the stream, not the format; VLC's own live code aborts on it
+        return c != PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW
+                && c != PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
                 && c != PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
                 && c != PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
                 && c != PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND
@@ -591,6 +598,31 @@ public class PlayerActivity extends Activity {
 
     private boolean hadPicture;
     private long failingSince;
+    private final LiveRecover liveRecover = new LiveRecover();
+    private long liveBufferingSince;
+
+    /** Back to the live edge and load again (a stream that fell behind or froze). */
+    private void toLiveEdge(String notice) {
+        if (player == null) return;
+        liveBufferingSince = 0;
+        player.seekToDefaultPosition();
+        player.prepare();
+        player.setPlayWhenReady(true);
+        showNotice(notice);
+    }
+
+    /** Called every second: a live stream loading for too long with no error is unstuck. */
+    private void liveTick() {
+        if (player == null) return;
+        boolean live = player.isCurrentMediaItemLive(), buffering = player.getPlaybackState() == Player.STATE_BUFFERING;
+        long now = android.os.SystemClock.uptimeMillis();
+        if (!live || !buffering || player.getPlayerError() != null) { liveBufferingSince = 0; return; }
+        if (liveBufferingSince == 0) liveBufferingSince = now;
+        if (LiveRecover.stalled(true, player.getPlayWhenReady(), liveBufferingSince, now) && liveRecover.allow(now)) {
+            android.util.Log.i("ZaplaLive", "live stream stuck loading " + (now - liveBufferingSince) + " ms: back to the live edge");
+            toLiveEdge(L.t("Yayın takıldı · canlıya dönülüyor", "The stream froze · back to live"));
+        }
+    }
 
     /** A network drop after the picture started: say so and try again from the same spot (Reconnect). */
     private boolean reconnect(PlaybackException e) {
@@ -786,6 +818,7 @@ public class PlayerActivity extends Activity {
         @Override public void run() {
             view.postDelayed(this, 1000);
             introTick();
+            liveTick();
             if (player == null || nextPage == null || nextPage.isEmpty()) { nextCard.setVisibility(View.GONE); return; }
             long d = player.getDuration(), p = player.getCurrentPosition();
             boolean ended = player.getPlaybackState() == Player.STATE_ENDED;
