@@ -378,12 +378,20 @@ public class PlayerActivity extends Activity {
         final String finalMime = mime;
 
         if (player != null) player.release();
-        player = new ExoPlayer.Builder(this)
+        AudioDelay.offsetUs = audioDelayMs() * 1000L;
+        player = new ExoPlayer.Builder(this, AudioDelay.factory(this))
                 .setMediaSourceFactory(sources(http))
                 .setSeekBackIncrementMs(10_000)
                 .setSeekForwardIncrementMs(10_000)
                 .build();
         view.setPlayer(player);
+        if (BuildConfig.DEBUG) {   // measuring the audio delay: how far the picture shown is from the sound
+            final int[] n = {0};
+            player.setVideoFrameMetadataListener((pts, release, fmt, mf) -> {
+                if (++n[0] % 50 == 0 && AudioDelay.soundUs >= 0)
+                    android.util.Log.d("ZaplaAudio", "frame " + pts / 1000 + " ms, sound " + AudioDelay.soundUs / 1000 + " ms, picture-sound " + (pts - AudioDelay.soundUs) / 1000 + " ms");
+            });
+        }
         // Türkçe ses öncelikli; Türkçe altyazı yalnızca ses Türkçe değilse kendiliğinden açılır. Bu dizide başka
         // bir dil seçildiyse o (TrackPrefs).
         player.setTrackSelectionParameters(TrackPrefs.apply(player.getTrackSelectionParameters().buildUpon(),
@@ -1044,6 +1052,7 @@ public class PlayerActivity extends Activity {
                 o.put("speed", speedNow);
                 o.put("sleepMin", sleepAt > 0 ? Math.max(0, (sleepAt - System.currentTimeMillis()) / 60000) : 0);
                 o.put("subDelay", a.subDelaySec);
+                o.put("audioDelay", a.audioDelayMs() / 1000.0);
                 o.put("subLook", a.subLookNow());
                 if (firstFrameMs >= 0) o.put("firstFrameMs", firstFrameMs);
                 o.put("aspect", aspectNow);
@@ -1220,6 +1229,20 @@ public class PlayerActivity extends Activity {
 
     private double subDelaySec = 0;
 
+    /** Audio delay in ms, kept per device (it belongs to the speakers or headphones, not to a video). */
+    private long audioDelayMs() { return getSharedPreferences("player", MODE_PRIVATE).getLong("audioDelayMs", 0); }
+
+    /** Sound later (+) or earlier (−) against the picture; takes effect at once, no reload. */
+    void audioDelay(double sec) {
+        if (Double.isNaN(sec)) return;
+        long ms = AudioDelay.clamp(Math.round(sec * 1000));
+        getSharedPreferences("player", MODE_PRIVATE).edit().putLong("audioDelayMs", ms).apply();
+        AudioDelay.offsetUs = ms * 1000L;
+        android.util.Log.i("ZaplaAudio", "audio delay " + ms + " ms");
+        showNotice(ms == 0 ? L.t("Ses gecikmesi: yok", "Audio delay: off")
+                : L.t("Ses gecikmesi: ", "Audio delay: ") + (ms > 0 ? "+" : "−") + fmt(Math.abs(ms) / 1000.0) + L.t(" sn", " s"));
+    }
+
     /** Her kaynak aynı fabrikadan: videonun içindeki altyazı izleri subDelaySec kadar kaydırılarak okunur. */
     private DefaultMediaSourceFactory sources(androidx.media3.datasource.DataSource.Factory http) {
         return new DefaultMediaSourceFactory(new androidx.media3.datasource.DefaultDataSource.Factory(this, http),
@@ -1341,6 +1364,7 @@ public class PlayerActivity extends Activity {
             case "subsize": a.applySubStyle((float) value, -1); return;
             case "subpos": a.applySubStyle(-1, (float) value); return;
             case "subdelay": a.subDelay(value); return;
+            case "audiodelay": a.audioDelay(value); return;
             case "sublook": a.setSubLook((int) value); return;
             case "aspect": a.setAspect((int) value, true); return;
             case "stop": a.finish(); return;

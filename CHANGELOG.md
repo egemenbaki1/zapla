@@ -2,6 +2,7 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- Audio delay (lip sync): phone › Playback settings › Audio delay, −1 to +0.5 s. Brings late Bluetooth, hearing-aid and soundbar sound back in line with the picture; applies at once, kept per TV. Measured: the gap between the picture shown and the sound moved by exactly the delay set.
 - Live streams recover: falling behind the live window goes back to the live edge instead of an error (before, it switched to VLC, which crashed on it); a live stream stuck loading for 20 s jumps back to live and reloads. At most 4 times in 5 minutes.
 - Credits, learned: skip a series' credits by hand once (a skip in the last 8 minutes that reaches the last minute) and the next-episode card comes as the credits begin in later episodes, instead of the fixed last 2.5 minutes.
 - Skip intro, learned: skip an episode's intro by hand once (arrows or the phone) and the next episodes of that series offer "OK ⏭ Girişi atla" at the same moment. No database or account.

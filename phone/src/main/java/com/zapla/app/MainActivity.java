@@ -1303,6 +1303,7 @@ public class MainActivity extends Activity implements Tv.Listener {
             long sleep = st == null ? 0 : st.optLong("sleepMin", 0);
             double delay = st == null ? 0 : st.optDouble("subDelay", 0);
             final int look = st == null ? 1 : st.optInt("subLook", 1);
+            final double aDelay = st == null ? 0 : st.optDouble("audioDelay", 0);
             String[][] items = {
                     {L.s(R.string.set_speed), num(speed) + "×"},
                     {L.s(R.string.set_sleep), sleep > 0 ? L.s(R.string.min_left, (int) sleep) : L.s(R.string.tag_off)},
@@ -1310,12 +1311,13 @@ public class MainActivity extends Activity implements Tv.Listener {
                     {L.s(R.string.set_sub_pos), null},
                     {L.s(R.string.set_sub_delay), L.s(R.string.sec_fmt, (delay > 0 ? "+" : "") + num(delay))},
                     {L.s(R.string.set_aspect), null},
-                    {L.s(R.string.set_sub_look), null}};
+                    {L.s(R.string.set_sub_look), null},
+                    {L.s(R.string.set_audio_delay), aDelay == 0 ? L.s(R.string.tag_off) : L.s(R.string.sec_fmt, (aDelay > 0 ? "+" : "") + num(aDelay))}};
             final int aspect = st == null ? 0 : st.optInt("aspect", 0);
             List<Sheet.Row> rows = new ArrayList<>();
             for (int i = 0; i < items.length; i++) {
                 final int w = i;
-                rows.add(new Sheet.Row(items[i][0], null, () -> settingsPick(w, speed, aspect, delay, look)).tag(items[i][1]));
+                rows.add(new Sheet.Row(items[i][0], null, () -> { if (w == 7) audioDelayPick(aDelay); else settingsPick(w, speed, aspect, delay, look); }).tag(items[i][1]));
             }
             Sheet.list(this, L.s(R.string.settings_title), null, rows);
         });
@@ -1337,6 +1339,13 @@ public class MainActivity extends Activity implements Tv.Listener {
                         else choose(L.s(R.string.delay_title),
                                 new String[]{"−2 sn", "−1 sn", "−0,5 sn", "0 (normal)", "+0,5 sn", "+1 sn", "+2 sn"},
                                 new double[]{-2, -1, -0.5, 0, 0.5, 1, 2}, delay, "subDelay");
+    }
+
+    /** Bluetooth headphones, hearing aids and soundbars play the sound late: bring it earlier (−). */
+    private void audioDelayPick(double now) {
+        choose(L.s(R.string.audio_delay_title),
+                new String[]{"−1 sn", "−0,5 sn", "−0,3 sn", "−0,2 sn", "−0,1 sn", "0 (normal)", "+0,2 sn", "+0,5 sn"},
+                new double[]{-1, -0.5, -0.3, -0.2, -0.1, 0, 0.2, 0.5}, now, "audioDelay");
     }
 
     private void choose(String title, String[] labels, double[] values, double current, String action) {
