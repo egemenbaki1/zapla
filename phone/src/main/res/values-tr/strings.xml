@@ -134,6 +134,8 @@
     <string name="set_sub_pos">Altyazı konumu</string>
     <string name="set_sub_delay">Altyazı gecikmesi</string>
     <string name="set_audio_delay">Ses gecikmesi</string>
+    <string name="set_frame_rate">Kare hızını eşle</string>
+    <string name="frame_rate_title">Kare hızını eşle (TV videonun hızına geçer, filmlerde takılma olmaz; video başlarken ekran bir an kararabilir)</string>
     <string name="audio_delay_title">Ses gecikmesi (ses görüntüden sonra geliyorsa −: Bluetooth kulaklık, işitme cihazı, soundbar; önce geliyorsa +)</string>
     <string name="sec_fmt">%1$s sn</string>
     <string name="set_aspect">Ekran oranı</string>

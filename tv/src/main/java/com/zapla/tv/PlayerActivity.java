@@ -229,6 +229,7 @@ public class PlayerActivity extends Activity {
     }
 
     private void load(Intent intent) {
+        lastFps = -1;   // a new video: its own frame rate, not the last one's
         String url = intent.getStringExtra("url");
         if (url == null) { finish(); return; }
         // Önceki videonun konumunu, başlık yeni videoya geçmeden ÖNCE kaydet (yoksa eski kayıt yeni adı alır)
@@ -445,8 +446,13 @@ public class PlayerActivity extends Activity {
                 checkTracks(tracks);
                 dropSameLanguageSubtitles(tracks);
                 if (tracksPicked) { tracksPicked = false; rememberTracks(tracks); }
+                matchFrameRate(videoFps(tracks));
             }
-            @Override public void onVideoSizeChanged(androidx.media3.common.VideoSize vs) { updateQualityBadge(vs.width, vs.height); }
+            @Override public void onVideoSizeChanged(androidx.media3.common.VideoSize vs) {
+                updateQualityBadge(vs.width, vs.height);
+                androidx.media3.common.Format f = player == null ? null : player.getVideoFormat();
+                if (f != null && f.frameRate > 0) matchFrameRate(f.frameRate);   // the first frame: the format is known now
+            }
             @Override public void onRenderedFirstFrame() {
                 hadPicture = true;
                 if (sentAt <= 0 || firstFrameMs >= 0) return;
@@ -997,6 +1003,7 @@ public class PlayerActivity extends Activity {
         // Oynatıcıdan çıkılınca (Geri, Ana ekran, başka uygulama) tamamen kapan: yalnızca konum hatırlanır,
         // bellekte oynatıcı ya da görüntü tutulmaz.
         saveHistory();
+        dropDisplayMode();   // the TV goes back to its own mode when the player closes
         if (player != null) { player.release(); player = null; view.setPlayer(null); }
         if (!isFinishing()) finishAndRemoveTask();
         CastService.idle(this);
@@ -1057,6 +1064,8 @@ public class PlayerActivity extends Activity {
                 o.put("sleepMin", sleepAt > 0 ? Math.max(0, (sleepAt - System.currentTimeMillis()) / 60000) : 0);
                 o.put("subDelay", a.subDelaySec);
                 o.put("audioDelay", a.audioDelayMs() / 1000.0);
+                o.put("frameRate", a.frameRateOn());
+                o.put("displayHz", Math.round(a.getWindowManager().getDefaultDisplay().getMode().getRefreshRate() * 1000) / 1000.0);
                 o.put("subLook", a.subLookNow());
                 if (firstFrameMs >= 0) o.put("firstFrameMs", firstFrameMs);
                 o.put("aspect", aspectNow);
@@ -1233,6 +1242,63 @@ public class PlayerActivity extends Activity {
 
     private double subDelaySec = 0;
 
+    // ------------------------------------------------------------------ kare hızı eşleme
+    private boolean frameRateOn() { return getSharedPreferences("player", MODE_PRIVATE).getBoolean("matchFrameRate", false); }
+
+    private int askedMode;   // the display mode this player asked for, 0 when none
+
+    /** With the setting on, asks the TV for a mode whose refresh rate fits the video's frame rate (FrameRate). */
+    /** The selected video track's frame rate from the tracks (the player's own video format is not set yet), or -1. */
+    private static double videoFps(androidx.media3.common.Tracks tracks) {
+        for (androidx.media3.common.Tracks.Group g : tracks.getGroups()) {
+            if (g.getType() != C.TRACK_TYPE_VIDEO) continue;
+            for (int i = 0; i < g.length; i++) if (g.isTrackSelected(i) && g.getTrackFormat(i).frameRate > 0) return g.getTrackFormat(i).frameRate;
+        }
+        return -1;
+    }
+
+    private double lastFps = -1;
+
+    private void matchFrameRate() { matchFrameRate(lastFps); }
+
+    private void matchFrameRate(double known) {
+        if (player == null) return;
+        if (!frameRateOn()) { dropDisplayMode(); return; }
+        double fps = known;
+        if (fps <= 0) { androidx.media3.common.Format f = player.getVideoFormat(); fps = f == null ? -1 : f.frameRate; }
+        if (fps > 0 && Math.abs(fps - lastFps) < 0.001 && askedMode != 0) return;   // already asked for this video
+        if (fps > 0) lastFps = fps;
+        android.view.Display d = getWindowManager().getDefaultDisplay();
+        android.view.Display.Mode[] all = d.getSupportedModes();
+        double[][] modes = new double[all.length][];
+        for (int i = 0; i < all.length; i++)
+            modes[i] = new double[]{all[i].getModeId(), all[i].getPhysicalWidth(), all[i].getPhysicalHeight(), all[i].getRefreshRate()};
+        int cur = d.getMode().getModeId();
+        int id = FrameRate.pick(modes, cur, fps);
+        android.util.Log.i("ZaplaFps", "video " + fps + " fps, display " + d.getMode().getRefreshRate() + " Hz, "
+                + all.length + " modes -> " + (id < 0 ? "keep" : "mode " + id));
+        if (id < 0 || id == askedMode) return;
+        android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.preferredDisplayModeId = id;
+        getWindow().setAttributes(lp);
+        askedMode = id;
+    }
+
+    private void dropDisplayMode() {
+        if (askedMode == 0) return;
+        android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
+        lp.preferredDisplayModeId = 0;
+        getWindow().setAttributes(lp);
+        askedMode = 0;
+    }
+
+    void frameRate(boolean on) {
+        getSharedPreferences("player", MODE_PRIVATE).edit().putBoolean("matchFrameRate", on).apply();
+        matchFrameRate();
+        showNotice(on ? L.t("Kare hızı eşleme: açık (TV bir an kararabilir)", "Match frame rate: on (the TV may go dark for a moment)")
+                : L.t("Kare hızı eşleme: kapalı", "Match frame rate: off"));
+    }
+
     /** Audio delay in ms, kept per device (it belongs to the speakers or headphones, not to a video). */
     private long audioDelayMs() { return getSharedPreferences("player", MODE_PRIVATE).getLong("audioDelayMs", 0); }
 
@@ -1369,6 +1435,7 @@ public class PlayerActivity extends Activity {
             case "subpos": a.applySubStyle(-1, (float) value); return;
             case "subdelay": a.subDelay(value); return;
             case "audiodelay": a.audioDelay(value); return;
+            case "framerate": a.frameRate(value >= 0.5); return;
             case "sublook": a.setSubLook((int) value); return;
             case "aspect": a.setAspect((int) value, true); return;
             case "stop": a.finish(); return;

@@ -1304,6 +1304,7 @@ public class MainActivity extends Activity implements Tv.Listener {
             double delay = st == null ? 0 : st.optDouble("subDelay", 0);
             final int look = st == null ? 1 : st.optInt("subLook", 1);
             final double aDelay = st == null ? 0 : st.optDouble("audioDelay", 0);
+            final boolean fps = st != null && st.optBoolean("frameRate", false);
             String[][] items = {
                     {L.s(R.string.set_speed), num(speed) + "×"},
                     {L.s(R.string.set_sleep), sleep > 0 ? L.s(R.string.min_left, (int) sleep) : L.s(R.string.tag_off)},
@@ -1312,12 +1313,13 @@ public class MainActivity extends Activity implements Tv.Listener {
                     {L.s(R.string.set_sub_delay), L.s(R.string.sec_fmt, (delay > 0 ? "+" : "") + num(delay))},
                     {L.s(R.string.set_aspect), null},
                     {L.s(R.string.set_sub_look), null},
-                    {L.s(R.string.set_audio_delay), aDelay == 0 ? L.s(R.string.tag_off) : L.s(R.string.sec_fmt, (aDelay > 0 ? "+" : "") + num(aDelay))}};
+                    {L.s(R.string.set_audio_delay), aDelay == 0 ? L.s(R.string.tag_off) : L.s(R.string.sec_fmt, (aDelay > 0 ? "+" : "") + num(aDelay))},
+                    {L.s(R.string.set_frame_rate), fps ? L.s(R.string.tag_on) : L.s(R.string.tag_off)}};
             final int aspect = st == null ? 0 : st.optInt("aspect", 0);
             List<Sheet.Row> rows = new ArrayList<>();
             for (int i = 0; i < items.length; i++) {
                 final int w = i;
-                rows.add(new Sheet.Row(items[i][0], null, () -> { if (w == 7) audioDelayPick(aDelay); else settingsPick(w, speed, aspect, delay, look); }).tag(items[i][1]));
+                rows.add(new Sheet.Row(items[i][0], null, () -> { if (w == 7) audioDelayPick(aDelay); else if (w == 8) choose(L.s(R.string.frame_rate_title), new String[]{L.s(R.string.tag_off), L.s(R.string.tag_on)}, new double[]{0, 1}, fps ? 1 : 0, "framerate"); else settingsPick(w, speed, aspect, delay, look); }).tag(items[i][1]));
             }
             Sheet.list(this, L.s(R.string.settings_title), null, rows);
         });

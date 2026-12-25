@@ -2,6 +2,7 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- Match frame rate (off by default; phone → Player settings): the TV switches to a refresh rate that fits the video (23.976, 25, 29.97 fps), so films don't judder; it goes back when the player closes.
 - An episode counts as watched once the series' learned credits begin, so stopping at the credits no longer leaves it on the home as "5 min left". The library's watched mark uses the same rule (a 4-minute clip was marked watched after one minute).
 - Accessibility: the player's centre message (connection lost, errors, preparing) sits on a dark panel instead of straight on the picture, and the VLC player's time bar has a darker shade so the time reads on a white frame. The VLC player no longer calls every file "LIVE".
 - Accessibility: the player's title bar stays readable on bright pictures (a darker, longer shade behind it) and the red ZAPLA badge uses a deeper red so its small letters meet 4.5:1. New `scripts/kontrast.py` measures text contrast on the TV screens; the home pages and the series screen already passed.

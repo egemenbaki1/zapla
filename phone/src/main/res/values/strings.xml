@@ -138,6 +138,8 @@
     <string name="set_sub_pos">Subtitle position</string>
     <string name="set_sub_delay">Subtitle delay</string>
     <string name="set_audio_delay">Audio delay</string>
+    <string name="set_frame_rate">Match frame rate</string>
+    <string name="frame_rate_title">Match frame rate (the TV switches to the video\'s rate, so films don\'t judder; the screen may go dark for a moment when a video starts)</string>
     <string name="audio_delay_title">Audio delay (− if the sound comes after the picture: Bluetooth headphones, hearing aids, soundbars; + if before)</string>
     <string name="sec_fmt">%1$s s</string>
     <string name="set_aspect">Aspect ratio</string>
