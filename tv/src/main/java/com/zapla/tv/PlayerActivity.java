@@ -900,7 +900,7 @@ public class PlayerActivity extends Activity {
             o.put("active", p != null);
             if (p != null) {
                 // ExoPlayer ana iş parçacığından okunmalı; değerleri o an için kopyala
-                final long[] v = new long[3];
+                final long[] v = new long[5];
                 final boolean[] playing = new boolean[1];
                 final Object lock = new Object();
                 final boolean[] done = new boolean[1];
@@ -909,6 +909,8 @@ public class PlayerActivity extends Activity {
                     long d = p.getDuration();
                     v[1] = d == C.TIME_UNSET ? 0 : d;
                     v[2] = p.getPlaybackState();
+                    androidx.media3.exoplayer.DecoderCounters dc = p.getVideoDecoderCounters();   // for long-session measurement
+                    if (dc != null) { dc.ensureUpdated(); v[3] = dc.renderedOutputBufferCount; v[4] = dc.droppedBufferCount; } else v[3] = v[4] = -1;
                     playing[0] = p.getPlayWhenReady();
                     synchronized (lock) { done[0] = true; lock.notifyAll(); }
                 });
@@ -927,6 +929,7 @@ public class PlayerActivity extends Activity {
                 o.put("subLook", a.subLookNow());
                 if (firstFrameMs >= 0) o.put("firstFrameMs", firstFrameMs);
                 o.put("aspect", aspectNow);
+                if (v[3] >= 0) o.put("framesShown", v[3]).put("framesDropped", v[4]);
             }
             // only while the player screen is open: a closed one's old error is not today's news
             o.put("error", a != null ? lastError : "");
