@@ -2,6 +2,7 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- Phone settings: "Install on TV" (USB debugging) is now folded under "Advanced"; most people pair the remote with a code and get Zapla TV from Play.
 - Phone keyboard without Zapla TV: once the phone is paired with the TV's own remote service, typed text goes into the text box the TV shows, Turkish letters included (Android TV Remote v2 batch edit). Tested against a pretend TV; not yet on a real one.
 - Better sorting of sent titles into series and films. A fourth blind set of 90 titles scored 86.7% before the fix and 100% after; the other four sets stay at 100%. Now understood:
   - anime release titles ("[Group] Name - 05 (1080p)");

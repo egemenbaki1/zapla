@@ -773,22 +773,39 @@ public class HubActivity extends Activity implements Tv.Listener {
         col.addView(themeMsg);
         col.addView(row(this, Hifi.key(this, R.drawable.i_plus, t("Sedir'e tema gönder", "Send theme to Sedir"), false, v -> pickTheme())));
 
-        if (BuildConfig.ADB_TOOLS) {   // over network ADB: left out of the Play build, where Zapla TV comes from Play
-            col.addView(heading(this, t("TV'ye kur", "Install on TV")));
-            installMsg = note(this, t("Zapla TV'yi bu telefondan TV'ye kurar. TV'de Ayarlar › Cihaz Tercihleri › Geliştirici seçenekleri › USB hata ayıklama açık olmalı.",
-                    "Installs Zapla TV on the TV from this phone. On the TV, turn on Settings › Device Preferences › Developer options › USB debugging."));
-            col.addView(installMsg);
-            col.addView(row(this,
-                    Hifi.key(this, R.drawable.i_down, t("İndir ve kur", "Download and install"), false, v -> askTvIp(null)),
-                    Hifi.key(this, R.drawable.i_plus, t("APK seç", "Choose APK"), false, v -> pickApks())));
-        }
-
         col.addView(heading(this, t("Dil", "Language")));
         TextView tr = chip(this, "Türkçe", v -> Lang.set(this, "tr")), en = chip(this, "English", v -> Lang.set(this, "en"));
         boolean isTr = Lang.current(this).startsWith("tr");
         select(tr, isTr);
         select(en, !isTr);
         col.addView(row(this, tr, en));
+
+        if (BuildConfig.ADB_TOOLS) {   // over network ADB: left out of the Play build, where Zapla TV comes from Play
+            // "İleri": USB debugging is not for everyday users, so it stays folded until asked for
+            col.addView(heading(this, t("İleri", "Advanced")));
+            LinearLayout adv = new LinearLayout(this);
+            adv.setOrientation(LinearLayout.VERTICAL);
+            adv.setVisibility(View.GONE);
+            LinearLayout[] advKey = new LinearLayout[1];
+            advKey[0] = Hifi.key(this, 0, t("Geliştirici seçeneklerini göster", "Show developer options"), false, v -> {
+                boolean show = adv.getVisibility() != View.VISIBLE;
+                adv.setVisibility(show ? View.VISIBLE : View.GONE);
+                View lab = advKey[0].getChildAt(advKey[0].getChildCount() - 1);
+                advKey[0].setContentDescription(show ? t("Geliştirici seçeneklerini gizle", "Hide developer options") : t("Geliştirici seçeneklerini göster", "Show developer options"));
+                if (lab instanceof TextView) ((TextView) lab).setText(show ? t("Geliştirici seçeneklerini gizle", "Hide developer options") : t("Geliştirici seçeneklerini göster", "Show developer options"));
+            });
+            col.addView(note(this, t("Çoğu kişiye gerekmez: Zapla TV Play'den kurulur, kumanda kodla eşleşir. Bunlar TV'de USB hata ayıklama ister.",
+                    "Most people don't need these: Zapla TV installs from Play and the remote pairs with a code. These need USB debugging on the TV.")));
+            col.addView(row(this, advKey[0]));
+            adv.addView(heading(this, t("TV'ye kur", "Install on TV")));
+            installMsg = note(this, t("Zapla TV'yi bu telefondan TV'ye kurar. TV'de Ayarlar › Cihaz Tercihleri › Geliştirici seçenekleri › USB hata ayıklama açık olmalı.",
+                    "Installs Zapla TV on the TV from this phone. On the TV, turn on Settings › Device Preferences › Developer options › USB debugging."));
+            adv.addView(installMsg);
+            adv.addView(row(this,
+                    Hifi.key(this, R.drawable.i_down, t("İndir ve kur", "Download and install"), false, v -> askTvIp(null)),
+                    Hifi.key(this, R.drawable.i_plus, t("APK seç", "Choose APK"), false, v -> pickApks())));
+            col.addView(adv);
+        }
 
         col.addView(heading(this, t("Hakkında", "About")));
         String ver = "";
