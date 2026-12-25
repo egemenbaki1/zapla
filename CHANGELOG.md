@@ -2,6 +2,7 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- Measurement: `scripts/oturum.sh` records a long session minute by minute (position, frames shown/dropped, memory, still-watching prompt); `/status` now reports `framesShown` and `framesDropped`. A 125-minute emulator session played without a stop, buffering or memory growth (`docs/olcum/oturum-2saat-emulator.tsv`).
 - Phone (Play build): the TV installer that downloads an APK from GitHub is compiled out entirely (it was already unreachable from the UI); the store APK carries no download address. No video download feature exists in either build.
 - Screen reader: the Connect screen's settings are read with their state ("Phone keyboard, off. Select to turn on"), computed when read, so it is right after returning from system settings.
 - Screen reader labels on the series page and on every button whose text changes (Play/Resume/Next, Favourite…): read without symbols; episode cards read "Episode 3, Season 1, watched".
