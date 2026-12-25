@@ -41,4 +41,14 @@ public class IntroSkipTest {
         assertFalse(IntroSkip.offer(span, 146_000));
         assertFalse(IntroSkip.offer(null, 60_000));
     }
+
+    @Test public void creditsLearnedFromASkipToTheEnd() {
+        long dur = 45 * 60_000L;
+        assertTrue(IntroSkip.creditsFrom(dur - 300_000, dur - 10_000, dur) == 300_000);   // 5 min of credits
+        assertTrue(IntroSkip.creditsFrom(dur - 300_000, dur - 200_000, dur) < 0);   // stopped before the end: not the credits
+        assertTrue(IntroSkip.creditsFrom(dur - 20 * 60_000, dur - 5_000, dur) < 0);   // too far from the end
+        assertTrue(IntroSkip.creditsFrom(dur - 10_000, dur - 2_000, dur) < 0);   // already at the end
+        assertTrue(IntroSkip.cardWindow(-1) == IntroSkip.CREDITS_DEFAULT_MS);
+        assertTrue(IntroSkip.cardWindow(300_000) == 305_000);
+    }
 }

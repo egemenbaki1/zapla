@@ -293,6 +293,7 @@ public class PlayerActivity extends Activity {
         historyKey = History.keyOf(intent.getStringExtra("page"), titleText);
         series = Library.seriesKey(intent.getStringExtra("page"));
         intro = IntroSkip.get(this, series);
+        creditsLeft = IntroSkip.credits(this, series);
         introLearn = new IntroSkip();
         if (introChip != null) introChip.setVisibility(View.GONE);
         subsChecked = false;
@@ -660,6 +661,7 @@ public class PlayerActivity extends Activity {
     // ------------------------------------------------------------------ girişi atla
     private long[] intro;   // the series' learned intro {start, end} ms, or null
     private IntroSkip introLearn = new IntroSkip();
+    private long creditsLeft = -1;   // learned: the credits begin this long before the end
     private volatile long userSeekAt;
     private TextView introChip;
 
@@ -680,7 +682,15 @@ public class PlayerActivity extends Activity {
     /** Once a second: learn a finished skip, and show the button while the learned intro plays. */
     private void introTick() {
         if (player == null || introChip == null) return;
-        long[] learned = introLearn.done(android.os.SystemClock.uptimeMillis());
+        long[] skip = introLearn.chain(android.os.SystemClock.uptimeMillis());
+        long[] learned = skip != null && IntroSkip.learnable(skip[0], skip[1]) ? skip : null;
+        long dur = player.getDuration();
+        long cl = skip == null || learned != null || dur == C.TIME_UNSET ? -1 : IntroSkip.creditsFrom(skip[0], skip[1], dur);
+        if (cl > 0 && series != null) {
+            IntroSkip.saveCredits(this, series, cl);
+            creditsLeft = cl;
+            android.util.Log.i("ZaplaIntro", "credits " + series + " " + cl + " ms before the end");
+        }
         if (learned != null && series != null) {
             IntroSkip.save(this, series, learned);
             intro = learned;
@@ -779,7 +789,7 @@ public class PlayerActivity extends Activity {
             if (player == null || nextPage == null || nextPage.isEmpty()) { nextCard.setVisibility(View.GONE); return; }
             long d = player.getDuration(), p = player.getCurrentPosition();
             boolean ended = player.getPlaybackState() == Player.STATE_ENDED;
-            boolean credits = d != C.TIME_UNSET && d > 10 * 60_000L && d - p < 150_000;
+            boolean credits = d != C.TIME_UNSET && d > 10 * 60_000L && d - p < IntroSkip.cardWindow(creditsLeft);
             if (!ended) endedAt = 0;
             if (ended && endedAt == 0) endedAt = System.currentTimeMillis();
             boolean show = ended || credits;

@@ -26,10 +26,44 @@ final class IntroSkip {
 
     /** The finished skip as {start, end} once no press came for a while and it looks like an intro; else null. */
     long[] done(long now) {
+        long[] c = chain(now);
+        return c != null && learnable(c[0], c[1]) ? c : null;
+    }
+
+    /** The finished skip as {from, to}, whatever it was, once no press came for a while; reported once. */
+    long[] chain(long now) {
         if (from < 0 || now - at <= CHAIN_MS) return null;
-        long[] r = learnable(from, to) ? new long[]{from, to} : null;
+        long[] r = {from, to};
         from = -1;
         return r;
+    }
+
+    // ------------------------------------------------------------------ credits
+    static final long CREDITS_MIN_MS = 30_000L, CREDITS_MAX_MS = 8 * 60_000L, END_MS = 60_000L;
+    /** Without a learned length the next-episode card comes in the last 2.5 minutes. */
+    static final long CREDITS_DEFAULT_MS = 150_000L;
+
+    /**
+     * A skip near the end that reaches the last minute: the credits began where it started. Returns how long before the
+     * end they begin (ms), or -1.
+     */
+    static long creditsFrom(long fromMs, long toMs, long durMs) {
+        if (durMs <= 0) return -1;
+        long left = durMs - fromMs;
+        return left >= CREDITS_MIN_MS && left <= CREDITS_MAX_MS && toMs >= durMs - END_MS && toMs > fromMs ? left : -1;
+    }
+
+    /** How long before the end the next-episode card shows: a learned credits length (a little earlier), or the default. */
+    static long cardWindow(long learnedMs) {
+        return learnedMs > 0 ? Math.max(learnedMs + 5_000L, 20_000L) : CREDITS_DEFAULT_MS;
+    }
+
+    static long credits(Context c, String series) {
+        return series == null ? -1 : sp(c).getLong(series + "#credits", -1);
+    }
+
+    static void saveCredits(Context c, String series, long left) {
+        if (series != null && left > 0) sp(c).edit().putLong(series + "#credits", left).apply();
     }
 
     static boolean learnable(long fromMs, long toMs) {
