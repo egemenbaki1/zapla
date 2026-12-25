@@ -210,6 +210,7 @@ public class PlayerActivity extends Activity {
         root.addView(notice, nlp);
 
         buildNextCard(root);
+        buildIntroChip(root);
         setContentView(root);
         view.postDelayed(nextTick, 1000);
         current = this;
@@ -291,6 +292,9 @@ public class PlayerActivity extends Activity {
         historyExtras = History.extrasOf(intent);
         historyKey = History.keyOf(intent.getStringExtra("page"), titleText);
         series = Library.seriesKey(intent.getStringExtra("page"));
+        intro = IntroSkip.get(this, series);
+        introLearn = new IntroSkip();
+        if (introChip != null) introChip.setVisibility(View.GONE);
         subsChecked = false;
         findNextEpisode(intent.getStringExtra("page"), token);
         Index.add(this, intent, historyKey, titleText);
@@ -410,6 +414,11 @@ public class PlayerActivity extends Activity {
                     message.setVisibility(View.GONE);
                     if (!resumeFromHistory()) fixStartPosition();
                 }
+            }
+            @Override public void onPositionDiscontinuity(Player.PositionInfo was, Player.PositionInfo now, int reason) {
+                // only the user's own seeks teach the intro (arrows, the phone); resuming where you left off does not
+                if (reason == Player.DISCONTINUITY_REASON_SEEK && series != null && android.os.SystemClock.uptimeMillis() - userSeekAt < 2000)
+                    introLearn.seeked(was.positionMs, now.positionMs, android.os.SystemClock.uptimeMillis());
             }
             @Override public void onTrackSelectionParametersChanged(androidx.media3.common.TrackSelectionParameters p) {
                 if (!autoTracks) tracksPicked = true;   // the phone or the TV's own track menu changed something
@@ -638,6 +647,51 @@ public class PlayerActivity extends Activity {
         bumpHide();
     }
 
+    /** The focus is on one of the controller's buttons (the user went down to them): arrows move between them. */
+    private boolean onControlButton() {
+        View f = getCurrentFocus();
+        if (f == null || f == view || f instanceof androidx.media3.ui.DefaultTimeBar) return false;
+        if (f.getId() == androidx.media3.ui.R.id.exo_play_pause || f.getId() == androidx.media3.ui.R.id.exo_play
+                || f.getId() == androidx.media3.ui.R.id.exo_pause) return false;   // where the focus lands when the controls open
+        for (android.view.ViewParent p = f.getParent(); p != null; p = p.getParent()) if (p == view) return true;
+        return false;
+    }
+
+    // ------------------------------------------------------------------ girişi atla
+    private long[] intro;   // the series' learned intro {start, end} ms, or null
+    private IntroSkip introLearn = new IntroSkip();
+    private volatile long userSeekAt;
+    private TextView introChip;
+
+    private void buildIntroChip(FrameLayout root) {
+        introChip = Ui.text(this, Ui.sans700, 24, Ui.DARK);
+        introChip.setText(L.t("OK   \u23ED   Girişi atla", "OK   \u23ED   Skip intro"));
+        introChip.setContentDescription(L.t("Girişi atla. Tamam'a basın", "Skip intro. Press OK"));
+        introChip.setShadowLayer(0, 0, 0, 0);
+        introChip.setPadding(Ui.px(30), Ui.px(16), Ui.px(30), Ui.px(17));
+        introChip.setBackground(Ui.rounded(32, 0xFFFFFFFF, 0));
+        introChip.setElevation(Ui.px(20));
+        introChip.setVisibility(View.GONE);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+        lp.setMargins(0, 0, Ui.px(80), Ui.px(150));
+        root.addView(introChip, lp);
+    }
+
+    /** Once a second: learn a finished skip, and show the button while the learned intro plays. */
+    private void introTick() {
+        if (player == null || introChip == null) return;
+        long[] learned = introLearn.done(android.os.SystemClock.uptimeMillis());
+        if (learned != null && series != null) {
+            IntroSkip.save(this, series, learned);
+            intro = learned;
+            android.util.Log.i("ZaplaIntro", "learned " + series + " " + learned[0] + "-" + learned[1]);
+        }
+        boolean show = IntroSkip.offer(intro, player.getCurrentPosition()) && player.isPlaying()
+                && (nextCard == null || nextCard.getVisibility() != View.VISIBLE);
+        if (show && introChip.getVisibility() != View.VISIBLE) android.util.Log.i("ZaplaIntro", "offer at " + player.getCurrentPosition());
+        introChip.setVisibility(show ? View.VISIBLE : View.GONE);
+    }
+
     // ------------------------------------------------------------------ sıradaki bölüm
     private LinearLayout nextCard;
     private TextView nextShow, nextEp, nextCount;
@@ -721,6 +775,7 @@ public class PlayerActivity extends Activity {
     private final Runnable nextTick = new Runnable() {
         @Override public void run() {
             view.postDelayed(this, 1000);
+            introTick();
             if (player == null || nextPage == null || nextPage.isEmpty()) { nextCard.setVisibility(View.GONE); return; }
             long d = player.getDuration(), p = player.getCurrentPosition();
             boolean ended = player.getPlaybackState() == Player.STATE_ENDED;
@@ -764,6 +819,18 @@ public class PlayerActivity extends Activity {
     public boolean dispatchKeyEvent(KeyEvent e) {
         int k = e.getKeyCode();
         if (e.getAction() == KeyEvent.ACTION_DOWN) Watching.touch();
+        if (e.getAction() == KeyEvent.ACTION_DOWN && (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT
+                || k == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || k == KeyEvent.KEYCODE_MEDIA_REWIND)) userSeekAt = android.os.SystemClock.uptimeMillis();
+        // "Girişi atla" görünürken OK: girişin sonuna
+        if (introChip != null && introChip.getVisibility() == View.VISIBLE && !view.isControllerFullyVisible() && intro != null
+                && (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER)) {
+            if (e.getAction() == KeyEvent.ACTION_UP && player != null) {
+                android.util.Log.i("ZaplaIntro", "skipped to " + intro[1]);
+                player.seekTo(intro[1]);
+                introChip.setVisibility(View.GONE);
+            }
+            return true;
+        }
         // Sıradaki bölüm kartı görünürken OK: sıradakine geç
         if (nextCard != null && nextCard.getVisibility() == View.VISIBLE && !view.isControllerFullyVisible()
                 && (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER)) {
@@ -773,6 +840,14 @@ public class PlayerActivity extends Activity {
         // Geri: kontroller açık olsa da olmasa da oynatıcıdan tek basışta çık
         if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE) {
             if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled()) finish();
+            return true;
+        }
+        // Kontroller açıkken de Sağ/Sol sarar, odak bir kontrol düğmesinde değilse: art arda basışların hepsi sayılır
+        // (önceden kontroller açıldıktan sonraki basışlar boşa gidiyordu; 600 ms arayla 9 basışın 4'ü sarıyordu)
+        if (e.getAction() == KeyEvent.ACTION_DOWN && player != null && view.isControllerFullyVisible()
+                && (k == KeyEvent.KEYCODE_DPAD_RIGHT || k == KeyEvent.KEYCODE_DPAD_LEFT) && !onControlButton()) {
+            if (k == KeyEvent.KEYCODE_DPAD_RIGHT) player.seekForward(); else player.seekBack();
+            bumpHide();
             return true;
         }
         // Oynatma sırasında OK tuşu: duraklat/devam (kontroller kapalıyken)
@@ -1212,8 +1287,8 @@ public class PlayerActivity extends Activity {
             case "toggle": p.setPlayWhenReady(!p.getPlayWhenReady()); break;
             case "play": p.play(); break;
             case "pause": p.pause(); break;
-            case "seek": if (Double.isNaN(value)) return; p.seekTo((long) (value * 1000)); break;
-            case "seekby": p.seekTo(Math.max(0, p.getCurrentPosition() + (long) (value * 1000))); break;
+            case "seek": if (Double.isNaN(value)) return; a.userSeekAt = android.os.SystemClock.uptimeMillis(); p.seekTo((long) (value * 1000)); break;
+            case "seekby": a.userSeekAt = android.os.SystemClock.uptimeMillis(); p.seekTo(Math.max(0, p.getCurrentPosition() + (long) (value * 1000))); break;
             case "audio": select(a, "audio", (int) value); return;
             case "text": select(a, "text", (int) value); return;
             case "video": a.selectVideo((int) value); return;

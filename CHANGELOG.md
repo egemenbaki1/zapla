@@ -2,6 +2,8 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- Skip intro, learned: skip an episode's intro by hand once (arrows or the phone) and the next episodes of that series offer "OK ⏭ Girişi atla" at the same moment. No database or account.
+- Fix: quick Right/Left presses while the controls are open now all seek (before, the presses after the controls opened moved between buttons: 4 of 9 seeked).
 - Title matching: a fifth blind set of 90 titles scored 83.3% before the fix and 100% after; the other five sets stay at 100%. Now understood: ordinal and roman-numeral seasons ("İkinci Sezon", "Season IV", "Mob Psycho 100 II - 03"), IPTV language prefixes ("TR |"), "Part 2 - Episode 4", "S4, Ep2", "#5", and film sites without a year ("Tek Parça izle").
 - Measurement: `scripts/oturum.sh` records a long session minute by minute (position, frames shown/dropped, memory, still-watching prompt); `/status` now reports `framesShown` and `framesDropped`. A 125-minute emulator session played without a stop, buffering or memory growth (`docs/olcum/oturum-2saat-emulator.tsv`).
 - Phone (Play build): the TV installer that downloads an APK from GitHub is compiled out entirely (it was already unreachable from the UI); the store APK carries no download address. No video download feature exists in either build.
