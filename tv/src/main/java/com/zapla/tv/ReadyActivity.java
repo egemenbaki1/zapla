@@ -247,6 +247,7 @@ public class ReadyActivity extends Activity {
             final int idx = i;
             TextView t = Ui.text(this, Ui.sans700, 25, Ui.INK_DIM);
             t.setText(NAV[i]);
+            t.setContentDescription(Spoken.nav(NAV[i]));   // a screen reader says the word, not the symbol
             t.setGravity(Gravity.CENTER_VERTICAL);
             t.setSingleLine(true);
             t.setPadding(Ui.px(24), 0, Ui.px(16), 0);
@@ -1225,6 +1226,7 @@ public class ReadyActivity extends Activity {
                 railScroll.smoothScrollTo(0, rail.getTop());   // odaktaki raf görünür alanın en üstünde
             }
         });
+        card.setContentDescription(Spoken.card(e.name.show, e.name.episode, spokenState(e)));
         card.setOnClickListener(v -> { if (e.kind.equals(MATCH)) fixMatch(e); else if (e.kind.equals(SERIES)) openSeries(e); else play(e, false); });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.px(410), Ui.px(186));
         lp.rightMargin = Ui.px(26);
@@ -1248,6 +1250,17 @@ public class ReadyActivity extends Activity {
             return L.t("izleniyor · " + next, "watching · " + next);
         }
         return seen + " / " + total + L.t(" bölüm izlendi", " episodes watched");
+    }
+
+    /** The card's state as a screen reader says it: the same facts as its badge, in plain words. */
+    private String spokenState(Entry e) {
+        if (e.kind.equals(SERIES)) return seriesMetaText(e.done, e.pos, e.dur, e.started, e.title);
+        if (e.kind.equals(NEXT)) return L.t("yeni bölüm", "new episode");
+        if (e.done) return L.t("izlendi", "watched");
+        if (e.kind.equals(LATER)) return L.t("telefondan, sonra izle", "from your phone, watch later");
+        if (e.kind.equals(MATCH)) return L.t("eşleşme bekliyor, seçince düzelt", "needs a match, select to fix");
+        if (e.dur <= 0) return e.kind.equals(FAV) ? L.t("favori", "favourite") : "";
+        return Spoken.duration(History.time(Math.max(0, e.dur - e.pos))) + L.t(" kaldı", " left");
     }
 
     private View footer(Entry e) {
