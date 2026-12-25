@@ -15,6 +15,41 @@ final class FrameRate {
 
     static final double TOLERANCE = 0.0005;
 
+    /** The viewer's setting (phone → Player settings), shared by both players. */
+    static boolean on(android.content.Context c) {
+        return c.getSharedPreferences("player", android.content.Context.MODE_PRIVATE).getBoolean("matchFrameRate", false);
+    }
+
+    /**
+     * Asks the window for the fitting mode (or, with the setting off, for none). asked: the mode this player asked
+     * for so far (0: none); returns the new one. tag: the player, for the log.
+     */
+    static int apply(android.app.Activity a, double fps, int asked, String tag) {
+        if (!on(a)) return drop(a, asked);
+        android.view.Display d = a.getWindowManager().getDefaultDisplay();
+        android.view.Display.Mode[] all = d.getSupportedModes();
+        double[][] modes = new double[all.length][];
+        for (int i = 0; i < all.length; i++)
+            modes[i] = new double[]{all[i].getModeId(), all[i].getPhysicalWidth(), all[i].getPhysicalHeight(), all[i].getRefreshRate()};
+        int id = pick(modes, d.getMode().getModeId(), fps);
+        android.util.Log.i("ZaplaFps", tag + ": video " + fps + " fps, display " + d.getMode().getRefreshRate() + " Hz, "
+                + all.length + " modes -> " + (id < 0 ? "keep" : "mode " + id));
+        if (id < 0 || id == asked) return asked;
+        android.view.WindowManager.LayoutParams lp = a.getWindow().getAttributes();
+        lp.preferredDisplayModeId = id;
+        a.getWindow().setAttributes(lp);
+        return id;
+    }
+
+    /** Gives the TV back its own mode; returns 0. */
+    static int drop(android.app.Activity a, int asked) {
+        if (asked == 0) return 0;
+        android.view.WindowManager.LayoutParams lp = a.getWindow().getAttributes();
+        lp.preferredDisplayModeId = 0;
+        a.getWindow().setAttributes(lp);
+        return 0;
+    }
+
     /** True when {@code hz} shows {@code fps} without pulldown: hz is a whole multiple of fps. */
     static boolean fits(double hz, double fps) {
         if (hz <= 0 || fps <= 0) return false;

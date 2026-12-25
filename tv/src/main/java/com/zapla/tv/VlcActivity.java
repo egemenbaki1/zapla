@@ -59,6 +59,7 @@ public class VlcActivity extends Activity {
             VlcActivity a = current;
             MediaPlayer p = a == null ? null : a.mp;
             o.put("active", p != null && vlcError.isEmpty());
+            o.put("frameRate", a != null && FrameRate.on(a));
             if (p != null && vlcError.isEmpty()) {
                 o.put("position", Math.max(0, p.getTime()) / 1000.0);
                 o.put("duration", Math.max(0, p.getLength()) / 1000.0);
@@ -87,6 +88,10 @@ public class VlcActivity extends Activity {
             case "pause": p.pause(); break;
             case "seek": if (!Double.isNaN(value) && value >= 0) p.setTime((long) (value * 1000)); break;
             case "seekby": p.setTime(Math.max(0, p.getTime() + (long) (value * 1000))); break;
+            case "framerate":   // the setting itself is saved by PlayerActivity.control
+                a.fpsTries = 0;
+                a.matchFrameRate();
+                break;
             default: return;
         }
         a.showControls();
@@ -237,11 +242,45 @@ public class VlcActivity extends Activity {
         } catch (Exception ignored) { }
     }
 
+    private int askedMode;   // the display mode this player asked for, 0 when none
+
+    /** Frame-rate matching, as the first player (FrameRate): the rate of the track VLC is showing. */
+    private void matchFrameRate() {
+        if (mp == null) return;
+        double fps = -1;
+        org.videolan.libvlc.interfaces.IMedia.VideoTrack t = mp.getCurrentVideoTrack();
+        if (t != null && t.frameRateDen > 0 && t.frameRateNum > 0) fps = (double) t.frameRateNum / t.frameRateDen;
+        org.videolan.libvlc.interfaces.IMedia m = fps > 0 ? null : mp.getMedia();
+        if (m != null) {   // the player's track often leaves the rate empty; the media's own track list has it
+            try {
+                for (int i = 0; i < m.getTrackCount() && fps <= 0; i++) {
+                    org.videolan.libvlc.interfaces.IMedia.Track tr = m.getTrack(i);
+                    if (tr instanceof org.videolan.libvlc.interfaces.IMedia.VideoTrack) {
+                        org.videolan.libvlc.interfaces.IMedia.VideoTrack v = (org.videolan.libvlc.interfaces.IMedia.VideoTrack) tr;
+                        if (v.frameRateDen > 0 && v.frameRateNum > 0) fps = (double) v.frameRateNum / v.frameRateDen;
+                    }
+                }
+            } finally { m.release(); }
+        }
+        if (fps <= 0 && fpsTries++ < 5) {   // VLC fills the rate in a moment after the picture is up
+            spinner.postDelayed(this::matchFrameRate, 800);
+            return;
+        }
+        if (t != null) android.util.Log.i("ZaplaFps", "vlc track " + t.width + "x" + t.height + " rate " + t.frameRateNum + "/" + t.frameRateDen);
+        askedMode = FrameRate.apply(this, fps, askedMode, "vlc");
+    }
+
+    private int fpsTries;
+
     private void onEvent(MediaPlayer.Event e) {
         switch (e.type) {
             case MediaPlayer.Event.Paused:
             case MediaPlayer.Event.Stopped:
                 getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);   // paused: the TV may sleep
+                break;
+            case MediaPlayer.Event.Vout:   // the picture is up: the video track and its frame rate are known
+                fpsTries = 0;
+                matchFrameRate();
                 break;
             case MediaPlayer.Event.Playing:
                 getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
@@ -362,6 +401,7 @@ public class VlcActivity extends Activity {
         super.onStop();
         CastService.visibleScreens = Math.max(0, CastService.visibleScreens - 1);
         saveHistory();
+        askedMode = FrameRate.drop(this, askedMode);   // the TV goes back to its own mode
         release();
         if (!isFinishing()) finishAndRemoveTask();
         CastService.idle(this);

@@ -1243,7 +1243,7 @@ public class PlayerActivity extends Activity {
     private double subDelaySec = 0;
 
     // ------------------------------------------------------------------ kare hızı eşleme
-    private boolean frameRateOn() { return getSharedPreferences("player", MODE_PRIVATE).getBoolean("matchFrameRate", false); }
+    private boolean frameRateOn() { return FrameRate.on(this); }
 
     private int askedMode;   // the display mode this player asked for, 0 when none
 
@@ -1268,29 +1268,10 @@ public class PlayerActivity extends Activity {
         if (fps <= 0) { androidx.media3.common.Format f = player.getVideoFormat(); fps = f == null ? -1 : f.frameRate; }
         if (fps > 0 && Math.abs(fps - lastFps) < 0.001 && askedMode != 0) return;   // already asked for this video
         if (fps > 0) lastFps = fps;
-        android.view.Display d = getWindowManager().getDefaultDisplay();
-        android.view.Display.Mode[] all = d.getSupportedModes();
-        double[][] modes = new double[all.length][];
-        for (int i = 0; i < all.length; i++)
-            modes[i] = new double[]{all[i].getModeId(), all[i].getPhysicalWidth(), all[i].getPhysicalHeight(), all[i].getRefreshRate()};
-        int cur = d.getMode().getModeId();
-        int id = FrameRate.pick(modes, cur, fps);
-        android.util.Log.i("ZaplaFps", "video " + fps + " fps, display " + d.getMode().getRefreshRate() + " Hz, "
-                + all.length + " modes -> " + (id < 0 ? "keep" : "mode " + id));
-        if (id < 0 || id == askedMode) return;
-        android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
-        lp.preferredDisplayModeId = id;
-        getWindow().setAttributes(lp);
-        askedMode = id;
+        askedMode = FrameRate.apply(this, fps, askedMode, "exo");
     }
 
-    private void dropDisplayMode() {
-        if (askedMode == 0) return;
-        android.view.WindowManager.LayoutParams lp = getWindow().getAttributes();
-        lp.preferredDisplayModeId = 0;
-        getWindow().setAttributes(lp);
-        askedMode = 0;
-    }
+    private void dropDisplayMode() { askedMode = FrameRate.drop(this, askedMode); }
 
     void frameRate(boolean on) {
         getSharedPreferences("player", MODE_PRIVATE).edit().putBoolean("matchFrameRate", on).apply();
@@ -1414,6 +1395,8 @@ public class PlayerActivity extends Activity {
                     action.equals("volup") ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI);
             return;
         }
+        if (action.equals("framerate"))   // a setting of the TV, not of one video: kept whichever player (or none) is open
+            ctx.getSharedPreferences("player", Context.MODE_PRIVATE).edit().putBoolean("matchFrameRate", value >= 0.5).apply();
         PlayerActivity a = current;
         if (a == null) { VlcActivity.control(action, value); return; }   // the video moved to VLC
         if (action.equals("stop")) { a.finish(); return; }   // video yüklenmemiş olsa da (hata ekranı) kapat
