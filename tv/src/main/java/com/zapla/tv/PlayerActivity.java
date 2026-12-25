@@ -158,13 +158,13 @@ public class PlayerActivity extends Activity {
         top.setOrientation(LinearLayout.VERTICAL);
         top.setPadding(Ui.px(80), Ui.px(56), Ui.px(80), Ui.px(40));
         top.setBackground(new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xB3000000, 0x00000000}));
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xE6000000, 0xB3000000, 0x00000000}));   // the title stays readable on a white frame (kontrast.py)
         brand = Ui.text(this, Ui.sans700, 18, 0xFFFFFFFF);
         brand.setText(Ui.BRAND.toUpperCase(java.util.Locale.ROOT));   // "CANLI" only for a real live stream: see markLive
         brand.setLetterSpacing(.12f);
         brand.setShadowLayer(0, 0, 0, 0);
         brand.setPadding(Ui.px(14), Ui.px(7), Ui.px(14), Ui.px(7));
-        brand.setBackground(Ui.rounded(10, Ui.RED, 0));
+        brand.setBackground(Ui.rounded(10, Ui.RED_BADGE, 0));
         title = Ui.text(this, Ui.sans700, 46, 0xFFFFFFFF);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);

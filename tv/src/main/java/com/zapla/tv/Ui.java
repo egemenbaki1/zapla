@@ -24,6 +24,8 @@ final class Ui {
     static final int RED = 0xFFFF3B30;     // yay�nda (program)
     static final int GREEN = 0xFF2FD06B;   // haz�r / �nizleme
     static final int ACCENT = RED;
+    // white text on a red badge: RED gives 3.5:1, too little for 18 px letters; this keeps the brand red and reads at 5:1
+    static final int RED_BADGE = 0xFFD32F2F;
     static final String BRAND = "Zapla";
     static final int GLASS = 0x57121016;
     static final int GLASS_STRONG = 0x8C121016;
