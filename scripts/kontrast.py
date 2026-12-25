@@ -11,6 +11,7 @@ a look, a passing one is not proof.
 import io, os, re, subprocess, sys
 from PIL import Image
 
+sys.stdout.reconfigure(encoding="utf-8", errors="replace")   # a Windows console cannot print every glyph
 SERIAL, LABEL = sys.argv[1], sys.argv[2]
 OUT = sys.argv[3] if len(sys.argv) > 3 else "kontrast"
 ENV = dict(os.environ, MSYS_NO_PATHCONV="1")

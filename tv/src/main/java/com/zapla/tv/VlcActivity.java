@@ -129,9 +129,11 @@ public class VlcActivity extends Activity {
 
         message = Ui.text(this, Ui.sans600, 28, Ui.INK);
         message.setGravity(Gravity.CENTER);
-        message.setPadding(Ui.px(160), 0, Ui.px(160), 0);
+        message.setBackground(Ui.rounded(24, 0xE6121418, 0));   // as PlayerActivity: readable over a bright frame
+        message.setPadding(Ui.px(44), Ui.px(26), Ui.px(44), Ui.px(28));
+        message.setMaxWidth(Ui.px(1400));
         message.setVisibility(View.GONE);
-        root.addView(message, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
+        root.addView(message, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
 
         // üst şerit
         top = new LinearLayout(this);
@@ -140,7 +142,8 @@ public class VlcActivity extends Activity {
         top.setBackground(new android.graphics.drawable.GradientDrawable(
                 android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xE6000000, 0xB3000000, 0x00000000}));   // as PlayerActivity: readable on a white frame
         TextView brand = Ui.text(this, Ui.sans700, 18, 0xFFFFFFFF);
-        brand.setText(L.t("●  YAYINDA  ·  GENİŞ BİÇİM DESTEĞİ", "●  LIVE  ·  WIDE FORMAT SUPPORT"));
+        // not "LIVE": this player opens files too, and the ExoPlayer screen says "CANLI" only for a real live stream
+        brand.setText(Ui.BRAND.toUpperCase(java.util.Locale.ROOT) + L.t("  ·  GENİŞ BİÇİM DESTEĞİ", "  ·  WIDE FORMAT SUPPORT"));
         brand.setLetterSpacing(.12f);
         brand.setShadowLayer(0, 0, 0, 0);
         brand.setPadding(Ui.px(14), Ui.px(7), Ui.px(14), Ui.px(7));
@@ -161,7 +164,7 @@ public class VlcActivity extends Activity {
         bottom.setOrientation(LinearLayout.VERTICAL);
         bottom.setPadding(Ui.px(80), Ui.px(60), Ui.px(80), Ui.px(56));
         bottom.setBackground(new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xB3000000, 0x00000000}));
+                android.graphics.drawable.GradientDrawable.Orientation.BOTTOM_TOP, new int[]{0xF0000000, 0xD0000000, 0x00000000}));   // the time read 1.8:1 on a white frame (kontrast.py)
         LinearLayout row = new LinearLayout(this);
         row.setGravity(Gravity.CENTER_VERTICAL);
         state = Ui.text(this, Ui.sans700, 26, 0xFFFFFFFF);

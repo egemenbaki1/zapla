@@ -2,6 +2,7 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- Accessibility: the player's centre message (connection lost, errors, preparing) sits on a dark panel instead of straight on the picture, and the VLC player's time bar has a darker shade so the time reads on a white frame. The VLC player no longer calls every file "LIVE".
 - Accessibility: the player's title bar stays readable on bright pictures (a darker, longer shade behind it) and the red ZAPLA badge uses a deeper red so its small letters meet 4.5:1. New `scripts/kontrast.py` measures text contrast on the TV screens; the home pages and the series screen already passed.
 - Audio delay (lip sync): phone › Playback settings › Audio delay, −1 to +0.5 s. Brings late Bluetooth, hearing-aid and soundbar sound back in line with the picture; applies at once, kept per TV. Measured: the gap between the picture shown and the sound moved by exactly the delay set.
 - Live streams recover: falling behind the live window goes back to the live edge instead of an error (before, it switched to VLC, which crashed on it); a live stream stuck loading for 20 s jumps back to live and reloads. At most 4 times in 5 minutes.

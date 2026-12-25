@@ -198,8 +198,12 @@ public class PlayerActivity extends Activity {
         message = Ui.text(this, Ui.sans600, 28, Ui.INK);
         message.setGravity(Gravity.CENTER);
         message.setVisibility(View.GONE);
-        message.setPadding(Ui.px(120), 0, Ui.px(120), 0);
-        root.addView(message, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
+        // "connection lost", errors and "preparing" can sit over a frozen bright frame: a dark panel behind the words
+        // keeps them readable (light text with only a soft shadow measured ~1.1:1 on a white frame)
+        message.setBackground(Ui.rounded(24, 0xE6121418, 0));
+        message.setPadding(Ui.px(44), Ui.px(26), Ui.px(44), Ui.px(28));
+        message.setMaxWidth(Ui.px(1400));
+        root.addView(message, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
 
         notice = Ui.text(this, Ui.sans600, 22, Ui.INK);
         notice.setBackground(Ui.rounded(18, 0xF01A1D22, 0));
