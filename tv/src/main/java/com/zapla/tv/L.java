@@ -33,4 +33,7 @@ final class L {
     static String season(Object n) { return t(n + ". Sezon", "Season " + n); }
 
     static String episode(Object n) { return t(n + ". Bölüm", "Episode " + n); }
+
+    /** English count with its noun: "1 season", "2 seasons" (Turkish needs no plural after a number). */
+    static String n(int n, String one, String many) { return n + " " + (n == 1 ? one : many); }
 }

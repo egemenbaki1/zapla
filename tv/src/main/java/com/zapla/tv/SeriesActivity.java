@@ -268,7 +268,7 @@ public class SeriesActivity extends Activity {
         title.setText(series.name);
         int seasons = series.seasons.size(), total = series.count(), seen = 0;
         for (Catalog.Episode e : series.all()) if (progress.watched(e)) seen++;
-        meta.setText(L.t(seasons + " Sezon   ·   " + total + " Bölüm   ·   ", seasons + " seasons   ·   " + total + " episodes   ·   ") + series.site);
+        meta.setText(L.t(seasons + " Sezon   ·   " + total + " Bölüm   ·   ", L.n(seasons, "season", "seasons") + "   ·   " + L.n(total, "episode", "episodes") + "   ·   ") + series.site);
         boolean tmdb = Tmdb.enabled(this);
         btnMatch.setVisibility(tmdb ? View.VISIBLE : View.GONE);
         JSONObject m = Tmdb.meta(this, TitleParser.SERIES, series.name, 0);

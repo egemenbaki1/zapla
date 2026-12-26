@@ -2,6 +2,7 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- English counts read correctly ("1 season, 1 episode", not "1 seasons, 1 episodes"); screen-reader names checked on every TV screen, none missing.
 - The player's settings menu (speed, audio, subtitles) is TV-sized: larger text and rows, no longer covering the gear.
 - Match frame rate (off by default; phone → Player settings): the TV switches to a refresh rate that fits the video (23.976, 25, 29.97 fps), so films don't judder; it goes back when the player closes. Works in the VLC player too (not for WMV, which carries no frame rate).
 - An episode counts as watched once the series' learned credits begin, so stopping at the credits no longer leaves it on the home as "5 min left". The library's watched mark uses the same rule (a 4-minute clip was marked watched after one minute).

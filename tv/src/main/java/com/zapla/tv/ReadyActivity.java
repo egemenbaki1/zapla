@@ -1116,7 +1116,7 @@ public class ReadyActivity extends Activity {
             int seen = 0;
             for (Catalog.Episode ep : eps) if (pr.watched(ep)) seen++;
             Catalog.Episode t = Catalog.resumeTarget(cs, pr);
-            e.name.episode = L.t(cs.seasons.size() + " Sezon · " + eps.size() + " Bölüm", cs.seasons.size() + " seasons · " + eps.size() + " episodes");
+            e.name.episode = L.t(cs.seasons.size() + " Sezon · " + eps.size() + " Bölüm", L.n(cs.seasons.size(), "season", "seasons") + " · " + L.n(eps.size(), "episode", "episodes"));
             e.pos = seen;
             e.dur = eps.size();
             e.done = t == null && !eps.isEmpty();
