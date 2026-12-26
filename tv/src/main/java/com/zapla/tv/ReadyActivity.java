@@ -63,8 +63,27 @@ public class ReadyActivity extends Activity {
     private static final String CONTINUE = "continue", NEXT = "next", FAV = "fav", DONE = "done", SERIES = "series", LATER = "later", MATCH = "match";
     /** The phone saved a page for later while Home is open: show it at once. Held here, the prefs keep only a weak reference. */
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener laterListener = (p, k) -> {
-        if ("later".equals(k)) runOnUiThread(() -> { if (!isFinishing() && !isDestroyed()) rebuild(); });
+        if ("later".equals(k)) runOnUiThread(() -> { if (!isFinishing() && !isDestroyed()) { rebuild(); fetchLaterPosters(); } });
     };
+
+    /** A page the phone just saved gets its poster now, not at the next visit (only pages still without one). */
+    private void fetchLaterPosters() {
+        final List<String> missing = new ArrayList<>();
+        for (JSONObject l : Library.later(this)) {
+            String p = l.optString("page");
+            if (!p.isEmpty() && !Library.artFile(this, p).exists()) missing.add(p);
+        }
+        if (missing.isEmpty()) return;
+        try {
+            io.execute(() -> {
+                for (String p : missing) {
+                    if (Thread.currentThread().isInterrupted()) return;
+                    Library.ensureArt(this, p);
+                    if (Library.artFile(this, p).exists()) runOnUiThread(() -> updatePosters(p));
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException closing) { /* the screen is closing */ }
+    }
     private static final int S_HOME = 0, S_SERIES = 1, S_FILMS = 2, S_FAVS = 3, S_DONE = 4, S_CONNECT = 5, S_EXIT = 6;
     private static String[] nav() { return new String[]{L.t("⌂    Ana Sayfa", "⌂    Home"), L.t("▤    Diziler", "▤    Series"), L.t("▶    Filmler", "▶    Films"), L.t("♡    Favoriler", "♡    Favourites"), L.t("✓    İzlenenler", "✓    Watched"), L.t("⇄    Bağlantı", "⇄    Connect"), L.t("✕    Çıkış", "✕    Exit")}; }
     private static String[] titles() { return new String[]{L.t("Ana Sayfa", "Home"), L.t("Diziler", "Series"), L.t("Filmler", "Films"), L.t("Favoriler", "Favourites"), L.t("İzlenenler", "Watched"), L.t("Bağlantı", "Connect"), ""}; }
@@ -86,7 +105,9 @@ public class ReadyActivity extends Activity {
     private LinearLayout nav, content, info, buttons, rails, pairPanel, codeRow, connectPanel;
     private final List<TextView> navItems = new ArrayList<>();
     private int section = S_HOME;
-    private ImageView backdrop;
+    private ImageView backdrop, backdrop2;
+    private Ambient ambient;
+    private String heroShownId;   // the card the info strip last described: a new one slides in
     private TextView sectionTitle, sectionSub, statusText, eyebrow, infoTitle, infoEpisode, infoMeta, infoRemain;
     private LinearLayout infoProgress;
     private View infoFill, infoRest;
@@ -184,12 +205,16 @@ public class ReadyActivity extends Activity {
         FrameLayout backBox = new FrameLayout(this);
         backBox.setClipToOutline(true);
         backBox.setOutlineProvider(ViewOutlineProvider.BOUNDS);
+        View room = new View(this);
         backdrop = new ImageView(this);
-        backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        backdrop.setAlpha(0f);
-        if (android.os.Build.VERSION.SDK_INT >= 31)
-            backdrop.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(Ui.px(70), Ui.px(70), android.graphics.Shader.TileMode.CLAMP));
-        backBox.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
+        backdrop2 = new ImageView(this);
+        for (ImageView v : new ImageView[]{backdrop, backdrop2}) {
+            v.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            if (android.os.Build.VERSION.SDK_INT >= 31)
+                v.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(Ui.px(70), Ui.px(70), android.graphics.Shader.TileMode.CLAMP));
+            backBox.addView(v, new FrameLayout.LayoutParams(-1, -1));
+        }
+        ambient = new Ambient(backdrop, backdrop2, .45f, room);
         root.addView(backBox, at(1000, 0, 920, 520));
         View fadeL = new View(this);
         fadeL.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{BG, 0xCC0A0B0E, 0x000A0B0E}));
@@ -197,6 +222,14 @@ public class ReadyActivity extends Activity {
         View fadeB = new View(this);
         fadeB.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x000A0B0E, BG}));
         root.addView(fadeB, at(1000, 300, 920, 220));
+        // ambiyans: the room's light in the poster's colour. Over the picture and its fades (under them, the fades'
+        // page-coloured edges drew a dark box in the lit room), under the text, the menu and the cards.
+        root.addView(room, new FrameLayout.LayoutParams(-1, -1));
+        // the status line (dim text) sits over the picture's top edge: a bright poster left it at 3.8:1 even before the
+        // light; this shade keeps it readable over any picture and light (Ambient.TOP_SHADE)
+        View topShade = new View(this);
+        topShade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, Ambient.TOP_SHADE));
+        root.addView(topShade, at(NAV_W, 0, 1920 - NAV_W, 170));   // full width: a box edge at x 1000 showed in the light
 
         buildNav();
         buildContent();
@@ -613,6 +646,7 @@ public class ReadyActivity extends Activity {
     @Override
     protected void onDestroy() {
         getSharedPreferences("library", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(laterListener);
+        ambient.release();
         grabber.cancel();
         io.shutdownNow();
         super.onDestroy();
@@ -1023,7 +1057,8 @@ public class ReadyActivity extends Activity {
         infoProgress.setVisibility(View.GONE);
         infoRemain.setText("");
         buttons.setVisibility(View.GONE);
-        backdrop.animate().alpha(0f).setDuration(250).start();
+        ambient.clear();
+        heroShownId = null;
     }
 
     // ------------------------------------------------------------------ bağlantı bölümü
@@ -1371,9 +1406,25 @@ public class ReadyActivity extends Activity {
         btnRemove.setVisibility(!series && (e.kind.equals(LATER) || (e.history != null && !next && !e.kind.equals(FAV))) ? View.VISIBLE : View.GONE);
         buttons.setVisibility(View.VISIBLE);
 
-        Bitmap b = Library.art(this, e.page, 400);
-        backdrop.setImageBitmap(b);
-        backdrop.animate().alpha(b == null ? 0f : .45f).setDuration(300).start();
+        ambient.show(e.page, () -> Library.art(this, e.page, 400), tint(e.name.show));
+        arrive(e);
+    }
+
+    /**
+     * A new card in focus: its text comes in from a little to the right and brightens, so the eye sees that the strip
+     * now speaks of another card (it was rewritten in one frame). The same card refreshed (favourite toggled) does not
+     * move. With animations removed in the TV's settings the text is simply there.
+     */
+    private void arrive(Entry e) {
+        String id = e.id();
+        if (id.equals(heroShownId)) return;
+        heroShownId = id;
+        info.animate().cancel();
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) { info.setAlpha(1f); info.setTranslationX(0); return; }
+        info.setAlpha(.25f);
+        info.setTranslationX(Ui.px(18));
+        info.animate().alpha(1f).translationX(0).setDuration(240)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f)).start();
     }
 
     /** A series or film TMDB found nothing for: say so, and make "Fix the match" the one action. */
@@ -1391,7 +1442,8 @@ public class ReadyActivity extends Activity {
         btnPlay.setOnClickListener(v -> { if (heroEntry != null && heroEntry.kind.equals(MATCH)) fixMatch(heroEntry); });
         for (View b : new View[]{btnEpisodes, btnRestart, btnFav, btnWatched, btnMatch, btnRemove}) b.setVisibility(View.GONE);
         buttons.setVisibility(View.VISIBLE);
-        backdrop.animate().alpha(0f).setDuration(300).start();
+        ambient.clear();
+        arrive(e);
     }
 
     /** The film this card is, as the library parsed it; null for episodes and other videos. */
@@ -1515,6 +1567,8 @@ public class ReadyActivity extends Activity {
             if (sk != null && !latestBySeries.containsKey(sk)) latestBySeries.put(sk, e);
         }
         for (JSONObject f : Library.favorites(this)) if (!pages.contains(f.optString("page"))) pages.add(f.optString("page"));
+        // "sent from your phone" cards had no poster until they were played: they are looked up like the others
+        for (JSONObject l : Library.later(this)) { String lp = l.optString("page"); if (!lp.isEmpty() && !pages.contains(lp)) pages.add(lp); }
 
         io.execute(() -> {
             for (String p : pages) {
