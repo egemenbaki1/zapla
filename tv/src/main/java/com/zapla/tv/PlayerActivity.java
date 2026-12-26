@@ -271,6 +271,7 @@ public class PlayerActivity extends Activity {
     private void load(Intent intent) {
         lastFps = -1;   // a new video: its own frame rate, not the last one's
         if (menu != null) { menu.close(); menu.dropPending(); }   // its subtitle and audio rows belong to the old video
+        if (subDelaySec != 0) { subDelaySec = 0; Subs.shift(this, 0); }   // a delay belongs to one video, not to the next
         String url = intent.getStringExtra("url");
         if (url == null) { finish(); return; }
         // Önceki videonun konumunu, başlık yeni videoya geçmeden ÖNCE kaydet (yoksa eski kayıt yeni adı alır)
@@ -781,6 +782,7 @@ public class PlayerActivity extends Activity {
     }
 
     private void showControls() {
+        if (menu != null && menu.shown()) return;   // the settings menu keeps the focus (the controller would take it to play/pause)
         view.showController();
         bumpHide();
     }
@@ -1102,6 +1104,7 @@ public class PlayerActivity extends Activity {
     @Override
     protected void onStop() {
         super.onStop();
+        if (menu != null) menu.dropPending();   // a subtitle delay still waiting is not applied to a closing player
         CastService.visibleScreens = Math.max(0, CastService.visibleScreens - 1);
         // Oynatıcıdan çıkılınca (Geri, Ana ekran, başka uygulama) tamamen kapan: yalnızca konum hatırlanır,
         // bellekte oynatıcı ya da görüntü tutulmaz.
@@ -1429,12 +1432,19 @@ public class PlayerActivity extends Activity {
     }
 
     /** Altyazıyı kaydır: ayrı dosyalar yeniden yazılır, videonun içindekiler okunurken kaydırılır; yayın aynı yerden yeniden hazırlanır. */
-    private void subDelay(double sec) {
-        if (!hasTextTrack()) { showNotice(L.t("Bu videoda altyazı yok", "This video has no subtitles")); return; }
+    /** When the last subtitle-delay reload began: its tracks are not known yet for a moment, the subtitles are still there. */
+    private long subReloadAt;
+
+    void subDelay(double sec) {
+        if (Double.isNaN(sec)) return;
+        if (!hasTextTrack() && android.os.SystemClock.uptimeMillis() - subReloadAt > 15_000) { showNotice(L.t("Bu videoda altyazı yok", "This video has no subtitles")); return; }
         subDelaySec = sec;
         Subs.shift(this, sec);
         pendingSeekMs = player.getCurrentPosition();
+        float speed = player.getPlaybackParameters().speed;   // start() builds a new player at 1x: the chosen speed stays
+        subReloadAt = android.os.SystemClock.uptimeMillis();
         start(currentUrl, lastHttp, lastProbe, lastHint, lastSubs, lastAudios);
+        if (speed != 1f && player != null) { player.setPlaybackSpeed(speed); speedNow = speed; }
         showNotice(L.t("Altyazı gecikmesi: ", "Subtitle delay: ") + (sec > 0 ? "+" : "") + fmt(sec) + L.t(" sn", " s"));
     }
 

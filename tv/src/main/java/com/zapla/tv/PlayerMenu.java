@@ -135,7 +135,8 @@ final class PlayerMenu {
         closedAt = android.os.SystemClock.uptimeMillis();
         // the callback stays a moment longer, so a Back callback that comes after the key still lands here, not on the player
         panel.postDelayed(() -> {
-            if (shown() || android.os.Build.VERSION.SDK_INT < 33 || backCallback == null) return;
+            // not if the menu was opened (and maybe closed) again meanwhile: that closing has its own delay
+            if (shown() || android.os.SystemClock.uptimeMillis() - closedAt < 650 || android.os.Build.VERSION.SDK_INT < 33 || backCallback == null) return;
             a.getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) backCallback);
             backCallback = null;
         }, 700);
@@ -213,7 +214,7 @@ final class PlayerMenu {
 
     /** A subtitle delay reloads the stream, so it is applied once the user stops pressing, not on every step. */
     private double pendingSubDelay;
-    private final Runnable applySubDelay = () -> PlayerActivity.control(PlayerMenu.this.a, "subdelay", pendingSubDelay);
+    private final Runnable applySubDelay = () -> { if (!PlayerMenu.this.a.isFinishing()) PlayerMenu.this.a.subDelay(pendingSubDelay); };   // this menu's own player
 
     /** A new video: a delay chosen for the old one is not applied to it. */
     void dropPending() { panel.removeCallbacks(applySubDelay); }
