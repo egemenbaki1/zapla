@@ -1582,7 +1582,7 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
         new Thread(() -> {
             AutoSync.Result r = null;
             try {
-                float[] e = AutoSync.loudness(url, h, from, 240_000, 45_000, wantMime, wantLang);
+                float[] e = AutoSync.loudness(url, h, from, 240_000, 45_000, wantMime, wantLang, part -> AutoSync.earlyEnough(AutoSync.best(part, cues)));
                 r = e == null ? null : AutoSync.best(e, cues);
                 android.util.Log.i("ZaplaSync", "from " + from + " ms: " + r);
             } catch (RuntimeException ex) {

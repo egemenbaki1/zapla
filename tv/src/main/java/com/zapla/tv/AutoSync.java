@@ -24,6 +24,12 @@ import java.util.regex.Pattern;
 final class AutoSync {
     private AutoSync() { }
 
+    private static float[] snapshot(double[] sum, int[] count) {
+        float[] out = new float[sum.length];
+        for (int f = 0; f < sum.length; f++) out[f] = count[f] > 0 ? (float) (sum[f] / count[f]) : Float.NaN;
+        return out;
+    }
+
     /** A software decoder for this track (null if none): the player keeps the box's hardware decoders. */
     private static String softwareDecoder(MediaFormat f) {
         try {
@@ -154,12 +160,33 @@ final class AutoSync {
      *
      * @return per frame from time 0 (NaN outside the decoded stretch), or null if the sound could not be read
      */
+    /** Stop early: from 2 minutes of sound on, every 30 s the answer so far is tried with a stricter bar. */
+    static final long EARLY_FROM_MS = 120_000, EARLY_STEP_MS = 30_000;
+    static final double EARLY_CONFIDENCE = 5.0;
+    static final int EARLY_CUES = 15;
+
+    /** An answer good enough to stop reading: clearer than {@link Result#sure()} asks, from fewer lines. */
+    static boolean earlyEnough(Result r) { return r.cues >= EARLY_CUES && r.confidence >= EARLY_CONFIDENCE; }
+
     static float[] loudness(String url, Map<String, String> headers, long fromMs, long lenMs, long budgetMs, String wantMime, String wantLang) {
+        return loudness(url, headers, fromMs, lenMs, budgetMs, wantMime, wantLang, null);
+    }
+
+    static float[] loudness(String url, Map<String, String> headers, long fromMs, long lenMs, long budgetMs, String wantMime, String wantLang,
+                            java.util.function.Predicate<float[]> enough) {
         MediaExtractor ex = new MediaExtractor();
+        RangeSource source = null;
         MediaCodec dec = null;
         long until = android.os.SystemClock.uptimeMillis() + budgetMs;
         try {
-            ex.setDataSource(url, headers);
+            // over HTTP only the sound's chunks are fetched (RangeSource); a server without ranges gets the plain URL
+            RangeSource rs = null;
+            if (url.startsWith("http")) {
+                try { rs = new RangeSource(url, headers, until); ex.setDataSource(rs); }
+                catch (Exception noRanges) { rs = null; android.util.Log.i("ZaplaSync", "no ranges: " + noRanges.getMessage()); }
+            }
+            if (rs == null) ex.setDataSource(url, headers);
+            source = rs;
             // the track that is playing if it can be told (same language and kind), else AAC, else the first a
             // software decoder can read: a Dolby or DTS track first in the list would want the box's only hardware decoder
             int track = -1, bestRank = -1;
@@ -190,7 +217,12 @@ final class AutoSync {
             MediaCodec.BufferInfo info = new MediaCodec.BufferInfo();
             boolean inDone = false, outDone = false, floatPcm = false;
             float prev = 0;
+            long nextCheck = fromMs + EARLY_FROM_MS, lastMs = fromMs;
             while (!outDone && android.os.SystemClock.uptimeMillis() < until) {
+                if (enough != null && lastMs >= nextCheck) {   // enough already? the rest is not fetched
+                    nextCheck += EARLY_STEP_MS;
+                    if (enough.test(snapshot(sum, count))) { android.util.Log.i("ZaplaSync", "early stop at " + (lastMs - fromMs) / 1000 + " s"); break; }
+                }
                 if (!inDone) {
                     int ii = dec.dequeueInputBuffer(10_000);
                     if (ii >= 0) {
@@ -226,15 +258,17 @@ final class AutoSync {
                             int f = (int) (tMs / FRAME_MS);
                             if (tMs < fromMs || f < 0 || f >= frames) continue;
                             sum[f] += hp * (double) hp; count[f]++;
+                            lastMs = tMs;
                         }
                     }
                     if ((info.flags & MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) outDone = true;
                     dec.releaseOutputBuffer(oi, false);
                 }
             }
-            float[] out = new float[frames];
+            if (source != null) android.util.Log.i("ZaplaSync", "read " + source.fetched() / 1024 + " KB in " + source.requests() + " requests (" + source.failures() + " retried) of " + source.getSize() / 1024 + " KB");
+            float[] out = snapshot(sum, count);
             int got = 0;
-            for (int f = 0; f < frames; f++) { out[f] = count[f] > 0 ? (float) (sum[f] / count[f]) : Float.NaN; if (count[f] > 0) got++; }
+            for (int c : count) if (c > 0) got++;
             return got < 300 ? null : out;   // under 30 s reached in time: "could not read", not "did not match"
         } catch (Exception | Error e) {
             android.util.Log.w("ZaplaSync", "sound not read: " + e);

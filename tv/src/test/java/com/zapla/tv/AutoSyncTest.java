@@ -88,6 +88,27 @@ public class AutoSyncTest {
         assertFalse(res.toString(), res.sure());
     }
 
+    /** Two minutes of sound: the early bar is met by the right file, and never by another film's lines (30 seeds). */
+    @Test public void earlyStopOnlyWhenClear() {
+        int hits = 0;
+        for (int seed = 0; seed < 30; seed++) {
+            Random r = new Random(1000 + seed);
+            List<long[]> l = lines(r);
+            float[] e = sound(l, 2600, r, 1.0);
+            for (int f = 1200; f < e.length; f++) e[f] = Float.NaN;
+            if (AutoSync.earlyEnough(AutoSync.best(e, l))) hits++;
+            // another film's lines, at every look the reading loop takes (120, 150, 180, 210 s)
+            List<long[]> other = lines(new Random(5000 + seed));
+            float[] full = sound(other, 0, r, 1.0);
+            for (int cut = 1200; cut <= 2100; cut += 300) {
+                float[] o = full.clone();
+                for (int f = cut; f < o.length; f++) o[f] = Float.NaN;
+                assertFalse("seed " + seed + " at " + cut / 10 + " s", AutoSync.earlyEnough(AutoSync.best(o, l)));
+            }
+        }
+        assertTrue("early stops " + hits + "/30", hits >= 25);
+    }
+
     @Test public void readsSrtAndVtt() {
         List<long[]> s = AutoSync.cues("1\r\n00:00:01,500 --> 00:00:03,250\r\nMerhaba\r\n\r\n2\r\n01:02:03,004 --> 01:02:04,000\r\nSelam\r\n");
         assertEquals(2, s.size());
