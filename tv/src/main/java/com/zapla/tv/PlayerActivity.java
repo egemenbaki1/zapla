@@ -39,6 +39,14 @@ import java.util.Map;
 public class PlayerActivity extends Activity {
     private static PlayerActivity current;
     private static volatile String lastError = "";
+
+    /**
+     * What the phone shows as playing. Not an ended video, and not one stopped on an error screen (the player is idle
+     * there but still "wants" to play): the phone showed Pause over an error. While reconnecting it still counts.
+     */
+    static boolean playingNow(boolean playWhenReady, int state, boolean reconnecting) {
+        return playWhenReady && state != Player.STATE_ENDED && (state != Player.STATE_IDLE || reconnecting);
+    }
     /** The plain-words reason shown on the TV, for the phone's remote too (empty while nothing failed). */
     private static volatile String whyTitle = "", whyAdvice = "";
 
@@ -1113,7 +1121,7 @@ public class PlayerActivity extends Activity {
                 synchronized (lock) { if (!done[0]) lock.wait(1000); }
                 o.put("position", v[0] / 1000.0);
                 o.put("duration", v[1] / 1000.0);
-                o.put("playing", playing[0] && v[2] != Player.STATE_ENDED);   // an ended video is not playing
+                o.put("playing", playingNow(playing[0], (int) v[2], a.failingSince > 0));
                 o.put("buffering", v[2] == Player.STATE_BUFFERING || a.failingSince > 0);
                 if (a.failingSince > 0) o.put("reconnecting", true);
                 o.put("title", a.titleText);
