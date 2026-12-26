@@ -389,7 +389,7 @@ public class PlayerActivity extends Activity {
                 .setSeekBackIncrementMs(10_000)
                 .setSeekForwardIncrementMs(10_000)
                 .build();
-        view.setPlayer(player);
+        view.setPlayer(new NoEmptyTracks(player));   // no empty "Audio" list on a silent video
         if (BuildConfig.DEBUG) {   // measuring the audio delay: how far the picture shown is from the sound
             final int[] n = {0};
             player.setVideoFrameMetadataListener((pts, release, fmt, mf) -> {

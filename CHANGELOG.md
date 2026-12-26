@@ -2,6 +2,7 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- On a video with no sound track and no subtitles the player's settings menu no longer shows an "Audio" row that opened an empty list and held the remote's focus.
 - English counts read correctly ("1 season, 1 episode", not "1 seasons, 1 episodes"); screen-reader names checked on every TV screen, none missing.
 - The player's settings menu (speed, audio, subtitles) is TV-sized: larger text and rows, no longer covering the gear.
 - Match frame rate (off by default; phone → Player settings): the TV switches to a refresh rate that fits the video (23.976, 25, 29.97 fps), so films don't judder; it goes back when the player closes. Works in the VLC player too (not for WMV, which carries no frame rate).
