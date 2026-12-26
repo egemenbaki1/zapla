@@ -137,6 +137,8 @@
     <string name="set_frame_rate">Kare hızını eşle</string>
     <string name="set_guide">TV\'de sesli rehber</string>
     <string name="set_clear_voice">Net diyalog</string>
+    <string name="set_spoken_subs">Altyazıyı seslendir</string>
+    <string name="spoken_subs_title">Altyazıyı seslendir (altyazı satırları TV\'de sesli okunur, film sesi o sırada kısılır; göremeyen ya da hızlı okuyamayanlar için)</string>
     <string name="clear_voice_title">Net diyalog (konuşmalar öne çıkar, ani yüksek sesler kısılır; az işitenler ve gece için)</string>
     <string name="guide_title">Sesli rehber (TV, kumandanın odağındaki öğeyi TalkBack olmadan sesli okur)</string>
     <string name="frame_rate_title">Kare hızını eşle (TV videonun hızına geçer, filmlerde takılma olmaz; video başlarken ekran bir an kararabilir)</string>

@@ -118,6 +118,8 @@ final class PlayerMenu {
             List<String> sd = new ArrayList<>();
             for (double d : SUB_DELAYS) sd.add(d == 0 ? L.t("Yok", "None") : (d > 0 ? "+" : "−") + PlayerActivity.fmt(Math.abs(d)) + L.t(" sn", " s"));
             add(new Row("subdelay", L.t("Altyazı gecikmesi", "Subtitle delay"), sd, nearest(SUB_DELAYS, a.subDelaySec())));
+            // read the subtitles aloud: for a viewer who cannot see or read them (a foreign film for a blind viewer)
+            add(new Row("spokensubs", L.t("Altyazıyı seslendir", "Read subtitles aloud"), list(L.t("Kapalı", "Off"), L.t("Açık", "On")), SpokenSubs.on(c) ? 1 : 0));
         }
         add(new Row("subsize", L.t("Altyazı boyutu", "Subtitle size"),
                 list(L.t("Küçük", "Small"), L.t("Normal", "Normal"), L.t("Büyük", "Large"), L.t("Çok büyük", "Very large")),
@@ -262,6 +264,7 @@ final class PlayerMenu {
             case "subsize": a.apply("subsize", SUB_SIZES[r.at]); a.notice(r.said()); break;   // said with its value
             case "speed": a.apply("speed", SPEEDS[r.at]); break;
             case "clearvoice": a.apply("clearvoice", r.at); break;
+            case "spokensubs": a.apply("spokensubs", r.at); break;
             case "audiodelay": a.apply("audiodelay", DELAYS[r.at]); break;
             case "sleep":
                 if (sleepValues[r.at] < 0) a.notice(r.said());   // the running timer, left as it is

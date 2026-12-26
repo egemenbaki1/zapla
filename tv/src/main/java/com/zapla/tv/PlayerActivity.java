@@ -276,6 +276,7 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
     }
 
     private void load(Intent intent) {
+        spoken.hush();
         restorePending = false;   // a new video: nothing of the last one's tracks to put back
         lastFps = -1;   // a new video: its own frame rate, not the last one's
         if (menu != null) { menu.close(); menu.dropPending(); }   // its subtitle and audio rows belong to the old video
@@ -458,6 +459,13 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
         final boolean[] retried = {false};
         player.addListener(new Player.Listener() {
             @Override public void onAudioSessionIdChanged(int audioSessionId) { ClearVoice.attach(PlayerActivity.this, audioSessionId); }
+            @Override public void onCues(androidx.media3.common.text.CueGroup cg) {
+                if (!SpokenSubs.on(PlayerActivity.this)) return;
+                java.util.List<CharSequence> t = new java.util.ArrayList<>();
+                for (androidx.media3.common.text.Cue cue : cg.cues) if (cue.text != null) t.add(cue.text);
+                spoken.cues(t, textLanguage());
+            }
+            @Override public void onIsPlayingChanged(boolean playing) { if (!playing) spoken.hush(); }
             @Override public void onEvents(Player p, Player.Events events) {
                 if (events.containsAny(Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_PLAYER_ERROR))
                     awake(Watching.keepAwake(p.getPlayWhenReady(), p.getPlayerError() == null
@@ -490,6 +498,7 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
                 }
             }
             @Override public void onPositionDiscontinuity(Player.PositionInfo was, Player.PositionInfo now, int reason) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) spoken.hush();   // the old line is not where the picture is
                 // only the user's own seeks teach the intro (arrows, the phone); resuming where you left off does not
                 if (reason == Player.DISCONTINUITY_REASON_SEEK && series != null && android.os.SystemClock.uptimeMillis() - userSeekAt < 2000)
                     introLearn.seeked(was.positionMs, now.positionMs, android.os.SystemClock.uptimeMillis());
@@ -1143,6 +1152,7 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
         view.removeCallbacks(nextTick);
         if (current == this) { current = null; sleepAt = 0; }   // the timer's callbacks were on this view: they are gone
         if (player != null) { player.release(); player = null; ClearVoice.attach(this, 0); }
+        spoken.release();
         super.onDestroy();
     }
 
@@ -1180,6 +1190,7 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
                 o.put("audio", audioInfo);
                 o.put("quality", qualityNow);
                 o.put("speed", speedNow);
+                o.put("spokenSubs", SpokenSubs.on(a));
                 o.put("sleepMin", sleepAt > 0 ? Math.max(0, (sleepAt - System.currentTimeMillis()) / 60000) : 0);
                 o.put("subDelay", a.subDelaySec);
                 o.put("audioDelay", a.audioDelayMs() / 1000.0);
@@ -1482,6 +1493,25 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
         showNotice(L.t("Altyazı gecikmesi: ", "Subtitle delay: ") + (sec > 0 ? "+" : "") + fmt(sec) + L.t(" sn", " s"));
     }
 
+    /** Spoken subtitles: reads the lines aloud and lowers this player's sound meanwhile. */
+    final SpokenSubs spoken = new SpokenSubs(this, v -> { if (player != null) player.setVolume(v); });
+
+    /** The language of the subtitle track that is on ("" none). */
+    private String textLanguage() {
+        if (player == null) return "";
+        for (androidx.media3.common.Tracks.Group g : player.getCurrentTracks().getGroups())
+            if (g.getType() == C.TRACK_TYPE_TEXT) for (int i = 0; i < g.length; i++)
+                if (g.isTrackSelected(i)) { String l = g.getTrackFormat(i).language; return l == null ? "" : l; }
+        return "";
+    }
+
+    boolean textOn() {
+        if (player == null) return false;
+        for (androidx.media3.common.Tracks.Group g : player.getCurrentTracks().getGroups())
+            if (g.getType() == C.TRACK_TYPE_TEXT && g.isSelected()) return true;
+        return false;
+    }
+
     private boolean restorePending;
     private int restoreAudio = -1, restoreText = -1;
 
@@ -1585,6 +1615,18 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
             return;
         }
         if (action.equals("guide")) { Guide.set(ctx, value >= 0.5); return; }   // the spoken guide: a setting of the TV, no player needed
+        if (action.equals("spokensubs")) {   // read the subtitles aloud: a setting of the TV, like clear dialogue
+            boolean on = value >= 0.5;
+            SpokenSubs.set(ctx, on);
+            PlayerActivity p = current;
+            if (p != null) {
+                if (!on) p.spoken.hush();
+                p.showNotice(!on ? L.t("Altyazıyı seslendirme: kapalı", "Read subtitles aloud: off")
+                        : p.textOn() ? L.t("Altyazıyı seslendirme: açık", "Read subtitles aloud: on")
+                        : L.t("Altyazıyı seslendirme açık; okunacak altyazı için önce bir altyazı seçin", "Read subtitles aloud is on; pick a subtitle track for it to read"));
+            }
+            return;
+        }
         if (action.equals("clearvoice")) {   // clear dialogue: a setting of the TV, changes the sound at once while playing
             ClearVoice.set(ctx, value >= 0.5);
             if (current != null) current.showNotice(value >= 0.5 ? L.t("Net diyalog: açık", "Clear dialogue: on") : L.t("Net diyalog: kapalı", "Clear dialogue: off"));
