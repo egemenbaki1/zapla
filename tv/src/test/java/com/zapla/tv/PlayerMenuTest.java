@@ -17,4 +17,13 @@ public class PlayerMenuTest {
         assertEquals(3, PlayerMenu.step(0, 4, -1));
         assertEquals(2, PlayerMenu.step(1, 4, 1));
     }
+
+    @Test public void aRunningTimerIsShownAsItIs() {
+        assertEquals(PlayerMenu.SLEEP_MIN.length, PlayerMenu.sleepChoices(0).length);
+        int[] v = PlayerMenu.sleepChoices(5);
+        assertEquals(0, v[0]);
+        assertEquals(-1, v[1]);
+        assertEquals(15, v[2]);
+        assertEquals(PlayerMenu.SLEEP_MIN.length + 1, v.length);
+    }
 }

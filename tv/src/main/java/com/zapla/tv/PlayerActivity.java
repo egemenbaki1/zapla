@@ -108,6 +108,8 @@ public class PlayerActivity extends Activity {
 
     int sleepMinutesLeft() { return sleepAt > 0 ? (int) Math.max(1, (sleepAt - System.currentTimeMillis() + 59_999) / 60000) : 0; }
 
+    void notice(String s) { showNotice(s); }
+
     private void showNotice(String s) {
         notice.setText(s);
         if (Guide.on(this)) Guide.say(this, s, true);   // the spoken guide reads what the player says; TalkBack hears the live region
@@ -268,6 +270,7 @@ public class PlayerActivity extends Activity {
 
     private void load(Intent intent) {
         lastFps = -1;   // a new video: its own frame rate, not the last one's
+        if (menu != null) menu.close();   // its subtitle and audio rows belong to the old video
         String url = intent.getStringExtra("url");
         if (url == null) { finish(); return; }
         // Önceki videonun konumunu, başlık yeni videoya geçmeden ÖNCE kaydet (yoksa eski kayıt yeni adı alır)
@@ -972,6 +975,8 @@ public class PlayerActivity extends Activity {
             return true;
         }
         if (menu != null && menu.shown() && menu.key(e)) return true;   // the settings menu has the remote while open
+        // the Back press that just closed the menu (by the system's Back callback, before the key came) closes nothing else
+        if (menu != null && (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE) && menu.justClosed()) return true;
         // Menu (or the remote's settings / captions key), or Up while the controls are hidden: the player's settings menu
         if (menu != null && player != null && (k == KeyEvent.KEYCODE_MENU || k == KeyEvent.KEYCODE_SETTINGS || k == KeyEvent.KEYCODE_CAPTIONS
                 || (k == KeyEvent.KEYCODE_DPAD_UP && !view.isControllerFullyVisible()))) {
@@ -1124,7 +1129,7 @@ public class PlayerActivity extends Activity {
             getSystemService(android.view.accessibility.AccessibilityManager.class).removeAudioDescriptionRequestedChangeListener(
                     (android.view.accessibility.AccessibilityManager.AudioDescriptionRequestedChangeListener) describeWatch);
         view.removeCallbacks(nextTick);
-        if (current == this) current = null;
+        if (current == this) { current = null; sleepAt = 0; }   // the timer's callbacks were on this view: they are gone
         if (player != null) { player.release(); player = null; ClearVoice.attach(this, 0); }
         super.onDestroy();
     }

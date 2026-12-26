@@ -39,6 +39,9 @@ final class PlayerMenu {
     /** Android 13+: the system's Back runs even when the key was used, and would close the player; while the menu is open
      *  this callback takes it instead and closes only the menu. */
     private Object backCallback;
+    private long closedAt;
+    /** Values of the sleep row as built for this opening (−1: the timer already running, left as it is). */
+    private int[] sleepValues = SLEEP_MIN;
 
     PlayerMenu(PlayerActivity a, FrameLayout root) {
         this.a = a;
@@ -95,16 +98,18 @@ final class PlayerMenu {
         List<String> dl = new ArrayList<>();
         for (double d : DELAYS) dl.add(d == 0 ? L.t("Yok", "None") : (d > 0 ? "+" : "−") + PlayerActivity.fmt(Math.abs(d)) + L.t(" sn", " s"));
         add(new Row("audiodelay", L.t("Ses gecikmesi", "Audio delay"), dl, nearest(DELAYS, sp.getLong("audioDelayMs", 0) / 1000.0)));
+        int left = a.sleepMinutesLeft();
+        sleepValues = sleepChoices(left);
         List<String> sl = new ArrayList<>();
-        for (int m : SLEEP_MIN) sl.add(m == 0 ? L.t("Kapalı", "Off") : m + L.t(" dk", " min"));
-        double[] slD = new double[SLEEP_MIN.length];
-        for (int i = 0; i < slD.length; i++) slD[i] = SLEEP_MIN[i];
-        add(new Row("sleep", L.t("Uyku zamanlayıcı", "Sleep timer"), sl, a.sleepMinutesLeft() == 0 ? 0 : nearest(slD, a.sleepMinutesLeft())));
+        for (int m : sleepValues) sl.add(m == 0 ? L.t("Kapalı", "Off") : m < 0 ? L.t(left + " dk kaldı", left + " min left") : m + L.t(" dk", " min"));
+        add(new Row("sleep", L.t("Uyku zamanlayıcı", "Sleep timer"), sl, left > 0 ? 1 : 0));
         add(new Row("aspect", L.t("Görüntü", "Picture"), list(L.t("Sığdır", "Fit"), L.t("Yakınlaştır", "Zoom"), L.t("Ekrana yay", "Stretch")), sp.getInt("aspect", 0)));
 
         panel.setVisibility(View.VISIBLE);
         if (android.os.Build.VERSION.SDK_INT >= 33 && backCallback == null) {
-            android.window.OnBackInvokedCallback cb = this::close;
+            // the key and this callback can both come for one Back press, in either order: the first closes, the other
+            // finds the menu closed and does nothing. Without android:enableOnBackInvokedCallback (API 33–35) only the key comes
+            android.window.OnBackInvokedCallback cb = () -> { if (shown()) close(); };
             a.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY, cb);
             backCallback = cb;
         }
@@ -113,16 +118,32 @@ final class PlayerMenu {
         if (Guide.on(a)) Guide.say(a, L.t("Oynatıcı ayarları. ", "Player settings. ") + rows.get(0).said(), true);
     }
 
+    /** True for a moment after the menu closed: the rest of the same Back press is not the player's. */
+    boolean justClosed() { return android.os.SystemClock.uptimeMillis() - closedAt < 600; }
+
     void close() {
-        if (android.os.Build.VERSION.SDK_INT >= 33 && backCallback != null) {
+        if (!shown()) return;
+        closedAt = android.os.SystemClock.uptimeMillis();
+        // the callback stays a moment longer, so a Back callback that comes after the key still lands here, not on the player
+        panel.postDelayed(() -> {
+            if (shown() || android.os.Build.VERSION.SDK_INT < 33 || backCallback == null) return;
             a.getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) backCallback);
             backCallback = null;
-        }
-        if (!shown()) return;
+        }, 700);
         panel.setVisibility(View.GONE);
         panel.removeAllViews();
         rows.clear();
         android.util.Log.i("ZaplaMenu", "closed");
+    }
+
+    /** The sleep row's values: Off, then (when a timer runs) "N min left" as −1, then the fixed lengths. */
+    static int[] sleepChoices(int minutesLeft) {
+        if (minutesLeft <= 0) return SLEEP_MIN;
+        int[] v = new int[SLEEP_MIN.length + 1];
+        v[0] = 0;
+        v[1] = -1;
+        System.arraycopy(SLEEP_MIN, 1, v, 2, SLEEP_MIN.length - 1);
+        return v;
     }
 
     private static List<String> list(String... s) { List<String> l = new ArrayList<>(); for (String x : s) l.add(x); return l; }
@@ -155,8 +176,8 @@ final class PlayerMenu {
     boolean key(KeyEvent e) {
         int k = e.getKeyCode();
         if (k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_VOLUME_MUTE) return false;
-        if (k == KeyEvent.KEYCODE_BACK && android.os.Build.VERSION.SDK_INT >= 33 && backCallback != null) return true;   // the callback closes
-        if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE || k == KeyEvent.KEYCODE_MENU) {
+        if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE || k == KeyEvent.KEYCODE_MENU
+                || k == KeyEvent.KEYCODE_SETTINGS || k == KeyEvent.KEYCODE_CAPTIONS) {
             if (e.getAction() == KeyEvent.ACTION_UP) close();
             return true;
         }
@@ -190,11 +211,14 @@ final class PlayerMenu {
         switch (r.id) {
             case "text": PlayerActivity.control(a, "text", r.at - 1); break;   // 0 is Off
             case "audio": PlayerActivity.control(a, "audio", r.at); break;
-            case "subsize": PlayerActivity.control(a, "subsize", SUB_SIZES[r.at]); break;
+            case "subsize": PlayerActivity.control(a, "subsize", SUB_SIZES[r.at]); a.notice(r.said()); break;   // said with its value
             case "speed": PlayerActivity.control(a, "speed", SPEEDS[r.at]); break;
             case "clearvoice": PlayerActivity.control(a, "clearvoice", r.at); break;
             case "audiodelay": PlayerActivity.control(a, "audiodelay", DELAYS[r.at]); break;
-            case "sleep": PlayerActivity.control(a, "sleep", SLEEP_MIN[r.at]); break;
+            case "sleep":
+                if (sleepValues[r.at] < 0) a.notice(r.said());   // the running timer, left as it is
+                else PlayerActivity.control(a, "sleep", sleepValues[r.at]);
+                break;
             case "aspect": PlayerActivity.control(a, "aspect", r.at); break;
         }
     }
