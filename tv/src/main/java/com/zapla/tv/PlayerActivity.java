@@ -276,6 +276,7 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
     }
 
     private void load(Intent intent) {
+        restorePending = false;   // a new video: nothing of the last one's tracks to put back
         lastFps = -1;   // a new video: its own frame rate, not the last one's
         if (menu != null) { menu.close(); menu.dropPending(); }   // its subtitle and audio rows belong to the old video
         if (subDelaySec != 0) { subDelaySec = 0; Subs.shift(this, 0); }   // a delay belongs to one video, not to the next
@@ -500,6 +501,7 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
                 checkTracks(tracks);
                 dropSameLanguageSubtitles(tracks);
                 if (tracksPicked) { tracksPicked = false; rememberTracks(tracks); }
+                if (restorePending && !tracks.getGroups().isEmpty()) restoreTracks();
                 matchFrameRate(videoFps(tracks));
             }
             @Override public void onVideoSizeChanged(androidx.media3.common.VideoSize vs) {
@@ -1456,12 +1458,34 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
         if (!hasTextTrack() && android.os.SystemClock.uptimeMillis() - subReloadAt > 15_000) { showNotice(L.t("Bu videoda altyazı yok", "This video has no subtitles")); return; }
         subDelaySec = sec;
         Subs.shift(this, sec);
+        // the reload builds a new player that picks tracks by the saved language: a track picked by hand (an SDH
+        // subtitle next to a plain one of the same language, a second audio) is put back once the tracks are known
+        int[] at = new int[1];
+        trackNames("audio", at); restoreAudio = at[0];
+        boolean textOff = player.getTrackSelectionParameters().disabledTrackTypes.contains(C.TRACK_TYPE_TEXT);
+        trackNames("text", at); restoreText = textOff ? -2 : at[0];   // −2: turned off
+        restorePending = true;
         pendingSeekMs = player.getCurrentPosition();
         float speed = player.getPlaybackParameters().speed;   // start() builds a new player at 1x: the chosen speed stays
         subReloadAt = android.os.SystemClock.uptimeMillis();
         start(currentUrl, lastHttp, lastProbe, lastHint, lastSubs, lastAudios);
         if (speed != 1f && player != null) { player.setPlaybackSpeed(speed); speedNow = speed; }
         showNotice(L.t("Altyazı gecikmesi: ", "Subtitle delay: ") + (sec > 0 ? "+" : "") + fmt(sec) + L.t(" sn", " s"));
+    }
+
+    private boolean restorePending;
+    private int restoreAudio = -1, restoreText = -1;
+
+    /** After a subtitle-delay reload: the audio and subtitle tracks that were playing before it, without a notice. */
+    private void restoreTracks() {
+        restorePending = false;
+        if (player == null) return;
+        int[] at = new int[1];
+        if (restoreAudio >= 0) { trackNames("audio", at); if (at[0] != restoreAudio) select(this, "audio", restoreAudio, false); }
+        java.util.List<String> t = trackNames("text", at);
+        if (restoreText == -2) select(this, "text", -1, false);
+        else if (restoreText >= 0 && restoreText < t.size() && at[0] != restoreText) select(this, "text", restoreText, false);
+        android.util.Log.i("ZaplaTV", "tracks after subtitle reload: audio " + restoreAudio + ", text " + restoreText);
     }
 
     @Override public boolean hasTextTrack() {
@@ -1514,13 +1538,15 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
     }
 
     /** type: "audio" | "text"; index: tracks() listesindeki sıra; text için -1 = kapat */
-    private static void select(PlayerActivity a, String which, int index) {
+    private static void select(PlayerActivity a, String which, int index) { select(a, which, index, true); }
+
+    private static void select(PlayerActivity a, String which, int index, boolean say) {
         ExoPlayer p = a.player;
         int want = which.equals("audio") ? C.TRACK_TYPE_AUDIO : C.TRACK_TYPE_TEXT;
         if (want == C.TRACK_TYPE_TEXT && index < 0) {
             p.setTrackSelectionParameters(p.getTrackSelectionParameters().buildUpon()
                     .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build());
-            a.showNotice(L.t("Altyazı kapalı", "Subtitles off"));
+            if (say) a.showNotice(L.t("Altyazı kapalı", "Subtitles off"));
             return;
         }
         int n = 0;
@@ -1535,7 +1561,7 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
                             .setTrackTypeDisabled(want, false)
                             .setOverrideForType(new androidx.media3.common.TrackSelectionOverride(g.getMediaTrackGroup(), i))
                             .build());
-                    a.showNotice((want == C.TRACK_TYPE_AUDIO ? L.t("Ses: ", "Audio: ") : L.t("Altyazı: ", "Subtitles: ")) + trackLabel(f, want, index + 1));
+                    if (say) a.showNotice((want == C.TRACK_TYPE_AUDIO ? L.t("Ses: ", "Audio: ") : L.t("Altyazı: ", "Subtitles: ")) + trackLabel(f, want, index + 1));
                     return;
                 }
             }

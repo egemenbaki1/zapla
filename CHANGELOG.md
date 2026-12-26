@@ -2,6 +2,7 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- Fixed (TV): changing the subtitle delay no longer resets hand-picked audio and subtitle tracks (an audio description or SDH track fell back to the first track of that language); subtitles turned off stay off.
 - TV: audio-description, hard-of-hearing (SDH) and commentary tracks now say so in their name in the player menu and on the phone, unless the name already does. Labels starting with the language name ("Türkçe …") were also missing the "forced" and Dolby notes; fixed.
 - TV: the phone can now list and pick audio and subtitle tracks while VLC plays (/tracks was empty there). The VLC settings menu no longer opens on the error screen and hides the player controls while open.
 - TV: videos that play in VLC (files ExoPlayer can't open) now have the same settings menu (subtitles, subtitle delay, speed, audio delay, sleep timer), and the phone's controls for these now work there too; before, VLC only understood play, pause and seek.
