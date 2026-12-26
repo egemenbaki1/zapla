@@ -176,7 +176,7 @@ public class SeriesActivity extends Activity {
         root.addView(epScroll, at(0, 756, 1920, 214));
 
         btnMark = button(L.t("✓   Buraya kadar izlendi say", "✓   Mark watched up to here"), v -> markFocused());
-        btnMark.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Ui.px(20));
+        btnMark.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Ui.sized(20));
         FrameLayout.LayoutParams mlp = new FrameLayout.LayoutParams(-2, Ui.px(56));
         mlp.leftMargin = Ui.px(96);
         mlp.topMargin = Ui.px(984);

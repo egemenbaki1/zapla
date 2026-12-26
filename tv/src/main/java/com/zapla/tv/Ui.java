@@ -71,10 +71,19 @@ final class Ui {
                 Math.round(lerp(Color.blue(a), Color.blue(b), t)));
     }
 
+    /**
+     * The TV's text size (Settings › Accessibility): small text follows it up to 1.3×, display text (40+, titles drawn
+     * to the layout) keeps its size. Zapla drew every text at a fixed size, so the setting changed nothing here.
+     */
+    static float textScale = 1f;
+    static float textScale(float fontScale) { return Math.max(1f, Math.min(1.3f, fontScale)); }
+    static float sized(float designPx) { return px(designPx) * (designPx >= 40f ? 1f : textScale); }
+
     static TextView text(Context c, Typeface tf, float sizePx, int color) {
         TextView t = new TextView(c);
         t.setTypeface(tf);
-        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, px(sizePx));
+        textScale = textScale(c.getResources().getConfiguration().fontScale);   // read each time: a screen opened after the change is right
+        t.setTextSize(TypedValue.COMPLEX_UNIT_PX, sized(sizePx));
         t.setTextColor(color);
         t.setIncludeFontPadding(false);
         t.setPaintFlags(t.getPaintFlags() | android.graphics.Paint.SUBPIXEL_TEXT_FLAG | android.graphics.Paint.ANTI_ALIAS_FLAG);
