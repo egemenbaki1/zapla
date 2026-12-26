@@ -277,6 +277,7 @@ public class VlcActivity extends Activity implements PlayerMenu.Host {
     }
 
     @Override public Activity activity() { return this; }
+    @Override public void menuClosed() { if (!isFinishing()) showControls(); }   // the bars back (they stay while paused)
 
     @Override public boolean can(String row) {
         switch (row) {

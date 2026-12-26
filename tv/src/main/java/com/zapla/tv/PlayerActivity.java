@@ -1219,22 +1219,31 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
         String name = !lang.isEmpty() && label.toLowerCase(TR).startsWith(lang.toLowerCase(TR)) ? label   // "Türkçe (dosya)"; the notes below still added
                 : !lang.isEmpty() ? lang + (labelIsLang ? "" : " · " + label)
                 : !label.isEmpty() ? label : (type == C.TRACK_TYPE_AUDIO ? L.t("Ses ", "Audio ") : L.t("Altyazı ", "Subtitles ")) + n;
-        if ((f.selectionFlags & C.SELECTION_FLAG_FORCED) != 0) name += L.t(" · zorunlu", " · forced");
+        // the notes below, each only when the label does not already say it (a file's "Türkçe 5.1", "English SDH")
+        String low = " " + label.toLowerCase(Locale.ROOT).replace("\u0307", "").replace('(', ' ').replace(')', ' ') + " ";   // Turkish İ lowercases to i + a dot mark
+        if ((f.selectionFlags & C.SELECTION_FLAG_FORCED) != 0 && !hasWord(low, "zorunlu", "forced")) name += L.t(" · zorunlu", " · forced");
         // what the track is for, so a blind or deaf viewer can find theirs by name (the guide reads it)
-        String low = label.toLowerCase(Locale.ROOT);
-        if (type == C.TRACK_TYPE_AUDIO && (f.roleFlags & C.ROLE_FLAG_DESCRIBES_VIDEO) != 0 && !low.contains("betim") && !low.contains("descri"))
+        if (type == C.TRACK_TYPE_AUDIO && (f.roleFlags & C.ROLE_FLAG_DESCRIBES_VIDEO) != 0 && !hasWord(low, "betim", "descri", " ad "))
             name += L.t(" · sesli betimleme", " · audio description");
-        if (type == C.TRACK_TYPE_TEXT && (f.roleFlags & C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND) != 0 && !low.contains("sdh") && !low.contains("işitme"))
+        if (type == C.TRACK_TYPE_TEXT && (f.roleFlags & C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND) != 0 && !hasWord(low, "sdh", "işitme", "isitme", "hearing", " cc "))
             name += L.t(" · işitme engelliler için (SDH)", " · SDH, sounds described");
-        if ((f.roleFlags & C.ROLE_FLAG_COMMENTARY) != 0 && !low.contains("yorum") && !low.contains("comment"))
+        if ((f.roleFlags & C.ROLE_FLAG_COMMENTARY) != 0 && !hasWord(low, "yorum", "comment"))
             name += L.t(" · yorum", " · commentary");
-        if (type == C.TRACK_TYPE_AUDIO && f.channelCount > 2) name += " · " + (f.channelCount == 6 ? "5.1" : f.channelCount + L.t(" kanal", " channels"));
+        if (type == C.TRACK_TYPE_AUDIO && f.channelCount > 2) {
+            String ch = f.channelCount == 6 ? "5.1" : f.channelCount == 8 ? "7.1" : f.channelCount + L.t(" kanal", " channels");
+            if (!hasWord(low, ch.toLowerCase(Locale.ROOT))) name += " · " + ch;
+        }
         if (type == C.TRACK_TYPE_AUDIO && f.sampleMimeType != null) {
-            if (f.sampleMimeType.equals(MimeTypes.AUDIO_AC3)) name += " · Dolby Digital";
-            else if (f.sampleMimeType.equals(MimeTypes.AUDIO_E_AC3) || f.sampleMimeType.equals(MimeTypes.AUDIO_E_AC3_JOC)) name += " · Dolby Digital Plus";
-            else if (f.sampleMimeType.equals(MimeTypes.AUDIO_DTS)) name += " · DTS";
+            if (f.sampleMimeType.equals(MimeTypes.AUDIO_AC3)) { if (!hasWord(low, "dolby", "ac3", "ac-3")) name += " · Dolby Digital"; }
+            else if (f.sampleMimeType.equals(MimeTypes.AUDIO_E_AC3) || f.sampleMimeType.equals(MimeTypes.AUDIO_E_AC3_JOC)) { if (!hasWord(low, "dolby", "eac3", "e-ac-3", "atmos")) name += " · Dolby Digital Plus"; }
+            else if (f.sampleMimeType.equals(MimeTypes.AUDIO_DTS)) { if (!hasWord(low, "dts")) name += " · DTS"; }
         }
         return name;
+    }
+
+    private static boolean hasWord(String low, String... any) {
+        for (String w : any) if (low.contains(w)) return true;
+        return false;
     }
 
     /** {audio:[{label,selected}], text:[{label,selected}], textOff:bool} — listedeki sıra seçim için kullanılır. */

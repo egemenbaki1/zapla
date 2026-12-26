@@ -32,4 +32,22 @@ public class TrackRoleLabelTest {
         String n = PlayerActivity.trackLabel(f, C.TRACK_TYPE_AUDIO, 1);
         assertFalse(has(n, "betimleme", "description", "SDH", "yorum", "commentary"));
     }
+
+    @Test public void turkishCapitalINotSaidTwice() {
+        Format f = new Format.Builder().setLabel("BETİMLEME").setRoleFlags(C.ROLE_FLAG_DESCRIBES_VIDEO).build();
+        assertFalse(has(PlayerActivity.trackLabel(f, C.TRACK_TYPE_AUDIO, 1), "· sesli betimleme", "· audio description"));
+    }
+
+    @Test public void shortWordsAreWholeWords() {
+        Format ad = new Format.Builder().setLabel("English AD").setRoleFlags(C.ROLE_FLAG_DESCRIBES_VIDEO).build();
+        assertFalse(has(PlayerActivity.trackLabel(ad, C.TRACK_TYPE_AUDIO, 1), "· sesli betimleme", "· audio description"));
+        Format brad = new Format.Builder().setLabel("Brad").setRoleFlags(C.ROLE_FLAG_DESCRIBES_VIDEO).build();
+        assertTrue(has(PlayerActivity.trackLabel(brad, C.TRACK_TYPE_AUDIO, 1), "· sesli betimleme", "· audio description"));
+    }
+
+    @Test public void channelsNotSaidTwice() {
+        Format f = new Format.Builder().setLabel("Film 5.1").setChannelCount(6).build();
+        String n = PlayerActivity.trackLabel(f, C.TRACK_TYPE_AUDIO, 1);
+        assertTrue(n.indexOf("5.1") == n.lastIndexOf("5.1"));
+    }
 }

@@ -50,6 +50,8 @@ final class PlayerMenu {
         boolean can(String row);
         /** One change, as the phone's /control would send it ("text" −1: off). */
         void apply(String action, double value);
+        /** The menu went away (Back, either way it came). */
+        default void menuClosed() { }
     }
 
     private final Host a;
@@ -163,6 +165,7 @@ final class PlayerMenu {
         panel.setVisibility(View.GONE);
         panel.removeAllViews();
         rows.clear();
+        a.menuClosed();
         android.util.Log.i("ZaplaMenu", "closed");
     }
 
