@@ -33,4 +33,15 @@ public class SystemA11yTest {
         assertFalse(SystemA11y.useSystemStyle(false, 3, false));   // captions off
         assertFalse(SystemA11y.useSystemStyle(true, 3, true));     // the viewer picked a Zapla look on the phone
     }
+
+    @Test public void captionsTurnedOnDuringPlaybackBringSubtitlesBackUnlessTheViewerTurnedThemOff() {
+        TrackSelectionParameters off = TrackSelectionParameters.DEFAULT_WITHOUT_CONTEXT.buildUpon().setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build();
+        TrackSelectionParameters on = SystemA11y.changed(off.buildUpon(), true, false).build();
+        assertFalse(on.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT));
+        assertTrue((on.preferredTextRoleFlags & C.ROLE_FLAG_CAPTION) != 0);
+        assertTrue(SystemA11y.changed(off.buildUpon(), true, true).build().disabledTrackTypes.contains(C.TRACK_TYPE_TEXT));   // their choice stays
+        TrackSelectionParameters back = SystemA11y.changed(on.buildUpon(), false, false).build();
+        assertEquals(0, back.preferredTextRoleFlags);
+        assertFalse(back.selectUndeterminedTextLanguage);
+    }
 }

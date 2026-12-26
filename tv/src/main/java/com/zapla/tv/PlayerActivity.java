@@ -152,6 +152,7 @@ public class PlayerActivity extends Activity {
         }
         root.addView(view, new FrameLayout.LayoutParams(-1, -1));
         view.post(() -> { applySubStyle(-1, -1); setAspect(-1, false); });   // kayıtlı altyazı boyutu/konumu
+        watchCaptions();
 
         LinearLayout top = new LinearLayout(this);
         infoBar = top;
@@ -496,6 +497,31 @@ public class PlayerActivity extends Activity {
     /** Library.seriesKey of the page, or null when this is not an episode: track choices are kept per series. */
     private String series;
     private boolean tracksPicked, autoTracks, subsChecked;
+
+    /** The TV's caption settings changed during the video: applied now, not only from the next video. */
+    private android.view.accessibility.CaptioningManager.CaptioningChangeListener captionWatch;
+
+    private void watchCaptions() {
+        android.view.accessibility.CaptioningManager cm = getSystemService(android.view.accessibility.CaptioningManager.class);
+        if (cm == null) return;
+        captionWatch = new android.view.accessibility.CaptioningManager.CaptioningChangeListener() {
+            @Override public void onEnabledChanged(boolean on) { view.post(() -> captionsChanged(on)); }
+            @Override public void onUserStyleChanged(android.view.accessibility.CaptioningManager.CaptionStyle s) { view.post(() -> applySubStyle(-1, -1)); }
+            @Override public void onFontScaleChanged(float scale) { view.post(() -> applySubStyle(-1, -1)); }
+        };
+        cm.addCaptioningChangeListener(captionWatch);
+    }
+
+    private void captionsChanged(boolean on) {
+        android.util.Log.i("ZaplaTV", "system captions changed during playback: " + on);
+        applySubStyle(-1, -1);
+        if (player == null) return;
+        autoTracks = true;   // the TV's setting, not the viewer's pick for this series
+        player.setTrackSelectionParameters(SystemA11y.changed(player.getTrackSelectionParameters().buildUpon(), on,
+                TrackPrefs.text(this, series) != null).build());
+        autoTracks = false;
+        if (!on) { subsChecked = false; dropSameLanguageSubtitles(player.getCurrentTracks()); }   // Zapla's default again
+    }
 
     /**
      * Turkish audio needs no Turkish subtitles: the player picks the subtitle language it prefers whatever the audio,
@@ -1025,6 +1051,7 @@ public class PlayerActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        if (captionWatch != null) getSystemService(android.view.accessibility.CaptioningManager.class).removeCaptioningChangeListener(captionWatch);
         view.removeCallbacks(nextTick);
         if (current == this) current = null;
         if (player != null) { player.release(); player = null; }

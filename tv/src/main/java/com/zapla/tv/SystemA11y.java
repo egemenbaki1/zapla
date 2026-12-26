@@ -42,6 +42,19 @@ final class SystemA11y {
     }
 
     /**
+     * Captions turned on or off in the TV's settings while a video plays. On: the subtitles come on, sound-describing
+     * first. Off: back to Zapla's own choice. Either way a choice the viewer made for this series ({@code viewerChose})
+     * stays: their subtitles stay off if they turned them off.
+     */
+    static TrackSelectionParameters.Builder changed(TrackSelectionParameters.Builder b, boolean captions, boolean viewerChose) {
+        if (captions) {
+            apply(b, true, false);
+            if (!viewerChose) b.setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false);
+        } else b.setPreferredTextRoleFlags(0).setSelectUndeterminedTextLanguage(false);
+        return b;
+    }
+
+    /**
      * Whether subtitles in the soundtrack's own language are switched off by themselves (Zapla's default: a Turkish
      * viewer of a Turkish film does not want them). Never when the viewer turned captions on, nor after they chose.
      */

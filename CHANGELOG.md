@@ -2,6 +2,7 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- The TV's caption settings now apply during the video too: turning captions on brings sound-describing subtitles on at once, turning them off goes back to Zapla's choice, and a new caption size or style shows straight away.
 - Spoken guide on the TV: says what the remote's focus is on without TalkBack (Connect page, or Playback settings on the phone); silent while TalkBack runs.
 - Subtitles use the caption style preset chosen in the TV's accessibility settings, unless a Zapla look was picked on the phone.
 - The player follows the TV's accessibility settings: with captions on, subtitles stay on even in the soundtrack's language, sound-describing (SDH) tracks come first and the text uses the caption size set there; with audio description requested (Android 13+), the described soundtrack is chosen.
