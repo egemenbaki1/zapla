@@ -96,6 +96,20 @@ final class Guide {
         sb.append(s.toString().trim());
     }
 
+    /**
+     * A short message on the screen, also read by the spoken guide: Android's toast is silent to it, so "Phone paired",
+     * the pairing code or "Added to favourites" were never heard. TalkBack reads the toast by itself.
+     */
+    static void toast(Context c, CharSequence text, int length) {
+        android.widget.Toast.makeText(c, text, length).show();
+        announce(c, String.valueOf(text));
+    }
+
+    /** Read aloud when the guide is on and TalkBack is not (TalkBack has its own way to hear it). */
+    static void announce(Context c, String text) {
+        if (on(c) && !talkBack(c) && !TextUtils.isEmpty(text)) say(c, text, false);
+    }
+
     static void say(Context c, String s, boolean flush) {
         last = s;
         Log.i(TAG, "say: " + s);

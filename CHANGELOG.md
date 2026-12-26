@@ -2,6 +2,7 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- The TV's spoken guide reads short messages (pairing code, "Phone paired", "Added to favourites"…) and notifications from the phone. Before, only focused items were read.
 - Zapla TV follows the TV's text size setting (up to 1.3×): small text grows, titles keep their drawn size. Before, every text was a fixed size.
 - The phone no longer shows a video stopped on the TV's error screen as playing.
 - Sleep timer: a minute before the player closes, it says so (and the spoken guide reads it); any key gives 15 more minutes without also seeking or pausing. The player's notices are now read by TalkBack (live region) and the spoken guide.

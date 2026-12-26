@@ -426,7 +426,7 @@ public class CastService extends Service {
             main.postDelayed(() -> {
                 // Hazır ekranı açıksa kod zaten orada büyük gösteriliyor
                 if (!ReadyActivity.visible && shown.equals(pin) && System.currentTimeMillis() < pinUntil)
-                    android.widget.Toast.makeText(this, Ui.BRAND + L.t(" eşleştirme kodu:  ", " pairing code:  ") + shown, android.widget.Toast.LENGTH_LONG).show();
+                    Guide.toast(this, Ui.BRAND + L.t(" eşleştirme kodu:  ", " pairing code:  ") + shown, android.widget.Toast.LENGTH_LONG);
             }, i * 3500L);
         }
         return new JSONObject().put("ok", true);
@@ -455,7 +455,7 @@ public class CastService extends Service {
         java.util.Set<String> set = new java.util.HashSet<>(getSharedPreferences("pair", MODE_PRIVATE).getStringSet("tokens", new java.util.HashSet<>()));
         set.add(token);
         getSharedPreferences("pair", MODE_PRIVATE).edit().putStringSet("tokens", set).apply();
-        main.post(() -> android.widget.Toast.makeText(this, L.t("Telefon eşleştirildi ✓", "Phone paired ✓"), android.widget.Toast.LENGTH_SHORT).show());
+        main.post(() -> Guide.toast(this, L.t("Telefon eşleştirildi ✓", "Phone paired ✓"), android.widget.Toast.LENGTH_SHORT));
         return new JSONObject().put("ok", true).put("token", token);
     }
 
@@ -489,7 +489,7 @@ public class CastService extends Service {
         if (!url.startsWith("http")) return new JSONObject().put("ok", false).put("error", L.t("geçersiz adres", "invalid address"));
         if (!canOpenPlayer()) {
             // TV'de başka bir uygulama açık ve "üstte göster" izni yok: kullanıcıya bildir
-            main.post(() -> android.widget.Toast.makeText(this, L.t("Telefondan yayın geldi — " + Ui.BRAND + " TV'yi açın", "A cast arrived from your phone — open " + Ui.BRAND + " TV"), android.widget.Toast.LENGTH_LONG).show());
+            main.post(() -> Guide.toast(this, L.t("Telefondan yayın geldi — " + Ui.BRAND + " TV'yi açın", "A cast arrived from your phone — open " + Ui.BRAND + " TV"), android.widget.Toast.LENGTH_LONG));
             return new JSONObject().put("ok", false).put("error", "tv_app_closed");
         }
         HashMap<String, String> headers = new HashMap<>();
@@ -566,7 +566,7 @@ public class CastService extends Service {
         if (title.length() > 300) title = title.substring(0, 300);
         Library.addLater(this, page, title);
         final String shown = title.isEmpty() ? Library.host(page) : title;
-        main.post(() -> android.widget.Toast.makeText(this, L.t("Sonra izle: ", "Watch later: ") + shown, android.widget.Toast.LENGTH_SHORT).show());
+        main.post(() -> Guide.toast(this, L.t("Sonra izle: ", "Watch later: ") + shown, android.widget.Toast.LENGTH_SHORT));
         return new JSONObject().put("ok", true);
     }
 
@@ -575,13 +575,13 @@ public class CastService extends Service {
         if (!url.matches("(?i)^https?://[^\\s]+$") || url.length() > 2000)
             return new JSONObject().put("ok", false).put("error", L.t("Geçerli bir http(s) bağlantısı yapıştırın", "Paste a valid http(s) link"));
         if (!canOpenPlayer()) {
-            main.post(() -> android.widget.Toast.makeText(this, L.t("Bilgisayardan video geldi — " + Ui.BRAND + " TV'yi açın", "A video arrived from your computer — open " + Ui.BRAND + " TV"), android.widget.Toast.LENGTH_LONG).show());
+            main.post(() -> Guide.toast(this, L.t("Bilgisayardan video geldi — " + Ui.BRAND + " TV'yi açın", "A video arrived from your computer — open " + Ui.BRAND + " TV"), android.widget.Toast.LENGTH_LONG));
             return new JSONObject().put("ok", false).put("error", Ui.BRAND + L.t(" TV açık değil. TV'de uygulamayı açıp yeniden gönderin.", " TV isn't open. Open the app on the TV and send again."));
         }
         final int id = ++sendSeq;
         final boolean playNow = req.optBoolean("play", false);
         sendState = state(id, "work", L.t("Bağlantı TV'ye ulaştı", "The link reached the TV"), null);
-        main.post(() -> android.widget.Toast.makeText(this, L.t("Bilgisayardan bağlantı geldi — hazırlanıyor…", "A link arrived from your computer — preparing…"), android.widget.Toast.LENGTH_SHORT).show());
+        main.post(() -> Guide.toast(this, L.t("Bilgisayardan bağlantı geldi — hazırlanıyor…", "A link arrived from your computer — preparing…"), android.widget.Toast.LENGTH_SHORT));
         pool.execute(() -> {
             try { doSend(id, url, playNow); }
             catch (Exception e) {

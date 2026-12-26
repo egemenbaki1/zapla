@@ -28,9 +28,10 @@ final class Notice {
         UI.post(() -> {
             Context a = c.getApplicationContext();
             if (Build.VERSION.SDK_INT >= 23 && !Settings.canDrawOverlays(a)) {
-                Toast.makeText(a, app + ": " + title + (text.isEmpty() ? "" : " — " + text), Toast.LENGTH_LONG).show();
+                Guide.toast(a, app + ": " + title + (text.isEmpty() ? "" : " — " + text), Toast.LENGTH_LONG);
                 return;
             }
+            Guide.announce(a, app + ": " + title + (text.isEmpty() ? "" : ". " + text));   // the card takes no focus: read it out
             if (Ui.s <= 0 || Ui.sans700 == null) Ui.init(a, Math.max(a.getResources().getDisplayMetrics().widthPixels, a.getResources().getDisplayMetrics().heightPixels));
             WindowManager wm = (WindowManager) a.getSystemService(Context.WINDOW_SERVICE);
             hide(wm);

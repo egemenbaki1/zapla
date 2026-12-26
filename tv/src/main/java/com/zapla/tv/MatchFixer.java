@@ -37,7 +37,7 @@ final class MatchFixer {
     }
 
     private static void search(Activity a, String kind, String show, int year, String query, Runnable done) {
-        Toast.makeText(a, L.t("TMDB'de aranıyor…", "Searching TMDB…"), Toast.LENGTH_SHORT).show();
+        Guide.toast(a, L.t("TMDB'de aranıyor…", "Searching TMDB…"), Toast.LENGTH_SHORT);
         SEARCH.execute(() -> {
             List<JSONObject> found;
             // the stored year narrows the first search only; a name typed by the viewer searches every year
@@ -65,7 +65,7 @@ final class MatchFixer {
                 .setItems(rows.toArray(new String[0]), (d, which) -> {
                     if (which < found) {
                         Tmdb.choose(a, kind, show, year, list.get(which));
-                        Toast.makeText(a, L.t("Eşleşme kaydedildi: ", "Match saved: ") + Tmdb.label(list.get(which)), Toast.LENGTH_SHORT).show();
+                        Guide.toast(a, L.t("Eşleşme kaydedildi: ", "Match saved: ") + Tmdb.label(list.get(which)), Toast.LENGTH_SHORT);
                         if (done != null) done.run();
                     } else if (which == found) askName(a, kind, show, year, query, done);
                     else {

@@ -170,7 +170,7 @@ public class ReadyActivity extends Activity {
         CastService.start(this);
         WatchNextSync.later(this);
         int restored = Backup.restorePending(this);   // zapla-backup.json left in Zapla's folder (moving to a new TV)
-        if (restored > 0) android.widget.Toast.makeText(this, L.t("Yedek geri yüklendi", "Backup restored"), android.widget.Toast.LENGTH_LONG).show();
+        if (restored > 0) Guide.toast(this, L.t("Yedek geri yüklendi", "Backup restored"), android.widget.Toast.LENGTH_LONG);
         NewEpisodes.schedule(this);
         if (getIntent() != null && getIntent().getBooleanExtra("noticetest", false))
             Notice.show(this, "WhatsApp", L.t("Deneme bildirimi", "Test notification"), L.t("Telefona gelen bildirimler TV'de böyle görünür.", "Notifications from your phone look like this on the TV."));
@@ -1094,8 +1094,8 @@ public class ReadyActivity extends Activity {
                     } catch (android.content.ActivityNotFoundException e) {
                         openingSettings = false;
                         TypeService.allow(this, allowed);
-                        android.widget.Toast.makeText(this, L.t("Ayarlar açılamadı", "Settings unavailable"),
-                                android.widget.Toast.LENGTH_SHORT).show();
+                        Guide.toast(this, L.t("Ayarlar açılamadı", "Settings unavailable"),
+                                android.widget.Toast.LENGTH_SHORT);
                     }
                 });
         if (allowed) prompt.setNeutralButton(L.t("İzni geri al", "Revoke access"), (dialog, which) -> TypeService.allow(this, false));
@@ -1408,7 +1408,7 @@ public class ReadyActivity extends Activity {
         Entry e = heroEntry;
         if (e == null || e.page.isEmpty()) return;
         boolean added = Library.toggleFavorite(this, e.page, e.title, e.extras);
-        android.widget.Toast.makeText(this, added ? L.t("Favorilere eklendi", "Added to favourites") : L.t("Favorilerden çıkarıldı", "Removed from favourites"), android.widget.Toast.LENGTH_SHORT).show();
+        Guide.toast(this, added ? L.t("Favorilere eklendi", "Added to favourites") : L.t("Favorilerden çıkarıldı", "Removed from favourites"), android.widget.Toast.LENGTH_SHORT);
         rebuild();
         btnFav.requestFocus();
     }
@@ -1419,8 +1419,8 @@ public class ReadyActivity extends Activity {
         History.markWatched(this, e.key, e.page, e.title);
         pendingSeries = Library.seriesKey(e.page);
         focusedId = "done|" + (e.key != null ? e.key : e.page);
-        android.widget.Toast.makeText(this, e.name.show + (e.name.episode.isEmpty() ? "" : " · " + e.name.episode) + L.t(" izlendi sayıldı", " marked as watched"),
-                android.widget.Toast.LENGTH_SHORT).show();
+        Guide.toast(this, e.name.show + (e.name.episode.isEmpty() ? "" : " · " + e.name.episode) + L.t(" izlendi sayıldı", " marked as watched"),
+                android.widget.Toast.LENGTH_SHORT);
         rebuild();
         refreshInBackground();
     }
@@ -1584,7 +1584,7 @@ public class ReadyActivity extends Activity {
             openingSettings = true;
             startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
         } catch (Exception e) {
-            android.widget.Toast.makeText(this, L.t("Bu cihaz izin ekranını desteklemiyor", "This device has no permission screen for this"), android.widget.Toast.LENGTH_LONG).show();
+            Guide.toast(this, L.t("Bu cihaz izin ekranını desteklemiyor", "This device has no permission screen for this"), android.widget.Toast.LENGTH_LONG);
         }
     }
 
