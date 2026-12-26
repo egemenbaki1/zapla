@@ -353,6 +353,7 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
         introLearn = new IntroSkip();
         if (introChip != null) introChip.setVisibility(View.GONE);
         subsChecked = false;
+        noSubsTold = false;
         findNextEpisode(intent.getStringExtra("page"), token);
         Index.add(this, intent, historyKey, titleText);
         // Kaldığı yer video süresi belli olunca (ilk STATE_READY) aranır: aynı sayfadaki farklı bölümler süreyle ayrılır
@@ -511,6 +512,7 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
             @Override public void onTracksChanged(androidx.media3.common.Tracks tracks) {
                 checkTracks(tracks);
                 dropSameLanguageSubtitles(tracks);
+                tellNoSubtitles(tracks);
                 if (tracksPicked) { tracksPicked = false; rememberTracks(tracks); }
                 if (restorePending && !tracks.getGroups().isEmpty()) restoreTracks();
                 matchFrameRate(videoFps(tracks));
@@ -599,6 +601,26 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
                 TrackPrefs.text(this, series) != null).build());
         autoTracks = false;
         if (!on) { subsChecked = false; dropSameLanguageSubtitles(player.getCurrentTracks()); }   // Zapla's default again
+    }
+
+    private boolean noSubsTold;
+
+    /**
+     * For a viewer who turned captions on in the TV's settings (deaf, hard of hearing): a video with no subtitles at
+     * all is said at once, instead of being found out when the speech starts and nothing appears.
+     */
+    private void tellNoSubtitles(androidx.media3.common.Tracks tracks) {
+        if (noSubsTold || tracks.isEmpty() || !SystemA11y.captions(this)) return;
+        if (android.os.SystemClock.uptimeMillis() - subReloadAt < 15_000) return;   // a subtitle being put back
+        boolean sound = false;
+        for (androidx.media3.common.Tracks.Group g : tracks.getGroups()) {
+            if (g.getType() == C.TRACK_TYPE_TEXT && g.length > 0) { noSubsTold = true; return; }
+            if (g.getType() == C.TRACK_TYPE_AUDIO) sound = true;
+        }
+        if (!sound) return;   // not all tracks known yet
+        noSubsTold = true;
+        android.util.Log.i("ZaplaTV", "captions wanted, none in this video");
+        showNotice(L.t("Bu videoda altyazı yok", "This video has no subtitles"));
     }
 
     /**
