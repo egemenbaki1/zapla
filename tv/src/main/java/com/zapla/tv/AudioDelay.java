@@ -51,6 +51,14 @@ final class AudioDelay {
     /** Renderers as usual, with the default audio renderer replaced by the one above. */
     static DefaultRenderersFactory factory(Context c) {
         return new DefaultRenderersFactory(c) {
+            /** The usual sound path, with mono sound (MonoMix) in front of it; it passes sound on as it is while off. */
+            @Override protected AudioSink buildAudioSink(Context ctx, boolean enableFloatOutput, boolean enableAudioTrackPlaybackParams) {
+                return new androidx.media3.exoplayer.audio.DefaultAudioSink.Builder(ctx)
+                        .setAudioProcessors(new androidx.media3.common.audio.AudioProcessor[]{new MonoMix()})
+                        .setEnableFloatOutput(enableFloatOutput)
+                        .setEnableAudioTrackPlaybackParams(enableAudioTrackPlaybackParams)
+                        .build();
+            }
             @Override protected void buildAudioRenderers(Context ctx, int mode, MediaCodecSelector sel, boolean fallback, AudioSink sink,
                                                          Handler h, AudioRendererEventListener l, ArrayList<androidx.media3.exoplayer.Renderer> out) {
                 out.add(new Renderer(ctx, sel, fallback, h, l, sink));

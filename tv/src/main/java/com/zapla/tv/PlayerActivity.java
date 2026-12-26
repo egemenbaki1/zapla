@@ -435,6 +435,7 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
 
         if (player != null) player.release();
         AudioDelay.offsetUs = audioDelayMs() * 1000L;
+        MonoMix.load(this);   // mono sound, when it is on
         player = new ExoPlayer.Builder(this, AudioDelay.factory(this))
                 .setMediaSourceFactory(sources(http))
                 .setSeekBackIncrementMs(10_000)
@@ -1192,6 +1193,7 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
                 o.put("quality", qualityNow);
                 o.put("speed", speedNow);
                 o.put("spokenSubs", SpokenSubs.on(a));
+                o.put("mono", MonoMix.on(a));
                 o.put("sleepMin", sleepAt > 0 ? Math.max(0, (sleepAt - System.currentTimeMillis()) / 60000) : 0);
                 o.put("subDelay", a.subDelaySec);
                 o.put("audioDelay", a.audioDelayMs() / 1000.0);
@@ -1620,6 +1622,11 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
             return;
         }
         if (action.equals("guide")) { Guide.set(ctx, value >= 0.5); return; }   // the spoken guide: a setting of the TV, no player needed
+        if (action.equals("mono")) {   // mono sound: a setting of the TV, changes the sound at once while playing
+            MonoMix.set(ctx, value >= 0.5);
+            if (current != null) current.showNotice(value >= 0.5 ? L.t("Mono ses: açık", "Mono sound: on") : L.t("Mono ses: kapalı", "Mono sound: off"));
+            return;
+        }
         if (action.equals("spokensubs")) {   // read the subtitles aloud: a setting of the TV, like clear dialogue
             boolean on = value >= 0.5;
             SpokenSubs.set(ctx, on);

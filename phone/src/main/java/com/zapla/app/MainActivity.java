@@ -1308,6 +1308,7 @@ public class MainActivity extends Activity implements Tv.Listener {
             final boolean guide = st != null && st.optBoolean("guide", false);
             final boolean voice = st != null && st.optBoolean("clearVoice", false);
             final boolean spoken = st != null && st.optBoolean("spokenSubs", false);
+            final boolean mono = st != null && st.optBoolean("mono", false);
             String[][] items = {
                     {L.s(R.string.set_speed), num(speed) + "×"},
                     {L.s(R.string.set_sleep), sleep > 0 ? L.s(R.string.min_left, (int) sleep) : L.s(R.string.tag_off)},
@@ -1320,12 +1321,13 @@ public class MainActivity extends Activity implements Tv.Listener {
                     {L.s(R.string.set_frame_rate), fps ? L.s(R.string.tag_on) : L.s(R.string.tag_off)},
                     {L.s(R.string.set_guide), guide ? L.s(R.string.tag_on) : L.s(R.string.tag_off)},
                     {L.s(R.string.set_clear_voice), voice ? L.s(R.string.tag_on) : L.s(R.string.tag_off)},
-                    {L.s(R.string.set_spoken_subs), spoken ? L.s(R.string.tag_on) : L.s(R.string.tag_off)}};
+                    {L.s(R.string.set_spoken_subs), spoken ? L.s(R.string.tag_on) : L.s(R.string.tag_off)},
+                    {L.s(R.string.set_mono), mono ? L.s(R.string.tag_on) : L.s(R.string.tag_off)}};
             final int aspect = st == null ? 0 : st.optInt("aspect", 0);
             List<Sheet.Row> rows = new ArrayList<>();
             for (int i = 0; i < items.length; i++) {
                 final int w = i;
-                rows.add(new Sheet.Row(items[i][0], null, () -> { if (w == 7) audioDelayPick(aDelay); else if (w == 8) choose(L.s(R.string.frame_rate_title), new String[]{L.s(R.string.tag_off), L.s(R.string.tag_on)}, new double[]{0, 1}, fps ? 1 : 0, "framerate"); else if (w == 9) choose(L.s(R.string.guide_title), new String[]{L.s(R.string.tag_off), L.s(R.string.tag_on)}, new double[]{0, 1}, guide ? 1 : 0, "guide"); else if (w == 10) choose(L.s(R.string.clear_voice_title), new String[]{L.s(R.string.tag_off), L.s(R.string.tag_on)}, new double[]{0, 1}, voice ? 1 : 0, "clearvoice"); else if (w == 11) choose(L.s(R.string.spoken_subs_title), new String[]{L.s(R.string.tag_off), L.s(R.string.tag_on)}, new double[]{0, 1}, spoken ? 1 : 0, "spokensubs"); else settingsPick(w, speed, aspect, delay, look); }).tag(items[i][1]));
+                rows.add(new Sheet.Row(items[i][0], null, () -> { if (w == 7) audioDelayPick(aDelay); else if (w == 8) choose(L.s(R.string.frame_rate_title), new String[]{L.s(R.string.tag_off), L.s(R.string.tag_on)}, new double[]{0, 1}, fps ? 1 : 0, "framerate"); else if (w == 9) choose(L.s(R.string.guide_title), new String[]{L.s(R.string.tag_off), L.s(R.string.tag_on)}, new double[]{0, 1}, guide ? 1 : 0, "guide"); else if (w == 10) choose(L.s(R.string.clear_voice_title), new String[]{L.s(R.string.tag_off), L.s(R.string.tag_on)}, new double[]{0, 1}, voice ? 1 : 0, "clearvoice"); else if (w == 11) choose(L.s(R.string.spoken_subs_title), new String[]{L.s(R.string.tag_off), L.s(R.string.tag_on)}, new double[]{0, 1}, spoken ? 1 : 0, "spokensubs"); else if (w == 12) choose(L.s(R.string.mono_title), new String[]{L.s(R.string.tag_off), L.s(R.string.tag_on)}, new double[]{0, 1}, mono ? 1 : 0, "mono"); else settingsPick(w, speed, aspect, delay, look); }).tag(items[i][1]));
             }
             Sheet.list(this, L.s(R.string.settings_title), null, rows);
         });

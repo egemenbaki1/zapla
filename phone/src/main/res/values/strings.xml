@@ -141,6 +141,8 @@
     <string name="set_frame_rate">Match frame rate</string>
     <string name="set_guide">Spoken guide on the TV</string>
     <string name="set_clear_voice">Clear dialogue</string>
+    <string name="set_mono">Mono sound</string>
+    <string name="mono_title">Mono sound (the whole sound in both ears; for viewers who hear with one ear)</string>
     <string name="set_spoken_subs">Read subtitles aloud</string>
     <string name="spoken_subs_title">Read subtitles aloud (the TV reads each subtitle line and lowers the film meanwhile; for viewers who cannot see or quickly read them)</string>
     <string name="clear_voice_title">Clear dialogue (voices stand out, sudden loud sounds are held down; for hard of hearing and late nights)</string>

@@ -128,6 +128,8 @@ final class PlayerMenu {
         for (double s : SPEEDS) sp2.add(PlayerActivity.fmt(s) + "x");
         add(new Row("speed", L.t("Hız", "Speed"), sp2, nearest(SPEEDS, a.speed())));
         add(new Row("clearvoice", L.t("Net diyalog", "Clear dialogue"), list(L.t("Kapalı", "Off"), L.t("Açık", "On")), ClearVoice.on(c) ? 1 : 0));
+        // mono: the whole sound in each ear, for a viewer who hears with one ear
+        add(new Row("mono", L.t("Mono ses", "Mono sound"), list(L.t("Kapalı", "Off"), L.t("Açık", "On")), MonoMix.on(c) ? 1 : 0));
         List<String> dl = new ArrayList<>();
         for (double d : DELAYS) dl.add(d == 0 ? L.t("Yok", "None") : (d > 0 ? "+" : "−") + PlayerActivity.fmt(Math.abs(d)) + L.t(" sn", " s"));
         add(new Row("audiodelay", L.t("Ses gecikmesi", "Audio delay"), dl, nearest(DELAYS, a.audioDelayMs() / 1000.0)));
@@ -265,6 +267,7 @@ final class PlayerMenu {
             case "speed": a.apply("speed", SPEEDS[r.at]); break;
             case "clearvoice": a.apply("clearvoice", r.at); break;
             case "spokensubs": a.apply("spokensubs", r.at); break;
+            case "mono": a.apply("mono", r.at); break;
             case "audiodelay": a.apply("audiodelay", DELAYS[r.at]); break;
             case "sleep":
                 if (sleepValues[r.at] < 0) a.notice(r.said());   // the running timer, left as it is
