@@ -41,6 +41,11 @@ final class SystemA11y {
         return b;
     }
 
+    /** Audio description turned on or off in the TV's settings while a video plays: the described soundtrack first, or not. */
+    static TrackSelectionParameters.Builder describeChanged(TrackSelectionParameters.Builder b, boolean describe) {
+        return b.setPreferredAudioRoleFlags(describe ? C.ROLE_FLAG_DESCRIBES_VIDEO : 0);
+    }
+
     /**
      * Captions turned on or off in the TV's settings while a video plays. On: the subtitles come on, sound-describing
      * first. Off: back to Zapla's own choice. Either way a choice the viewer made for this series ({@code viewerChose})

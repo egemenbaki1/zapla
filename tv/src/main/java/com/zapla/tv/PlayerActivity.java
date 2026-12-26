@@ -510,6 +510,22 @@ public class PlayerActivity extends Activity {
             @Override public void onFontScaleChanged(float scale) { view.post(() -> applySubStyle(-1, -1)); }
         };
         cm.addCaptioningChangeListener(captionWatch);
+        if (android.os.Build.VERSION.SDK_INT >= 33) {   // audio description, the same way
+            android.view.accessibility.AccessibilityManager am = getSystemService(android.view.accessibility.AccessibilityManager.class);
+            android.view.accessibility.AccessibilityManager.AudioDescriptionRequestedChangeListener l = on -> describeChanged(on);
+            describeWatch = l;
+            am.addAudioDescriptionRequestedChangeListener(getMainExecutor(), l);
+        }
+    }
+
+    private Object describeWatch;   // an AudioDescriptionRequestedChangeListener on API 33+
+
+    private void describeChanged(boolean on) {
+        android.util.Log.i("ZaplaTV", "system audio description changed during playback: " + on);
+        if (player == null) return;
+        autoTracks = true;
+        player.setTrackSelectionParameters(SystemA11y.describeChanged(player.getTrackSelectionParameters().buildUpon(), on).build());
+        autoTracks = false;
     }
 
     private void captionsChanged(boolean on) {
@@ -1052,6 +1068,9 @@ public class PlayerActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (captionWatch != null) getSystemService(android.view.accessibility.CaptioningManager.class).removeCaptioningChangeListener(captionWatch);
+        if (describeWatch != null && android.os.Build.VERSION.SDK_INT >= 33)
+            getSystemService(android.view.accessibility.AccessibilityManager.class).removeAudioDescriptionRequestedChangeListener(
+                    (android.view.accessibility.AccessibilityManager.AudioDescriptionRequestedChangeListener) describeWatch);
         view.removeCallbacks(nextTick);
         if (current == this) current = null;
         if (player != null) { player.release(); player = null; }

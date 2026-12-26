@@ -44,4 +44,10 @@ public class SystemA11yTest {
         assertEquals(0, back.preferredTextRoleFlags);
         assertFalse(back.selectUndeterminedTextLanguage);
     }
+
+    @Test public void audioDescriptionTurnedOnOrOffDuringPlayback() {
+        TrackSelectionParameters on = SystemA11y.describeChanged(TrackSelectionParameters.DEFAULT_WITHOUT_CONTEXT.buildUpon(), true).build();
+        assertEquals(C.ROLE_FLAG_DESCRIBES_VIDEO, on.preferredAudioRoleFlags);
+        assertEquals(0, SystemA11y.describeChanged(on.buildUpon(), false).build().preferredAudioRoleFlags);
+    }
 }
