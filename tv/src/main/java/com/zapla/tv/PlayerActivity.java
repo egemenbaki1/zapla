@@ -1485,8 +1485,12 @@ public class PlayerActivity extends Activity {
                     action.equals("volup") ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI);
             return;
         }
-        if (action.equals("guide")) { Guide.set(ctx, value >= 0.5); return; }
-        if (action.equals("clearvoice")) { ClearVoice.set(ctx, value >= 0.5); return; }   // clear dialogue, live while playing   // the spoken guide: a setting of the TV, no player needed
+        if (action.equals("guide")) { Guide.set(ctx, value >= 0.5); return; }   // the spoken guide: a setting of the TV, no player needed
+        if (action.equals("clearvoice")) {   // clear dialogue: a setting of the TV, changes the sound at once while playing
+            ClearVoice.set(ctx, value >= 0.5);
+            if (current != null) current.showNotice(value >= 0.5 ? L.t("Net diyalog: açık", "Clear dialogue: on") : L.t("Net diyalog: kapalı", "Clear dialogue: off"));
+            return;
+        }
         if (action.equals("framerate"))   // a setting of the TV, not of one video: kept whichever player (or none) is open
             ctx.getSharedPreferences("player", Context.MODE_PRIVATE).edit().putBoolean("matchFrameRate", value >= 0.5).apply();
         PlayerActivity a = current;
