@@ -26,4 +26,11 @@ public class SystemA11yTest {
         TrackSelectionParameters p = SystemA11y.apply(TrackSelectionParameters.DEFAULT_WITHOUT_CONTEXT.buildUpon(), false, false).build();
         assertEquals(TrackSelectionParameters.DEFAULT_WITHOUT_CONTEXT, p);
     }
+
+    @Test public void systemCaptionStyleOnlyWhenChosenThere() {
+        assertTrue(SystemA11y.useSystemStyle(true, 3, false));
+        assertFalse(SystemA11y.useSystemStyle(true, 0, false));    // the default preset: Zapla's look
+        assertFalse(SystemA11y.useSystemStyle(false, 3, false));   // captions off
+        assertFalse(SystemA11y.useSystemStyle(true, 3, true));     // the viewer picked a Zapla look on the phone
+    }
 }

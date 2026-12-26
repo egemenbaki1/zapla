@@ -1236,7 +1236,9 @@ public class PlayerActivity extends Activity {
         if (size > 0) sp.edit().putFloat("subSize", size).apply();
         if (pos >= 0) sp.edit().putFloat("subPos", pos).apply();
         if (view.getSubtitleView() != null) {
-            view.getSubtitleView().setStyle(subLook(subLookNow()));
+            androidx.media3.ui.CaptionStyleCompat system = SystemA11y.style(this, sp.contains("subLook"));
+            view.getSubtitleView().setStyle(system != null ? system : subLook(subLookNow()));   // the TV's caption preset, if chosen there
+            if (system != null) android.util.Log.i("ZaplaTV", "subtitle style from the TV's caption settings");
             float scale = SystemA11y.captionScale(this);
             view.getSubtitleView().setFractionalTextSize(sp.getFloat("subSize", 0.058f) * scale);
             android.util.Log.i("ZaplaTV", "subtitle size " + sp.getFloat("subSize", 0.058f) + " x caption scale " + scale);

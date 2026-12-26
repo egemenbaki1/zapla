@@ -2,6 +2,7 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- Subtitles use the caption style preset chosen in the TV's accessibility settings, unless a Zapla look was picked on the phone.
 - The player follows the TV's accessibility settings: with captions on, subtitles stay on even in the soundtrack's language, sound-describing (SDH) tracks come first and the text uses the caption size set there; with audio description requested (Android 13+), the described soundtrack is chosen.
 - On a video with no sound track and no subtitles the player's settings menu no longer shows an "Audio" row that opened an empty list and held the remote's focus.
 - English counts read correctly ("1 season, 1 episode", not "1 seasons, 1 episodes"); screen-reader names checked on every TV screen, none missing.

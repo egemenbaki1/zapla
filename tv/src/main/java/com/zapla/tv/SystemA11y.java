@@ -46,4 +46,22 @@ final class SystemA11y {
      * viewer of a Turkish film does not want them). Never when the viewer turned captions on, nor after they chose.
      */
     static boolean dropSameLanguage(boolean captions, boolean viewerChose) { return !captions && !viewerChose; }
+
+    /**
+     * The subtitle look: the TV's own caption style when captions are on and the viewer picked a preset other than the
+     * default there (preset 0), unless they chose one of Zapla's looks from the phone.
+     */
+    static boolean useSystemStyle(boolean captions, int preset, boolean viewerChoseZaplaLook) {
+        return captions && preset != 0 && !viewerChoseZaplaLook;
+    }
+
+    /** The TV's caption style to use, or null for Zapla's own look. */
+    @androidx.media3.common.util.UnstableApi
+    static androidx.media3.ui.CaptionStyleCompat style(Context c, boolean viewerChoseZaplaLook) {
+        CaptioningManager m = (CaptioningManager) c.getSystemService(Context.CAPTIONING_SERVICE);
+        if (m == null) return null;
+        int preset = android.provider.Settings.Secure.getInt(c.getContentResolver(), "accessibility_captioning_preset", 0);
+        if (!useSystemStyle(m.isEnabled(), preset, viewerChoseZaplaLook)) return null;
+        return androidx.media3.ui.CaptionStyleCompat.createFromCaptionStyle(m.getUserStyle());
+    }
 }
