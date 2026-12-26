@@ -25,4 +25,18 @@ public class SpokenSubsTest {
         assertEquals("", SpokenSubs.line(Collections.<CharSequence>emptyList()));
         assertEquals("", SpokenSubs.line(Arrays.asList((CharSequence) null)));
     }
+
+    @Test public void overlappingLinesReadOnce() {   // A at 1–5 s, B at 3–6 s: A, then B, then nothing
+        assertEquals("A satırı", SpokenSubs.fresh(Collections.<String>emptyList(), Arrays.asList("A satırı")));
+        assertEquals("B satırı", SpokenSubs.fresh(Arrays.asList("A satırı"), Arrays.asList("A satırı", "B satırı")));
+        assertEquals("", SpokenSubs.fresh(Arrays.asList("A satırı", "B satırı"), Arrays.asList("B satırı")));
+    }
+
+    @Test public void rollUpReadsOnlyNewWords() {
+        assertEquals("dünya", SpokenSubs.fresh(Arrays.asList("Merhaba"), Arrays.asList("Merhaba dünya")));
+    }
+
+    @Test public void hashtagsKept() {
+        assertEquals("#1 numara", SpokenSubs.clean("#1 numara"));
+    }
 }

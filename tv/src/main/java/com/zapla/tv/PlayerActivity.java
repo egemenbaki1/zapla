@@ -442,6 +442,7 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
                 .build();
         view.setPlayer(new NoEmptyTracks(player));   // no empty "Audio" list on a silent video
         ClearVoice.attach(this, player.getAudioSessionId());   // clear dialogue, when it is on
+        spoken.hush();   // a new player starts at full sound: nothing read over it from the last one
         if (BuildConfig.DEBUG) {   // measuring the audio delay: how far the picture shown is from the sound
             final int[] n = {0};
             player.setVideoFrameMetadataListener((pts, release, fmt, mf) -> {
@@ -1480,11 +1481,13 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
         Subs.shift(this, sec);
         // the reload builds a new player that picks tracks by the saved language: a track picked by hand (an SDH
         // subtitle next to a plain one of the same language, a second audio) is put back once the tracks are known
-        int[] at = new int[1];
-        trackNames("audio", at); restoreAudio = at[0];
-        boolean textOff = player.getTrackSelectionParameters().disabledTrackTypes.contains(C.TRACK_TYPE_TEXT);
-        trackNames("text", at); restoreText = textOff ? -2 : at[0];   // −2: turned off
-        restorePending = true;
+        if (!restorePending) {   // a second change during the reload keeps the choice from before the first one
+            int[] at = new int[1];
+            trackNames("audio", at); restoreAudio = at[0];
+            boolean textOff = player.getTrackSelectionParameters().disabledTrackTypes.contains(C.TRACK_TYPE_TEXT);
+            trackNames("text", at); restoreText = textOff ? -2 : at[0];   // −2: turned off
+            restorePending = true;
+        }
         pendingSeekMs = player.getCurrentPosition();
         float speed = player.getPlaybackParameters().speed;   // start() builds a new player at 1x: the chosen speed stays
         subReloadAt = android.os.SystemClock.uptimeMillis();
@@ -1520,10 +1523,12 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
         restorePending = false;
         if (player == null) return;
         int[] at = new int[1];
+        autoTracks = true;   // putting back what was playing is not a new pick to remember for the series
         if (restoreAudio >= 0) { trackNames("audio", at); if (at[0] != restoreAudio) select(this, "audio", restoreAudio, false); }
         java.util.List<String> t = trackNames("text", at);
         if (restoreText == -2) select(this, "text", -1, false);
         else if (restoreText >= 0 && restoreText < t.size() && at[0] != restoreText) select(this, "text", restoreText, false);
+        autoTracks = false;
         android.util.Log.i("ZaplaTV", "tracks after subtitle reload: audio " + restoreAudio + ", text " + restoreText);
     }
 
