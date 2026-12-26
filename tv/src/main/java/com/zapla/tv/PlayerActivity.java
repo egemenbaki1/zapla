@@ -83,6 +83,31 @@ public class PlayerActivity extends Activity {
     }
     private static volatile String audioInfo = "";
 
+    private PlayerMenu menu;
+
+    /** Names of the supported audio or subtitle tracks, in the order "audio"/"text" control uses; {@code at[0]}: the one playing (−1 none). */
+    java.util.List<String> trackNames(String which, int[] at) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        at[0] = -1;
+        if (player == null) return out;
+        int want = which.equals("audio") ? C.TRACK_TYPE_AUDIO : C.TRACK_TYPE_TEXT;
+        for (androidx.media3.common.Tracks.Group g : player.getCurrentTracks().getGroups()) {
+            if (g.getType() != want) continue;
+            for (int i = 0; i < g.length; i++) {
+                if (!g.isTrackSupported(i)) continue;
+                androidx.media3.common.Format f = g.getTrackFormat(i);
+                if (want == C.TRACK_TYPE_TEXT && MimeTypes.APPLICATION_CEA608.equals(f.sampleMimeType) && f.language == null) continue;
+                if (g.isTrackSelected(i)) at[0] = out.size();
+                out.add(trackLabel(f, want, out.size() + 1));
+            }
+        }
+        return out;
+    }
+
+    float speed() { return player == null ? 1f : player.getPlaybackParameters().speed; }
+
+    int sleepMinutesLeft() { return sleepAt > 0 ? (int) Math.max(1, (sleepAt - System.currentTimeMillis() + 59_999) / 60000) : 0; }
+
     private void showNotice(String s) {
         notice.setText(s);
         if (Guide.on(this)) Guide.say(this, s, true);   // the spoken guide reads what the player says; TalkBack hears the live region
@@ -223,6 +248,7 @@ public class PlayerActivity extends Activity {
         FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
         nlp.setMargins(0, Ui.px(56), Ui.px(80), 0);
         root.addView(notice, nlp);
+        menu = new PlayerMenu(this, root);
 
         buildNextCard(root);
         buildIntroChip(root);
@@ -943,6 +969,13 @@ public class PlayerActivity extends Activity {
                 setSleep(SLEEP_MORE_MIN);
                 android.util.Log.i("ZaplaTV", "sleep timer: " + SLEEP_MORE_MIN + " more minutes");
             }
+            return true;
+        }
+        if (menu != null && menu.shown() && menu.key(e)) return true;   // the settings menu has the remote while open
+        // Menu (or the remote's settings / captions key), or Up while the controls are hidden: the player's settings menu
+        if (menu != null && player != null && (k == KeyEvent.KEYCODE_MENU || k == KeyEvent.KEYCODE_SETTINGS || k == KeyEvent.KEYCODE_CAPTIONS
+                || (k == KeyEvent.KEYCODE_DPAD_UP && !view.isControllerFullyVisible()))) {
+            if (e.getAction() == KeyEvent.ACTION_UP) { view.hideController(); menu.open(); }
             return true;
         }
         if (e.getAction() == KeyEvent.ACTION_DOWN && (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT
