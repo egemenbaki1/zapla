@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The player's settings menu (speed, audio, subtitles) is Media3's phone-sized default: 14 sp on a TV read from
+         the sofa. Scaled about 1.4x, and set off from the gear so it does not cover it. -->
+    <dimen name="exo_setting_width">260dp</dimen>
+    <dimen name="exo_settings_height">72dp</dimen>
+    <dimen name="exo_settings_icon_size">32dp</dimen>
+    <dimen name="exo_settings_main_text_size">20sp</dimen>
+    <dimen name="exo_settings_sub_text_size">16sp</dimen>
+    <dimen name="exo_settings_text_height">32dp</dimen>
+    <dimen name="exo_settings_offset">16dp</dimen>
+</resources>
