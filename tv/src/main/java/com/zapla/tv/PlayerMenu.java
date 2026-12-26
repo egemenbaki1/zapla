@@ -80,6 +80,16 @@ final class PlayerMenu {
 
     boolean shown() { return panel.getVisibility() == View.VISIBLE; }
 
+    /** The delay auto sync found: the delay row shows it as it is (+3,4 s), not the nearest step. */
+    void delayFound(double sec) {
+        for (Row r : rows) if (r.id.equals("subdelay") && r.view != null) {
+            r.at = nearest(SUB_DELAYS, sec);
+            String v = (sec > 0 ? "+" : sec < 0 ? "−" : "") + PlayerActivity.fmt(Math.abs(sec)) + L.t(" sn", " s");
+            r.view.setText(r.name + "   ‹ " + v + " ›");
+            r.view.setContentDescription(r.name + ": " + v);
+        }
+    }
+
     /** Nearest index of {@code v} in {@code list} (the menu opens on the value in use). */
     static int nearest(double[] list, double v) {
         int best = 0;
@@ -118,6 +128,8 @@ final class PlayerMenu {
             List<String> sd = new ArrayList<>();
             for (double d : SUB_DELAYS) sd.add(d == 0 ? L.t("Yok", "None") : (d > 0 ? "+" : "−") + PlayerActivity.fmt(Math.abs(d)) + L.t(" sn", " s"));
             add(new Row("subdelay", L.t("Altyazı gecikmesi", "Subtitle delay"), sd, nearest(SUB_DELAYS, a.subDelaySec())));
+            // the delay found from the sound: for a deaf viewer who would otherwise guess it step by step
+            if (a.can("autosync")) add(new Row("autosync", L.t("Altyazıyı sese eşitle", "Sync subtitles to speech"), list(L.t("OK: başlat", "OK: start")), 0));
             // read the subtitles aloud: for a viewer who cannot see or read them (a foreign film for a blind viewer)
             add(new Row("spokensubs", L.t("Altyazıyı seslendir", "Read subtitles aloud"), list(L.t("Kapalı", "Off"), L.t("Açık", "On")), SpokenSubs.on(c) ? 1 : 0));
         }
@@ -207,7 +219,8 @@ final class PlayerMenu {
 
     private void show(Row r) {
         r.view.setText(r.name + "   ‹ " + r.choices.get(r.at) + " ›");
-        r.view.setContentDescription(r.said() + L.t(". Sol ve sağ ile değiştir", ". Left and right to change"));
+        r.view.setContentDescription(r.id.equals("autosync") ? r.name + L.t(". Başlatmak için OK", ". OK to start")
+                : r.said() + L.t(". Sol ve sağ ile değiştir", ". Left and right to change"));
     }
 
     /** The remote while the menu is open; true when the key was used. Volume keys pass through. */
@@ -268,6 +281,7 @@ final class PlayerMenu {
             case "clearvoice": a.apply("clearvoice", r.at); break;
             case "spokensubs": a.apply("spokensubs", r.at); break;
             case "mono": a.apply("mono", r.at); break;
+            case "autosync": if (dir > 0) a.apply("autosync", 1); break;   // OK or Right starts it, Left does nothing
             case "audiodelay": a.apply("audiodelay", DELAYS[r.at]); break;
             case "sleep":
                 if (sleepValues[r.at] < 0) a.notice(r.said());   // the running timer, left as it is

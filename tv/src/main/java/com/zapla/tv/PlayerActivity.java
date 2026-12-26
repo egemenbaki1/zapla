@@ -114,11 +114,22 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
     @Override public boolean can(String row) { return true; }
     @Override public void apply(String action, double value) {
         if (action.equals("subdelay")) subDelay(value);   // this player, even if another became current meanwhile
+        else if (action.equals("autosync")) autoSync();
         else control(this, action, value);
     }
 
     private void showNotice(String s) {
         notice.setText(s);
+        // the settings panel sits top right: with it open the notice goes to the left, where it is not hidden under it
+        boolean left = menu != null && menu.shown();
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) notice.getLayoutParams();
+        int g = Gravity.TOP | (left ? Gravity.START : Gravity.END);
+        if (lp.gravity != g) {
+            lp.gravity = g;
+            lp.setMargins(left ? Ui.px(80) : 0, Ui.px(56), left ? 0 : Ui.px(80), 0);
+            notice.setLayoutParams(lp);
+        }
+        notice.bringToFront();
         if (Guide.on(this)) Guide.say(this, s, true);   // the spoken guide reads what the player says; TalkBack hears the live region
         notice.setVisibility(View.VISIBLE);
         notice.removeCallbacks(hideNotice);
@@ -1528,6 +1539,71 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
         showNotice(L.t("Altyazı gecikmesi: ", "Subtitle delay: ") + (sec > 0 ? "+" : "") + fmt(sec) + L.t(" sn", " s"));
     }
 
+    private volatile boolean syncing;
+    /** Each sync gets a number: a late answer from one that timed out is dropped. */
+    private int syncToken;
+
+    /** The subtitle file that is on, put on the speech (AutoSync): the sound is read apart, the video keeps playing. */
+    void autoSync() {
+        if (syncing) { showNotice(L.t("Eşitleme sürüyor…", "Already syncing…")); return; }
+        if (player == null) return;
+        String id = null;
+        for (androidx.media3.common.Tracks.Group g : player.getCurrentTracks().getGroups())
+            if (g.getType() == C.TRACK_TYPE_TEXT) for (int i = 0; i < g.length; i++) if (g.isTrackSelected(i)) id = g.getTrackFormat(i).id;
+        java.util.regex.Matcher m = id == null ? null : java.util.regex.Pattern.compile("ext(\\d+)").matcher(id);
+        if (m == null || !m.find()) {
+            showNotice(id == null ? L.t("Önce bir altyazı seçin", "Choose a subtitle first")
+                    : L.t("Otomatik eşitleme yalnız dosyadan gelen altyazıda", "Auto sync works on subtitle files only"));
+            return;
+        }
+        final String url = currentUrl;
+        String low = url == null ? "" : url.toLowerCase(java.util.Locale.ROOT);
+        if (player.isCurrentMediaItemLive() || low.contains(".m3u8") || low.contains(".mpd")) {
+            showNotice(L.t("Otomatik eşitleme yayın akışlarında çalışmıyor; gecikmeyi elle ayarlayın", "Auto sync does not work on streams; set the delay by hand"));
+            return;
+        }
+        String text = Subs.original(this, Integer.parseInt(m.group(1)));
+        final java.util.List<long[]> cues = AutoSync.cues(text);
+        if (cues.size() < AutoSync.MIN_CUES) { showNotice(L.t("Bu altyazıda yeterli satır yok", "Too few lines in this subtitle")); return; }
+        // the sound track that is playing, so the same one is read
+        String mime = null, lang = null;
+        for (androidx.media3.common.Tracks.Group g : player.getCurrentTracks().getGroups())
+            if (g.getType() == C.TRACK_TYPE_AUDIO) for (int i = 0; i < g.length; i++) if (g.isTrackSelected(i)) { mime = g.getTrackFormat(i).sampleMimeType; lang = g.getTrackFormat(i).language; }
+        final String wantMime = mime, wantLang = lang;
+        final Map<String, String> h = new HashMap<>(lastProps == null ? new HashMap<>() : lastProps);
+        if (lastUa != null) h.put("User-Agent", lastUa);
+        final long from = Math.max(0, player.getCurrentPosition() - 120_000);   // 4 minutes around the viewer: the video is read too
+        final PlayerActivity self = this;
+        final int token = ++syncToken;
+        syncing = true;
+        showNotice(L.t("Altyazı sese eşitleniyor…", "Syncing subtitles to the speech…"));
+        Runnable giveUp = () -> { if (token == syncToken && syncing) { syncing = false; syncToken++; if (!isDestroyed()) showNotice(L.t("Ses okunamadı, eşitlenemedi", "Could not read the sound")); } };
+        notice.postDelayed(giveUp, 60_000);   // a stalled server must not leave the row dead
+        new Thread(() -> {
+            AutoSync.Result r = null;
+            try {
+                float[] e = AutoSync.loudness(url, h, from, 240_000, 45_000, wantMime, wantLang);
+                r = e == null ? null : AutoSync.best(e, cues);
+                android.util.Log.i("ZaplaSync", "from " + from + " ms: " + r);
+            } catch (RuntimeException ex) {
+                android.util.Log.w("ZaplaSync", "sync failed", ex);
+            } finally {
+                final AutoSync.Result res = r;
+                runOnUiThread(() -> {
+                    if (token != syncToken) return;   // timed out meanwhile
+                    syncing = false;
+                    notice.removeCallbacks(giveUp);
+                    if (isFinishing() || isDestroyed() || player == null || !url.equals(currentUrl)) return;
+                    if (res == null) { showNotice(L.t("Ses okunamadı, eşitlenemedi", "Could not read the sound")); return; }
+                    if (!res.sure()) { showNotice(L.t("Konuşma ile altyazı eşleşmedi; gecikmeyi elle ayarlayın", "Speech and subtitles did not match; set the delay by hand")); return; }
+                    if (Math.abs(res.delaySec - subDelaySec) < 0.15) { showNotice(L.t("Altyazı zaten sesle uyumlu", "Subtitles already match the speech")); return; }
+                    self.subDelay(res.delaySec);
+                    if (menu != null) menu.delayFound(res.delaySec);
+                });
+            }
+        }, "zapla-sync").start();
+    }
+
     /** Spoken subtitles: reads the lines aloud and lowers this player's sound meanwhile. */
     final SpokenSubs spoken = new SpokenSubs(this, v -> { if (player != null) player.setVolume(v); });
 
@@ -1704,6 +1780,7 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
             case "subsize": a.applySubStyle((float) value, -1); return;
             case "subpos": a.applySubStyle(-1, (float) value); return;
             case "subdelay": a.subDelay(value); return;
+            case "autosync": a.autoSync(); return;
             case "audiodelay": a.audioDelay(value); return;
             case "framerate": a.frameRate(value >= 0.5); return;
             case "sublook": a.setSubLook((int) value); return;
