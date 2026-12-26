@@ -77,6 +77,7 @@ public class PlayerActivity extends Activity {
 
     private void showNotice(String s) {
         notice.setText(s);
+        if (Guide.on(this)) Guide.say(this, s, true);   // the spoken guide reads what the player says; TalkBack hears the live region
         notice.setVisibility(View.VISIBLE);
         notice.removeCallbacks(hideNotice);
         notice.postDelayed(hideNotice, 10000);
@@ -210,6 +211,7 @@ public class PlayerActivity extends Activity {
         notice.setBackground(Ui.rounded(18, 0xF01A1D22, 0));
         notice.setPadding(Ui.px(28), Ui.px(18), Ui.px(28), Ui.px(18));
         notice.setVisibility(View.GONE);
+        notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
         nlp.setMargins(0, Ui.px(56), Ui.px(80), 0);
         root.addView(notice, nlp);
@@ -926,6 +928,13 @@ public class PlayerActivity extends Activity {
     public boolean dispatchKeyEvent(KeyEvent e) {
         int k = e.getKeyCode();
         if (e.getAction() == KeyEvent.ACTION_DOWN) Watching.touch();
+        if (sleepWarned && k != KeyEvent.KEYCODE_VOLUME_UP && k != KeyEvent.KEYCODE_VOLUME_DOWN && k != KeyEvent.KEYCODE_VOLUME_MUTE) {
+            if (e.getAction() == KeyEvent.ACTION_UP) {   // the key only gives more time; it does not also seek or pause
+                setSleep(SLEEP_MORE_MIN);
+                android.util.Log.i("ZaplaTV", "sleep timer: " + SLEEP_MORE_MIN + " more minutes");
+            }
+            return true;
+        }
         if (e.getAction() == KeyEvent.ACTION_DOWN && (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT
                 || k == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || k == KeyEvent.KEYCODE_MEDIA_REWIND)) userSeekAt = android.os.SystemClock.uptimeMillis();
         // "Girişi atla" görünürken OK: girişin sonuna
@@ -1223,16 +1232,31 @@ public class PlayerActivity extends Activity {
     }
 
     // ---------------- uyku zamanlayıcı
-    private final Runnable sleepTask = () -> { showNotice(L.t("Uyku zamanlayıcı: kapatılıyor", "Sleep timer: closing")); view.postDelayed(this::finish, 2500); };
+    private final Runnable sleepTask = () -> { sleepWarned = false; showNotice(L.t("Uyku zamanlayıcı: kapatılıyor", "Sleep timer: closing")); view.postDelayed(this::finish, 2500); };
+    static final int SLEEP_MORE_MIN = 15;
+    private boolean sleepWarned;   // the last minute: the next key gives 15 more minutes
+    /** A minute before the end: said and shown, so someone who can't see the screen isn't cut off without warning. */
+    private final Runnable sleepWarn = () -> {
+        sleepWarned = true;
+        android.util.Log.i("ZaplaTV", "sleep timer: one minute left");
+        showNotice(L.t("Uyku zamanlayıcı: 1 dakika sonra kapanacak. " + SLEEP_MORE_MIN + " dakika uzatmak için bir tuşa basın.",
+                "Sleep timer: closing in 1 minute. Press a key for " + SLEEP_MORE_MIN + " more minutes."));
+    };
     private static volatile long sleepAt = 0;
     private static volatile float speedNow = 1f;
 
-    private void setSleep(int minutes) {
+    private void setSleep(int minutes) { setSleepMs(minutes * 60_000L, minutes); }
+
+    private void setSleepMs(long ms, int minutes) {
         view.removeCallbacks(sleepTask);
-        if (minutes <= 0) { sleepAt = 0; showNotice(L.t("Uyku zamanlayıcı kapalı", "Sleep timer off")); return; }
-        sleepAt = System.currentTimeMillis() + minutes * 60_000L;
-        view.postDelayed(sleepTask, minutes * 60_000L);
-        showNotice(L.t("Uyku zamanlayıcı: " + minutes + " dk sonra kapanacak", "Sleep timer: closes in " + minutes + " min"));
+        view.removeCallbacks(sleepWarn);
+        sleepWarned = false;
+        if (ms <= 0) { sleepAt = 0; showNotice(L.t("Uyku zamanlayıcı kapalı", "Sleep timer off")); return; }
+        sleepAt = System.currentTimeMillis() + ms;
+        view.postDelayed(sleepTask, ms);
+        view.postDelayed(sleepWarn, Math.max(0, ms - 60_000L));
+        if (minutes > 0) showNotice(L.t("Uyku zamanlayıcı: " + minutes + " dk sonra kapanacak", "Sleep timer: closes in " + minutes + " min"));
+        else showNotice(L.t("Uyku zamanlayıcı: " + ms / 1000 + " sn sonra kapanacak", "Sleep timer: closes in " + ms / 1000 + " s"));   // the test path
     }
 
     // ---------------- ekran oranı (kalıcı): 0 sığdır, 1 yakınlaştır, 2 ekrana yay
@@ -1470,6 +1494,7 @@ public class PlayerActivity extends Activity {
             case "speed": if (!(value > 0) || value > 4) return;   // 0, eksi, NaN: ExoPlayer IllegalArgumentException
                 speedNow = (float) value; p.setPlaybackSpeed((float) value); a.showNotice(L.t("Hız: ", "Speed: ") + fmt(value) + "x"); return;
             case "sleep": if (Double.isNaN(value)) return; a.setSleep((int) value); return;
+            case "sleepsec": if (BuildConfig.DEBUG) a.setSleepMs((long) (value * 1000), 0); return;   // tests: seconds
             case "subsize": a.applySubStyle((float) value, -1); return;
             case "subpos": a.applySubStyle(-1, (float) value); return;
             case "subdelay": a.subDelay(value); return;

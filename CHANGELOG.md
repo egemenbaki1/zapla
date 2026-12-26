@@ -2,6 +2,7 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- Sleep timer: a minute before the player closes, it says so (and the spoken guide reads it); any key gives 15 more minutes without also seeking or pausing. The player's notices are now read by TalkBack (live region) and the spoken guide.
 - The TV's audio description setting also applies during the video: turning it on switches to the described soundtrack at once.
 - The TV's caption settings now apply during the video too: turning captions on brings sound-describing subtitles on at once, turning them off goes back to Zapla's choice, and a new caption size or style shows straight away.
 - Spoken guide on the TV: says what the remote's focus is on without TalkBack (Connect page, or Playback settings on the phone); silent while TalkBack runs.
