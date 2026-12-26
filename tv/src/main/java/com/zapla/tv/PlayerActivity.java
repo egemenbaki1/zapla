@@ -1206,7 +1206,7 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
 
     private static final Locale TR = new Locale("tr");
 
-    private static String trackLabel(androidx.media3.common.Format f, int type, int n) {
+    static String trackLabel(androidx.media3.common.Format f, int type, int n) {
         boolean hasLang = f.language != null && !f.language.equals("und") && !f.language.isEmpty();
         String lang = hasLang ? new Locale(f.language).getDisplayLanguage(TR) : "";
         String langEn = hasLang ? new Locale(f.language).getDisplayLanguage(Locale.ENGLISH) : "";
@@ -1214,10 +1214,18 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
         // Etiket sadece dil adıysa (ör. "English") tekrar etme; Türkçe dil adını göster
         boolean labelIsLang = label.isEmpty() || label.equalsIgnoreCase(langEn) || label.equalsIgnoreCase(lang)
                 || label.equalsIgnoreCase(f.language == null ? "" : f.language);
-        if (!lang.isEmpty() && label.toLowerCase(TR).startsWith(lang.toLowerCase(TR))) return label;   // "Türkçe (dosya)"
-        String name = !lang.isEmpty() ? lang + (labelIsLang ? "" : " · " + label)
+        String name = !lang.isEmpty() && label.toLowerCase(TR).startsWith(lang.toLowerCase(TR)) ? label   // "Türkçe (dosya)"; the notes below still added
+                : !lang.isEmpty() ? lang + (labelIsLang ? "" : " · " + label)
                 : !label.isEmpty() ? label : (type == C.TRACK_TYPE_AUDIO ? L.t("Ses ", "Audio ") : L.t("Altyazı ", "Subtitles ")) + n;
         if ((f.selectionFlags & C.SELECTION_FLAG_FORCED) != 0) name += L.t(" · zorunlu", " · forced");
+        // what the track is for, so a blind or deaf viewer can find theirs by name (the guide reads it)
+        String low = label.toLowerCase(Locale.ROOT);
+        if (type == C.TRACK_TYPE_AUDIO && (f.roleFlags & C.ROLE_FLAG_DESCRIBES_VIDEO) != 0 && !low.contains("betim") && !low.contains("descri"))
+            name += L.t(" · sesli betimleme", " · audio description");
+        if (type == C.TRACK_TYPE_TEXT && (f.roleFlags & C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND) != 0 && !low.contains("sdh") && !low.contains("işitme"))
+            name += L.t(" · işitme engelliler için (SDH)", " · SDH, sounds described");
+        if ((f.roleFlags & C.ROLE_FLAG_COMMENTARY) != 0 && !low.contains("yorum") && !low.contains("comment"))
+            name += L.t(" · yorum", " · commentary");
         if (type == C.TRACK_TYPE_AUDIO && f.channelCount > 2) name += " · " + (f.channelCount == 6 ? "5.1" : f.channelCount + L.t(" kanal", " channels"));
         if (type == C.TRACK_TYPE_AUDIO && f.sampleMimeType != null) {
             if (f.sampleMimeType.equals(MimeTypes.AUDIO_AC3)) name += " · Dolby Digital";
