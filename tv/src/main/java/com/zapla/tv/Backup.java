@@ -52,6 +52,8 @@ final class Backup {
                 String t = v instanceof String ? "s" : v instanceof Long ? "l" : v instanceof Integer ? "i"
                         : v instanceof Boolean ? "b" : v instanceof Float ? "f" : v instanceof Set ? "set" : null;
                 if (t == null) continue;
+                // a poster's failure waits belong to this TV's network; the posters themselves aren't backed up
+                if (e.getKey().startsWith("artfail")) continue;
                 p.put(e.getKey(), new JSONObject().put("t", t).put("v", v instanceof Set ? new JSONArray((Set<?>) v) : v));
             }
             prefs.put(name, p);

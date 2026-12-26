@@ -1574,6 +1574,7 @@ public class ReadyActivity extends Activity {
         for (JSONObject l : Library.later(this)) { String lp = l.optString("page"); if (!lp.isEmpty() && !pages.contains(lp)) pages.add(lp); }
 
         io.execute(() -> {
+            Library.dropOldArtFails(this);
             for (String p : pages) {
                 if (Thread.currentThread().isInterrupted()) return;
                 boolean had = Library.artFile(this, p).exists();
