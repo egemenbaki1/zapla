@@ -35,6 +35,9 @@ public class TitleParserCorpusTest {
     /** Fifth blind set (25 Dec 2026): site suffixes, roman numerals, ordinal seasons, "Ep."/"#5", release names, numbers in names. */
     @Test public void blind5() throws Exception { measure("basliklar-kor5.tsv"); }
 
+    /** Sixth blind set (26 Dec 2026): written by an agent that never saw the parser; mixed sites, file names, sequels, anime. */
+    @Test public void blind6() throws Exception { measure("basliklar-kor6.tsv"); }
+
     private void measure(String file) throws Exception {
         InputStream in = getClass().getClassLoader().getResourceAsStream(file);
         assertTrue(file + " missing", in != null);

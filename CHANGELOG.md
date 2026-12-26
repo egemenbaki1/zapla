@@ -2,6 +2,7 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- Improved (title parsing): sixth blind set, written by an agent that never saw the parser (90 titles): 88/90 blind. Yearless films on film sites ("Dağ II Full HD İzle - Yerli Film", "Inception Türkçe Dublaj Full HD İzle") were "other"; now films. All seven sets 100%.
 - Fixed (TV): mono sound takes its channel weights when the format really changes (a 5.1→stereo switch could index past the array) and scales 5.1/7.1 so loud scenes never clip. The "no subtitles" notice comes 3.5 s in, so the resume notice no longer replaces it, and is not shown for live channels or sound-only items.
 - New (TV, accessibility): with captions turned on in the TV's settings, a video that has no subtitles at all says so once as soon as its tracks are known ("Bu videoda altyazı yok"), instead of the viewer finding out when the speech starts. Measured on the emulator: captions on + no subtitles → notice; with subtitles or captions off → none. Not in VLC.
 - Fixed (TV): mono sound mixes 5.1/7.1 like a normal downmix (centre dialogue kept at 0.707, bass channel left out) instead of an equal average; switching fades over 10 ms instead of clicking; turning it on while Dolby/DTS goes straight to the TV or receiver says that this sound can't be made mono. 5.1 and the Dolby notice were not tried on a device.

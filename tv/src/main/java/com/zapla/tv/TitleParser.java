@@ -202,7 +202,9 @@ final class TitleParser {
     private static final Pattern HASH_EPISODE = compile("(\\S)\\s+#(\\d{1,3})(?=\\s*(?:[|–—-]|$))");
     /** IPTV lists put a language or country before the name: "TR | Kuruluş Osman", "EN| The Witcher", "TR: Yalı Çapkını". */
     private static final Pattern IPTV_PREFIX = compile("^(?:TR|EN|DE|FR|AR|US|UK|ES|IT|NL|RU|AZ|GR)\\s*[|:]\\s*");
-    private static final Pattern FILM_CUE = compile("\\btek\\s*par[çc]a\\b|\\b(?:t[üu]rk[çc]e\\s*dublaj|altyaz[ıi]l[ıi])\\s+izle\\b", CI);
+    private static final Pattern FILM_CUE = compile("\\btek\\s*par[çc]a\\b|\\b(?:t[üu]rk[çc]e\\s*dublaj|altyaz[ıi]l[ıi])(?:\\s+(?:full\\s*hd|hd|4k|1080p|720p|2160p))*\\s+izle\\b", CI);
+    /** A film site's own name ("yerlifilm", "hdfilmcehennemi", "filmmodu"): its " - Yerli Film" segment is dropped with the site. */
+    private static final Pattern FILM_HOST = compile("film|movie|sinema", CI);
 
     /** Rewrites ways of writing a season or episode into the ones read below: "İkinci Sezon" → "2. Sezon", "Season IV" → "Season 4". */
     static String canonical(String t) {
@@ -343,6 +345,7 @@ final class TitleParser {
             return p;
         }
         if (y == null && !filmWord && FILM_CUE.matcher(t).find()) filmWord = true;   // "Tek Parça izle", "Türkçe Dublaj izle": a film site
+        if (y == null && !filmWord && FILM_HOST.matcher(host).find() && !generic(t, host)) filmWord = true;   // "Dağ II Full HD İzle" on yerlifilm
         if (filmWord && y == null) {
             p.kind = FILM;
             // the name is the first part: "Sintel - Blender Open Movie", "Ölümlü Dünya 2 Filmi İzle - Netflix"
