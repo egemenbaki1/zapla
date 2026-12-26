@@ -1074,6 +1074,15 @@ public class ReadyActivity extends Activity {
         Spoken.live(guide, () -> Spoken.toggle(L.t("Sesli rehber", "Spoken guide"), Guide.on(this),
                 L.t("Odaktaki öğeyi sesli okur; TalkBack gerekmez", "Says what the focus is on; no TalkBack needed")));
         options.addView(guide);
+        TextView voice = button(L.t("Net diyalog", "Clear dialogue"), v -> {
+            ClearVoice.set(this, !ClearVoice.on(this));
+            v.setContentDescription(Spoken.toggle(L.t("Net diyalog", "Clear dialogue"), ClearVoice.on(this), null));
+            Guide.toast(this, ClearVoice.on(this) ? L.t("Net diyalog açık: konuşmalar öne çıkar, ani yüksek sesler kısılır", "Clear dialogue on: voices stand out, sudden loud sounds are held down")
+                    : L.t("Net diyalog kapalı", "Clear dialogue off"), android.widget.Toast.LENGTH_SHORT);
+        });
+        Spoken.live(voice, () -> Spoken.toggle(L.t("Net diyalog", "Clear dialogue"), ClearVoice.on(this),
+                L.t("Konuşmaları öne çıkarır, ani yüksek sesleri kısar; az işitenler ve gece için", "Lifts voices and holds down sudden loud sounds; for hard of hearing and late nights")));
+        options.addView(voice);
         connectPanel.addView(options);
     }
 

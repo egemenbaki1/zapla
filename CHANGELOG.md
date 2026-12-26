@@ -2,6 +2,7 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- New: **Clear dialogue** (Connect › Clear dialogue): lifts the speech band, lowers rumbling lows and holds down sudden loud sounds, for hard-of-hearing viewers and late nights. Changes the sound at once while playing (Android 9+; not for sound passed through to an amplifier or the VLC player).
 - Phone settings: TalkBack now says which language is selected, and the posters button reads "Turn posters on" (it sounded like a status).
 - Phone remote with TalkBack: the arrow keys, OK, volume and delete now work with a double tap (they only listened to touches before), and the position bar is a named slider that moves a twentieth at a time.
 - The TV's spoken guide reads short messages (pairing code, "Phone paired", "Added to favourites"…) and notifications from the phone. Before, only focused items were read.

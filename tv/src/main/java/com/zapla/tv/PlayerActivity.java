@@ -276,7 +276,7 @@ public class PlayerActivity extends Activity {
 
         final String hint = intent.getStringExtra("type");
         final String fua = ua;
-        if (player != null) { player.release(); player = null; view.setPlayer(null); }   // önceki video dursun
+        if (player != null) { player.release(); player = null; view.setPlayer(null); ClearVoice.attach(this, 0); }   // önceki video dursun
         message.setText(L.t("Video hazırlanıyor…", "Preparing the video…"));
         message.setVisibility(View.VISIBLE);
         final int token = ++loadToken;
@@ -402,6 +402,7 @@ public class PlayerActivity extends Activity {
                 .setSeekForwardIncrementMs(10_000)
                 .build();
         view.setPlayer(new NoEmptyTracks(player));   // no empty "Audio" list on a silent video
+        ClearVoice.attach(this, player.getAudioSessionId());   // clear dialogue, when it is on
         if (BuildConfig.DEBUG) {   // measuring the audio delay: how far the picture shown is from the sound
             final int[] n = {0};
             player.setVideoFrameMetadataListener((pts, release, fmt, mf) -> {
@@ -418,6 +419,7 @@ public class PlayerActivity extends Activity {
                 TrackPrefs.audio(this, series), TrackPrefs.text(this, series)), cap, desc).build());
         final boolean[] retried = {false};
         player.addListener(new Player.Listener() {
+            @Override public void onAudioSessionIdChanged(int audioSessionId) { ClearVoice.attach(PlayerActivity.this, audioSessionId); }
             @Override public void onEvents(Player p, Player.Events events) {
                 if (events.containsAny(Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_PLAYER_ERROR))
                     awake(Watching.keepAwake(p.getPlayWhenReady(), p.getPlayerError() == null
@@ -648,7 +650,7 @@ public class PlayerActivity extends Activity {
         Intent i = new Intent(this, VlcActivity.class).putExtras(getIntent()).putExtra("url", currentUrl).putExtra("whyCode", code)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if (pos > 5000) i.putExtra("startMs", pos);
-        if (player != null) { player.release(); player = null; view.setPlayer(null); }
+        if (player != null) { player.release(); player = null; view.setPlayer(null); ClearVoice.attach(this, 0); }
         startActivity(i);
         finish();
     }
@@ -1067,7 +1069,7 @@ public class PlayerActivity extends Activity {
         // bellekte oynatıcı ya da görüntü tutulmaz.
         saveHistory();
         dropDisplayMode();   // the TV goes back to its own mode when the player closes
-        if (player != null) { player.release(); player = null; view.setPlayer(null); }
+        if (player != null) { player.release(); player = null; view.setPlayer(null); ClearVoice.attach(this, 0); }
         if (!isFinishing()) finishAndRemoveTask();
         CastService.idle(this);
     }
@@ -1090,7 +1092,7 @@ public class PlayerActivity extends Activity {
                     (android.view.accessibility.AccessibilityManager.AudioDescriptionRequestedChangeListener) describeWatch);
         view.removeCallbacks(nextTick);
         if (current == this) current = null;
-        if (player != null) { player.release(); player = null; }
+        if (player != null) { player.release(); player = null; ClearVoice.attach(this, 0); }
         super.onDestroy();
     }
 
@@ -1133,6 +1135,7 @@ public class PlayerActivity extends Activity {
                 o.put("audioDelay", a.audioDelayMs() / 1000.0);
                 o.put("frameRate", a.frameRateOn());
                 o.put("guide", Guide.on(a));
+                o.put("clearVoice", ClearVoice.on(a));
                 o.put("displayHz", Math.round(a.getWindowManager().getDefaultDisplay().getMode().getRefreshRate() * 1000) / 1000.0);
                 o.put("subLook", a.subLookNow());
                 if (firstFrameMs >= 0) o.put("firstFrameMs", firstFrameMs);
@@ -1482,7 +1485,8 @@ public class PlayerActivity extends Activity {
                     action.equals("volup") ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI);
             return;
         }
-        if (action.equals("guide")) { Guide.set(ctx, value >= 0.5); return; }   // the spoken guide: a setting of the TV, no player needed
+        if (action.equals("guide")) { Guide.set(ctx, value >= 0.5); return; }
+        if (action.equals("clearvoice")) { ClearVoice.set(ctx, value >= 0.5); return; }   // clear dialogue, live while playing   // the spoken guide: a setting of the TV, no player needed
         if (action.equals("framerate"))   // a setting of the TV, not of one video: kept whichever player (or none) is open
             ctx.getSharedPreferences("player", Context.MODE_PRIVATE).edit().putBoolean("matchFrameRate", value >= 0.5).apply();
         PlayerActivity a = current;
