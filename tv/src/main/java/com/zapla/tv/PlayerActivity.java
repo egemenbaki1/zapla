@@ -618,9 +618,17 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
             if (g.getType() == C.TRACK_TYPE_AUDIO) sound = true;
         }
         if (!sound) return;   // not all tracks known yet
+        boolean picture = false;
+        for (androidx.media3.common.Tracks.Group g : tracks.getGroups()) if (g.getType() == C.TRACK_TYPE_VIDEO) picture = true;
         noSubsTold = true;
-        android.util.Log.i("ZaplaTV", "captions wanted, none in this video");
-        showNotice(L.t("Bu videoda altyazı yok", "This video has no subtitles"));
+        if (!picture) return;   // music or radio: nothing to caption on the screen
+        final androidx.media3.exoplayer.ExoPlayer was = player;
+        // after the start's own notices ("resuming from…"), which would replace it at once
+        view.postDelayed(() -> {
+            if (player != was || player == null || player.isCurrentMediaItemLive() || hasTextTrack()) return;   // live channels: not on every zap
+            android.util.Log.i("ZaplaTV", "captions wanted, none in this video");
+            showNotice(L.t("Bu videoda altyazı yok", "This video has no subtitles"));
+        }, 3500);
     }
 
     /**

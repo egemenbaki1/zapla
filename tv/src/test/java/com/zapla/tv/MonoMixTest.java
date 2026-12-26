@@ -17,16 +17,21 @@ public class MonoMixTest {
 
     @Test public void fivePointOneKeepsDialogueDropsBass() {
         float[] w = MonoMix.weights(6);
-        assertEquals(707, Math.round(MonoMix.mixF(new short[]{0, 0, 1000, 0, 0, 0}, w)));   // centre: dialogue
+        float centre = MonoMix.mixF(new short[]{0, 0, 1000, 0, 0, 0}, w), left = MonoMix.mixF(new short[]{1000, 0, 0, 0, 0, 0}, w);
         assertEquals(0, Math.round(MonoMix.mixF(new short[]{0, 0, 0, 1000, 0, 0}, w)));     // LFE left out
-        assertEquals(500, Math.round(MonoMix.mixF(new short[]{1000, 0, 0, 0, 0, 0}, w)));
+        assertEquals(1.414f, centre / left, 0.01f);   // dialogue in the centre weighs more than one front side
     }
 
     @Test public void quadHasNoCentre() {
-        assertEquals(350, Math.round(MonoMix.mixF(new short[]{0, 0, 1000, 0}, MonoMix.weights(4))));
+        float[] w = MonoMix.weights(4);
+        assertEquals(w[2], w[3], 0f);
+        assertEquals(1f, w[0] + w[1] + w[2] + w[3], 0.001f);
     }
 
-    @Test public void loudMixIsClipped() {
-        assertEquals(Short.MAX_VALUE, MonoMix.clip(MonoMix.mixF(new short[]{30000, 30000, 30000, 0, 30000, 30000}, MonoMix.weights(6))));
+    @Test public void loudestSceneStaysInRange() {   // every channel at full scale: no clipping needed
+        float m = MonoMix.mixF(new short[]{32767, 32767, 32767, 32767, 32767, 32767}, MonoMix.weights(6));
+        org.junit.Assert.assertTrue(m <= 32767.5f);
+        float m8 = MonoMix.mixF(new short[]{32767, 32767, 32767, 32767, 32767, 32767, 32767, 32767}, MonoMix.weights(8));
+        org.junit.Assert.assertTrue(m8 <= 32767.5f);
     }
 }

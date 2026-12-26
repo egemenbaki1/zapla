@@ -38,8 +38,7 @@ final class MonoMix extends BaseAudioProcessor {
         if (in.encoding != C.ENCODING_PCM_16BIT) return AudioFormat.NOT_SET;
         // active for every 16-bit sound of two or more channels, so it can be turned on and off while playing
         if (in.channelCount < 2) return AudioFormat.NOT_SET;
-        weights = weights(in.channelCount);
-        return in;
+        return in;   // the weights follow the new format at flush, when the old frames are gone
     }
 
     private float[] weights = weights(2);
@@ -51,6 +50,7 @@ final class MonoMix extends BaseAudioProcessor {
         int frameBytes = channels * 2;
         int frames = input.remaining() / frameBytes;
         ByteBuffer out = replaceOutputBuffer(frames * frameBytes);
+        if (weights.length != channels) weights = weights(channels);   // never mix with another layout's weights
         boolean want = on;
         if (share < 0) share = want ? 1 : 0;
         float target = want ? 1 : 0, step = 1f / Math.max(1, inputAudioFormat.sampleRate / 100);
@@ -75,6 +75,8 @@ final class MonoMix extends BaseAudioProcessor {
         }
     }
 
+    @Override protected void onFlush() { weights = weights(inputAudioFormat.channelCount); }
+
     @Override protected void onReset() { share = -1; }
 
     private long seen, differing, evened;   // debug measurement only
@@ -84,7 +86,7 @@ final class MonoMix extends BaseAudioProcessor {
      * back left, back right, side left, side right): the usual downmix, so dialogue in the centre keeps its weight
      * and the bass channel is left out, as a stereo TV would.
      */
-    static float[] weights(int channels) {
+    static float[] shares(int channels) {
         final float F = 0.5f, C = 0.707f, S = 0.35f;
         switch (channels) {
             case 2: return new float[]{F, F};
@@ -96,6 +98,15 @@ final class MonoMix extends BaseAudioProcessor {
             case 8: return new float[]{F, F, C, 0, S, S, S, S};           // 7.1: + SL SR
             default: { float[] w = new float[channels]; java.util.Arrays.fill(w, 1f / channels); return w; }
         }
+    }
+
+    /** The shares scaled to add up to 1, so even the loudest scene stays in range (5.1 adds up to 2.4 unscaled). */
+    static float[] weights(int channels) {
+        float[] w = shares(channels);
+        float sum = 0;
+        for (float x : w) sum += x;
+        if (sum > 1) for (int i = 0; i < w.length; i++) w[i] /= sum;
+        return w;
     }
 
     static float mixF(short[] frame, float[] w) {
