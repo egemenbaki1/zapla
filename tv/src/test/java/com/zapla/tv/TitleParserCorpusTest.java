@@ -38,6 +38,9 @@ public class TitleParserCorpusTest {
     /** Sixth blind set (26 Dec 2026): written by an agent that never saw the parser; mixed sites, file names, sequels, anime. */
     @Test public void blind6() throws Exception { measure("basliklar-kor6.tsv"); }
 
+    /** Traps for the film-site cue (26 Dec 2026): episodes, lists, home pages and trailers on sites named "...film...". */
+    @Test public void filmSiteTraps() throws Exception { measure("basliklar-tuzak-filmsite.tsv"); }
+
     private void measure(String file) throws Exception {
         InputStream in = getClass().getClassLoader().getResourceAsStream(file);
         assertTrue(file + " missing", in != null);

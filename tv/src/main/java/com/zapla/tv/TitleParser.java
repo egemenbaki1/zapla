@@ -205,6 +205,10 @@ final class TitleParser {
     private static final Pattern FILM_CUE = compile("\\btek\\s*par[çc]a\\b|\\b(?:t[üu]rk[çc]e\\s*dublaj|altyaz[ıi]l[ıi])(?:\\s+(?:full\\s*hd|hd|4k|1080p|720p|2160p))*\\s+izle\\b", CI);
     /** A film site's own name ("yerlifilm", "hdfilmcehennemi", "filmmodu"): its " - Yerli Film" segment is dropped with the site. */
     private static final Pattern FILM_HOST = compile("film|movie|sinema", CI);
+    /** Only a watch page counts: its address ends in "...-izle" (lists, genres, actors and search pages do not). */
+    private static final Pattern WATCH_SLUG = compile("/[^/?#]+-izle/?(?:[?#].*)?$", CI);
+    /** Pages about many films or about the site: lists, genres, an actor's films, search, sign-in, news. */
+    private static final Pattern LIST_PAGE = compile("\\b(film(ler|leri)|dizi(ler|leri)|movies|liste(si)?|arama|sonu[çc]lar[ıi]|giri[şs]|kay[ıi]t|haber|news|t[üu]r[üu]?)\\b", CI);
 
     /** Rewrites ways of writing a season or episode into the ones read below: "İkinci Sezon" → "2. Sezon", "Season IV" → "Season 4". */
     static String canonical(String t) {
@@ -345,14 +349,18 @@ final class TitleParser {
             return p;
         }
         if (y == null && !filmWord && FILM_CUE.matcher(t).find()) filmWord = true;   // "Tek Parça izle", "Türkçe Dublaj izle": a film site
-        if (y == null && !filmWord && FILM_HOST.matcher(host).find() && !generic(t, host)) filmWord = true;   // "Dağ II Full HD İzle" on yerlifilm
-        if (filmWord && y == null) {
-            p.kind = FILM;
+        if (y == null && !filmWord && FILM_HOST.matcher(host).find() && WATCH_SLUG.matcher(url).find()
+                && !generic(t, host) && !LIST_PAGE.matcher(t).find()) filmWord = true;   // "Dağ II Full HD İzle" on yerlifilm.../dag-2-izle
+        if (filmWord && y == null && !LIST_PAGE.matcher(t).find()) {   // not a list, a genre, search or a news story
             // the name is the first part: "Sintel - Blender Open Movie", "Ölümlü Dünya 2 Filmi İzle - Netflix"
             String first = t.split("\\s+[|–—-]\\s+")[0];
-            p.show = clean(first);
-            if (p.show.isEmpty()) p.show = clean(t);
-            return p;
+            String name = clean(first);
+            if (name.isEmpty()) name = clean(t);
+            if (!name.isEmpty()) {   // "Film İzle - Full HD Film İzle": only the site's slogan, no film
+                p.kind = FILM;
+                p.show = name;
+                return p;
+            }
         }
         p.show = clean(t);
         if (p.show.isEmpty()) p.show = host.isEmpty() ? "" : capitalise(host);

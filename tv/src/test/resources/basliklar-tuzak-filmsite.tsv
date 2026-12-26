@@ -1,0 +1,44 @@
+# Tuzak seti: adında film/movie/sinema geçen siteler (26 Ara 2026), ayrıştırıcıya bakılmadan yazıldı.
+# Biçim: kind|show|season|episode|year<TAB>BAŞLIK<TAB>URL
+# Kural: sezon yazmayan bölümde sezon 1; filmde yıl yoksa 0; "other" satırında yalnız tür denetlenir (other|-|0|0|0).
+# Ölçüm: b178085'teki site adı ipucuyla 26/40 (liste, tür, oyuncu, arama, giriş sayfaları film çıkıyordu); ondan önceki ayrıştırıcıyla 38/40. Daraltmadan sonra 40/40 (bu set artık kör değil).
+series|Kuruluş Osman|1|150|0	Kuruluş Osman 150. Bölüm İzle - FilmModu	https://filmmodu.example/dizi/kurulus-osman-150-bolum
+series|Yalı Çapkını|2|15|0	Yalı Çapkını 2. Sezon 15. Bölüm İzle - Yerli Film	https://yerlifilm.example/dizi/yali-capkini/sezon-2/bolum-15
+series|Breaking Bad|1|4|0	Breaking Bad S01E04 Watch Online - MoviesHD	https://movieshd.example/tv/breaking-bad/s01e04
+series|Dark|2|3|0	Dark Sezon 2 Bölüm 3 Türkçe Dublaj İzle - HDFilmCehennemi	https://hdfilmcehennemi.example/dizi/dark/sezon-2/bolum-3
+series|The Office|3|10|0	The Office 3x10 İzle - SinemaIzle	https://sinemaizle.example/dizi/the-office-3x10
+series|Stranger Things|4|1|0	Stranger Things Season 4 Episode 1 - MoviesHD	https://movieshd.example/tv/stranger-things/season-4/episode-1
+series|Kızılcık Şerbeti|1|62|0	Kızılcık Şerbeti 62.Bölüm Full HD İzle | Yerli Film	https://yerlifilm.example/dizi/kizilcik-serbeti-62-bolum
+series|Masum|1|1|0	Masum 1. Bölüm İzle - FilmModu	https://filmmodu.example/dizi/masum-1-bolum
+series|Leyla ile Mecnun|3|5|0	Leyla ile Mecnun 3. Sezon 5. Bölüm - SinemaIzle	https://sinemaizle.example/dizi/leyla-ile-mecnun/3-sezon-5-bolum
+series|Squid Game|1|7|0	Squid Game 1. Sezon 7. Bölüm Altyazılı İzle - HDFilmCehennemi	https://hdfilmcehennemi.example/dizi/squid-game/sezon-1/bolum-7
+series|Ezel|1|48|0	Ezel Bölüm 48 İzle - FilmModu	https://filmmodu.example/dizi/ezel-bolum-48
+series|Friends|5|8|0	Friends S05E08 - MoviesHD	https://movieshd.example/tv/friends/s05e08
+other|-|0|0|0	Film İzle - Full HD Film İzle - FilmModu	https://filmmodu.example/
+other|-|0|0|0	Yerli Filmler Listesi - Yerli Film	https://yerlifilm.example/yerli-filmler
+other|-|0|0|0	En Çok İzlenen Filmler - HDFilmCehennemi	https://hdfilmcehennemi.example/en-cok-izlenenler
+other|-|0|0|0	Aksiyon Filmleri İzle - SinemaIzle	https://sinemaizle.example/tur/aksiyon
+other|-|0|0|0	Haluk Bilginer Filmleri - FilmModu	https://filmmodu.example/oyuncu/haluk-bilginer
+other|-|0|0|0	MoviesHD	https://movieshd.example/
+other|-|0|0|0	"korku" için arama sonuçları - HDFilmCehennemi	https://hdfilmcehennemi.example/arama/korku
+other|-|0|0|0	Giriş Yap - FilmModu	https://filmmodu.example/giris
+other|-|0|0|0	TRT 1 Canlı İzle - SinemaIzle	https://sinemaizle.example/canli/trt-1
+other|-|0|0|0	Oppenheimer Fragman İzle - HDFilmCehennemi	https://hdfilmcehennemi.example/fragman/oppenheimer
+other|-|0|0|0	Ayla Filminin Yönetmeni Yeni Projesini Açıkladı - Yerli Film Haber	https://yerlifilm.example/haber/ayla-yonetmeni-yeni-proje
+other|-|0|0|0	Comedy Movies - MoviesHD	https://movieshd.example/genre/comedy
+other|-|0|0|0	Yerli Diziler - FilmModu	https://filmmodu.example/diziler
+other|-|0|0|0	Türk Komedi Filmleri İzle - Yerli Film	https://yerlifilm.example/tur/komedi
+other|-|0|0|0	Cem Yılmaz Filmleri İzle - SinemaIzle	https://sinemaizle.example/oyuncu/cem-yilmaz
+other|-|0|0|0	Sign Up - MoviesHD	https://movieshd.example/register
+other|-|0|0|0	Show TV Canlı Yayın - FilmModu	https://filmmodu.example/canli-tv/show-tv
+other|-|0|0|0	Yeni Eklenen Filmler - HDFilmCehennemi	https://hdfilmcehennemi.example/yeni-filmler
+film|Ayla|0|0|0	Ayla İzle - Yerli Film	https://yerlifilm.example/film/ayla
+film|Babam ve Oğlum|0|0|0	Babam ve Oğlum Full HD İzle - FilmModu	https://filmmodu.example/film/babam-ve-oglum
+film|Inception|0|0|0	Inception Türkçe Dublaj İzle - HDFilmCehennemi	https://hdfilmcehennemi.example/film/inception
+film|The Dark Knight|0|0|0	The Dark Knight Watch Online - MoviesHD	https://movieshd.example/movie/the-dark-knight
+film|Kış Uykusu|0|0|0	Kış Uykusu Full İzle - SinemaIzle	https://sinemaizle.example/film/kis-uykusu
+film|Interstellar|0|0|0	Interstellar Altyazılı İzle - FilmModu	https://filmmodu.example/film/interstellar
+film|Vizontele|0|0|0	Vizontele İzle - SinemaIzle	https://sinemaizle.example/film/vizontele
+film|Eşkıya|0|0|0	Eşkıya İzle - HDFilmCehennemi	https://hdfilmcehennemi.example/film/eskiya
+film|Parasite|0|0|0	Parasite Watch Online - MoviesHD	https://movieshd.example/movie/parasite
+film|Organize İşler|0|0|0	Organize İşler Tek Parça İzle - Yerli Film	https://yerlifilm.example/film/organize-isler

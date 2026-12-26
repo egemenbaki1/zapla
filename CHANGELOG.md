@@ -2,6 +2,7 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- Fixed (title parsing): the film-site cue from the sixth blind set turned list, genre, actor, search and sign-in pages on such sites into films (an independent trap set: 38/40 before → 26/40). It now applies only to watch pages (address ending in "-izle") without list or news words; a title that is only the site's slogan is no longer a film. Trap set 40/40, all seven blind sets 100%.
 - Improved (title parsing): sixth blind set, written by an agent that never saw the parser (90 titles): 88/90 blind. Yearless films on film sites ("Dağ II Full HD İzle - Yerli Film", "Inception Türkçe Dublaj Full HD İzle") were "other"; now films. All seven sets 100%.
 - Fixed (TV): mono sound takes its channel weights when the format really changes (a 5.1→stereo switch could index past the array) and scales 5.1/7.1 so loud scenes never clip. The "no subtitles" notice comes 3.5 s in, so the resume notice no longer replaces it, and is not shown for live channels or sound-only items.
 - New (TV, accessibility): with captions turned on in the TV's settings, a video that has no subtitles at all says so once as soon as its tracks are known ("Bu videoda altyazı yok"), instead of the viewer finding out when the speech starts. Measured on the emulator: captions on + no subtitles → notice; with subtitles or captions off → none. Not in VLC.
