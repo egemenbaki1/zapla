@@ -171,6 +171,8 @@ final class Library {
             p.html = new String(readAll(c.getInputStream(), 3 << 20), StandardCharsets.UTF_8);
             Matcher t = Pattern.compile("(?is)<title[^>]*>(.*?)</title>").matcher(p.html);
             if (t.find()) p.title = android.text.Html.fromHtml(t.group(1).trim(), 0).toString().trim();
+        } catch (java.io.InterruptedIOException e) {
+            p.code = e instanceof java.net.SocketTimeoutException ? -1 : -2;   // -2: the screen closed (shutdownNow)
         } catch (Exception e) {
             p.code = -1;
         } finally {
@@ -252,6 +254,43 @@ final class Library {
         return !had;
     }
 
+    // ------------------------------------------------------------------ sonra izle (telefondan)
+    static final int LATER_MAX = 40;
+
+    /** Pages the phone saved for later ("Watch later on TV"), newest first; played ones leave the list. */
+    static List<JSONObject> later(Context c) {
+        List<JSONObject> out = new ArrayList<>();
+        try {
+            JSONArray a = new JSONArray(prefs(c).getString("later", "[]"));
+            for (int i = 0; i < a.length(); i++) out.add(a.getJSONObject(i));
+        } catch (Exception ignored) { }
+        return out;
+    }
+
+    static synchronized void addLater(Context c, String page, String title) {
+        saveLater(c, withLater(later(c), page, title, System.currentTimeMillis()));
+    }
+
+    static synchronized void removeLater(Context c, String page) {
+        List<JSONObject> l = later(c);
+        if (l.removeIf(o -> page.equals(o.optString("page")))) saveLater(c, l);
+    }
+
+    /** The list with {@code page} on top (a page sent twice moves up, it is not listed twice), at most {@link #LATER_MAX}. */
+    static List<JSONObject> withLater(List<JSONObject> l, String page, String title, long now) {
+        List<JSONObject> out = new ArrayList<>(l);
+        out.removeIf(o -> page.equals(o.optString("page")));
+        try { out.add(0, new JSONObject().put("page", page).put("title", title == null ? "" : title).put("time", now)); } catch (Exception ignored) { }
+        while (out.size() > LATER_MAX) out.remove(out.size() - 1);
+        return out;
+    }
+
+    private static void saveLater(Context c, List<JSONObject> l) {
+        JSONArray a = new JSONArray();
+        for (JSONObject o : l) a.put(o);
+        prefs(c).edit().putString("later", a.toString()).apply();
+    }
+
     // ------------------------------------------------------------------ kapak görselleri
     private static File artDir(Context c) {
         File d = new File(c.getFilesDir(), "art");
@@ -269,16 +308,92 @@ final class Library {
 
     static File artFile(Context c, String page) { return new File(artDir(c), artKey(page) + ".jpg"); }
 
-    /** Kapak dosyası yoksa sayfadan bulup indirir (deneme başarısızsa 1 gün beklenir). */
+    /**
+     * Outcome of a poster attempt: saved; nothing to save (no picture, 4xx, unreadable); the network or the server
+     * failed (worth trying again); or the work was stopped (the screen closed: nothing is recorded).
+     */
+    static final int ART_OK = 1, ART_NONE = 0, ART_NET = -1, ART_ABORT = -2;
+    /**
+     * A site whose last page failed on the network this recently gets one try, no quick retry: an offline pass (or a
+     * dead site with many pages) costs no extra waits. Per site: one dead site must not stop the retry for others.
+     */
+    static final long ART_NET_DOWN_MS = 60_000;
+    private static final java.util.Map<String, Long> artNetDown = new java.util.concurrent.ConcurrentHashMap<>();
+    /** Pause before the one quick retry of a network failure. */
+    static final long ART_RETRY_MS = 1500;
+
+    /**
+     * Wait after the {@code fails}-th failure in a row before the next try: 2 min, 8 min, 32 min, ~2 h, then 6 h.
+     * One dropped connection (a cut stream, a busy Wi-Fi) used to cost the poster 6 hours.
+     */
+    /** A page answer as an outcome: no page and code -1 (no connection, cut, timed out) or 5xx/429 is the network. */
+    static int artOutcome(int code, boolean havePage) {
+        if (havePage) return ART_OK;
+        if (code == -2) return ART_ABORT;
+        return code == -1 || code >= 500 || code == 429 ? ART_NET : ART_NONE;
+    }
+
+    /**
+     * Failures in a row after an attempt. A page without a poster (ART_NONE) jumps to the fourth step (128 min, then
+     * 6 h): it is unlikely to grow one soon, and each look downloads the whole page.
+     */
+    static int failsAfter(int fails, int got) {
+        if (got == ART_OK) return 0;
+        return got == ART_NONE ? Math.max(fails + 1, 4) : fails + 1;
+    }
+
+    static long artWait(int fails) {
+        if (fails <= 0) return 0;
+        long w = 2 * 60_000L, cap = 6 * 3600_000L;
+        for (int i = 1; i < fails && w < cap; i++) w *= 4;
+        return Math.min(w, cap);
+    }
+
+    /**
+     * Kapak dosyası yoksa sayfadan bulup indirir. Ağ hatası olursa aynı çağrıda kısa bir aradan sonra bir kez daha
+     * dener; yine olmazsa bekleme art arda başarısızlıkla büyür ({@link #artWait}).
+     */
     static void ensureArt(Context c, String page) {
         if (page == null || page.isEmpty()) return;
         File f = artFile(c, page);
         if (f.exists()) return;
-        String failKey = "artfail2:" + artKey(page);
-        if (System.currentTimeMillis() - prefs(c).getLong(failKey, 0) < 6 * 3600_000L) return;
-        Page p = fetch(page);
-        boolean ok = p.html != null && saveArtFromHtml(c, page, p.html);
-        if (!ok) prefs(c).edit().putLong(failKey, System.currentTimeMillis()).apply();
+        String key = artKey(page), failKey = "artfail3:" + key, countKey = "artfails3:" + key;
+        int fails = prefs(c).getInt(countKey, 0);
+        long now = System.currentTimeMillis(), since = now - prefs(c).getLong(failKey, 0);
+        if (since >= 0 && since < artWait(fails)) return;   // a stamp in the future (clock was wrong) has expired
+        // the network failed a moment ago (another page): one try only, so an offline pass costs no extra waits
+        String site = host(page);
+        Long down = artNetDown.get(site);
+        int tries = down != null && now - down < ART_NET_DOWN_MS ? 1 : 2;
+        int got = ART_NET;
+        for (int attempt = 0; attempt < tries && got == ART_NET; attempt++) {
+            if (attempt > 0) {
+                try { Thread.sleep(ART_RETRY_MS); } catch (InterruptedException e) { Thread.currentThread().interrupt(); return; }
+            }
+            Page p = fetch(page);
+            got = artOutcome(p.code, p.html != null);
+            if (got == ART_OK) got = saveArtFromHtml(c, page, p.html);
+        }
+        if (BuildConfig.DEBUG) android.util.Log.d("ZaplaArt", site + " " + page.substring(page.lastIndexOf('/') + 1) + " tries=" + tries + " got=" + got);
+        if (got == ART_ABORT || Thread.currentThread().isInterrupted()) return;   // stopped: record nothing
+        if (got == ART_NET) artNetDown.put(site, System.currentTimeMillis()); else artNetDown.remove(site);
+        if (got == ART_OK) prefs(c).edit().remove(failKey).remove(countKey).apply();
+        else prefs(c).edit().putLong(failKey, System.currentTimeMillis()).putInt(countKey, failsAfter(fails, got)).apply();
+    }
+
+    /** Failure stamps of the old 6-hour rule, read by nothing now: dropped once. */
+    private static volatile boolean oldArtFailsDropped;
+
+    static void dropOldArtFails(Context c) {
+        if (oldArtFailsDropped) return;
+        oldArtFailsDropped = true;
+        SharedPreferences.Editor ed = null;
+        for (String k : prefs(c).getAll().keySet()) {
+            if (!k.startsWith("artfail2:")) continue;
+            if (ed == null) ed = prefs(c).edit();
+            ed.remove(k);
+        }
+        if (ed != null) ed.apply();
     }
 
     private static final Pattern META_IMG = Pattern.compile(
@@ -288,16 +403,16 @@ final class Library {
     private static final Pattern ANY_IMG = Pattern.compile("(?i)(https?:)?//[^\"'\\s()<>]+?\\.(?:jpe?g|webp|png)");
     private static final Pattern SIZE = Pattern.compile("-(\\d{2,4})x(\\d{2,4})\\.(?:jpe?g|webp|png)$", Pattern.CASE_INSENSITIVE);
 
-    private static boolean saveArtFromHtml(Context c, String page, String html) {
+    private static int saveArtFromHtml(Context c, String page, String html) {
         File f = artFile(c, page);
-        if (f.exists()) return true;
+        if (f.exists()) return ART_OK;
         String img = null;
         Matcher m = META_IMG.matcher(html);
         if (m.find()) img = m.group(1);
         else if ((m = META_IMG2.matcher(html)).find()) img = m.group(1);
         if (img == null) img = posterGuess(page, html);
-        if (img == null) return false;
-        try { img = new URL(new URL(page), img).toString(); } catch (Exception e) { return false; }
+        if (img == null) return ART_NONE;
+        try { img = new URL(new URL(page), img).toString(); } catch (Exception e) { return ART_NONE; }
         return download(img, page, f);
     }
 
@@ -323,34 +438,44 @@ final class Library {
         return best;
     }
 
-    private static boolean download(String img, String referer, File out) {
+    private static int download(String img, String referer, File out) {
         HttpURLConnection c = null;
+        byte[] data;
         try {
-            c = (HttpURLConnection) new URL(img).openConnection();
+            java.net.URLConnection u = new URL(img).openConnection();
+            if (!(u instanceof HttpURLConnection)) return ART_NONE;   // ftp:, data: … not a poster we fetch
+            c = (HttpURLConnection) u;
             c.setConnectTimeout(8000);
             c.setReadTimeout(10000);
             c.setRequestProperty("User-Agent", UA);
             c.setRequestProperty("Accept", "*/*");
             c.setRequestProperty("Referer", referer);
-            if (c.getResponseCode() >= 400) return false;
-            byte[] data = readAll(c.getInputStream(), 6 << 20);
+            int code = c.getResponseCode();
+            if (code >= 400) return code >= 500 || code == 429 ? ART_NET : ART_NONE;
+            data = readAll(c.getInputStream(), 6 << 20);
+        } catch (java.io.InterruptedIOException e) {
+            return e instanceof java.net.SocketTimeoutException ? ART_NET : ART_ABORT;
+        } catch (Exception e) {
+            return ART_NET;   // connection refused, cut, timed out: worth a retry
+        } finally {
+            if (c != null) c.disconnect();
+        }
+        try {
             BitmapFactory.Options o = new BitmapFactory.Options();
             o.inJustDecodeBounds = true;
             BitmapFactory.decodeByteArray(data, 0, data.length, o);
-            if (o.outWidth < 80 || o.outHeight < 80) return false;
+            if (o.outWidth < 80 || o.outHeight < 80) return ART_NONE;
             o.inJustDecodeBounds = false;
             o.inSampleSize = 1;
             while (o.outWidth / (o.inSampleSize * 2) >= 480) o.inSampleSize *= 2;
             Bitmap b = BitmapFactory.decodeByteArray(data, 0, data.length, o);
-            if (b == null) return false;
+            if (b == null) return ART_NONE;
             File tmp = new File(out.getPath() + ".tmp");
             try (FileOutputStream fo = new FileOutputStream(tmp)) { b.compress(Bitmap.CompressFormat.JPEG, 88, fo); }
             b.recycle();
-            return tmp.renameTo(out);
+            return tmp.renameTo(out) ? ART_OK : ART_NONE;
         } catch (Exception e) {
-            return false;
-        } finally {
-            if (c != null) c.disconnect();
+            return ART_NONE;   // not a picture we can read or store
         }
     }
 

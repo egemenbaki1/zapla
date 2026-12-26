@@ -47,8 +47,8 @@ final class Subs {
             //noinspection ResultOfMethodCallIgnored
             dir.mkdirs();
             File[] old = dir.listFiles();
-            if (old != null) for (File f : old) //noinspection ResultOfMethodCallIgnored
-                f.delete();
+            if (old != null) for (File f : old) { ORIGINAL.remove(f.getAbsolutePath()); //noinspection ResultOfMethodCallIgnored
+                f.delete(); }   // the old video's texts go too: track ext0 of this video is not ext0 of the last
             java.util.Set<String> seen = new java.util.HashSet<>();
             for (int i = 0; i < ordered.size() && out.size() < 16; i++) {
                 JSONObject o = ordered.get(i);
@@ -208,13 +208,23 @@ final class Subs {
 
     static void remember(File f, String text) { ORIGINAL.put(f.getAbsolutePath(), text); }
 
+    /** The text as downloaded of the file behind track "ext" + i (null: not one of ours). */
+    static String original(Context ctx, int i) {
+        for (String ext : new String[]{".srt", ".vtt"}) {
+            File f = new File(new File(ctx.getCacheDir(), "subs"), "sub" + i + ext);
+            String t = f.exists() ? ORIGINAL.get(f.getAbsolutePath()) : null;
+            if (t != null) return t;
+        }
+        return null;
+    }
+
     /** Harici altyazı dosyalarındaki tüm zamanları kaydırır (+ geç, − erken). @return kaydırılan dosya sayısı */
     static int shift(Context ctx, double seconds) {
         File dir = new File(ctx.getCacheDir(), "subs");
         File[] files = dir.listFiles();
         if (files == null) return 0;
         long off = Math.round(seconds * 1000);
-        java.util.regex.Pattern ts = java.util.regex.Pattern.compile("(\\d{1,2}):(\\d{2}):(\\d{2})([,.])(\\d{3})");
+        java.util.regex.Pattern ts = java.util.regex.Pattern.compile("(?:(\\d{1,2}):)?(\\d{2}):(\\d{2})([,.])(\\d{3})");   // WebVTT may leave the hours out
         int n = 0;
         for (File f : files) {
             String orig = ORIGINAL.get(f.getAbsolutePath());
@@ -222,10 +232,13 @@ final class Subs {
             java.util.regex.Matcher m = ts.matcher(orig);
             StringBuffer sb = new StringBuffer();
             while (m.find()) {
-                long t = ((Long.parseLong(m.group(1)) * 60 + Long.parseLong(m.group(2))) * 60 + Long.parseLong(m.group(3))) * 1000
+                long hh = m.group(1) == null ? 0 : Long.parseLong(m.group(1));
+                long t = ((hh * 60 + Long.parseLong(m.group(2))) * 60 + Long.parseLong(m.group(3))) * 1000
                         + Long.parseLong(m.group(5)) + off;
                 if (t < 0) t = 0;
-                String r = String.format(Locale.ROOT, "%02d:%02d:%02d%s%03d", t / 3600000, (t / 60000) % 60, (t / 1000) % 60, m.group(4), t % 1000);
+                String r = m.group(1) == null && t < 3600000
+                        ? String.format(Locale.ROOT, "%02d:%02d%s%03d", (t / 60000) % 60, (t / 1000) % 60, m.group(4), t % 1000)
+                        : String.format(Locale.ROOT, "%02d:%02d:%02d%s%03d", t / 3600000, (t / 60000) % 60, (t / 1000) % 60, m.group(4), t % 1000);
                 m.appendReplacement(sb, r);
             }
             m.appendTail(sb);

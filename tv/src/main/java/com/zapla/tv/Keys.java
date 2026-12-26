@@ -21,14 +21,21 @@ final class Keys {
 
     static String lastError() { return lastError; }
 
+    /** Volume needs no ADB: an earlier key's error must not be reported for it. */
+    private static boolean volumeDone() { if (!AdbLocal.ON) lastError = ""; return true; }
+
     /** Returns false for an unknown key name. */
     static synchronized boolean press(Context c, String name) {
         Context app = c.getApplicationContext();
         AudioManager am = app.getSystemService(AudioManager.class);
+        if (!AdbLocal.ON && !name.startsWith("vol") && !"mute".equals(name)) {   // Play build: the phone pairs with the TV's own remote service
+            lastError = "noadb";
+            return code(name) >= 0 || "settings".equals(name) || "sleep".equals(name);
+        }
         switch (name) {
-            case "volup": am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); return true;
-            case "voldown": am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); return true;
-            case "mute": am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI); return true;
+            case "volup": am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); return volumeDone();
+            case "voldown": am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); return volumeDone();
+            case "mute": am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI); return volumeDone();
             case "settings":   // the Settings key (176) does nothing on many boxes: open the Settings screen itself
                 shell(app, "am start -a android.settings.SETTINGS");
                 return true;
@@ -96,6 +103,7 @@ final class Keys {
     static String type(Context c, String text) {
         if (text.isEmpty()) return "full";
         if (TypeService.ready()) return TypeService.type(text) ? "full" : "unavailable";
+        if (!AdbLocal.ON) return "helper";   // Play build: typing needs the accessibility helper (Connect › Phone keyboard)
         StringBuilder sb = new StringBuilder();
         for (char ch : ascii(text).toCharArray()) {
             if (ch == ' ') sb.append("%s");

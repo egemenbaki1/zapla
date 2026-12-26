@@ -36,13 +36,23 @@ import java.util.Map;
 
 /** Telefondan gönderilen video akışını tam ekran oynatır. */
 @OptIn(markerClass = UnstableApi.class)
-public class PlayerActivity extends Activity {
+public class PlayerActivity extends Activity implements PlayerMenu.Host {
     private static PlayerActivity current;
     private static volatile String lastError = "";
 
+    /**
+     * What the phone shows as playing. Not an ended video, and not one stopped on an error screen (the player is idle
+     * there but still "wants" to play): the phone showed Pause over an error. While reconnecting it still counts.
+     */
+    static boolean playingNow(boolean playWhenReady, int state, boolean reconnecting) {
+        return playWhenReady && state != Player.STATE_ENDED && (state != Player.STATE_IDLE || reconnecting);
+    }
+    /** The plain-words reason shown on the TV, for the phone's remote too (empty while nothing failed). */
+    private static volatile String whyTitle = "", whyAdvice = "";
+
     private ExoPlayer player;
     private PlayerView view;
-    private TextView title, message, notice, qualityBadge;
+    private TextView title, message, notice, qualityBadge, brand;
     private static volatile String qualityNow = "";
 
     // Ayrı kalite listeleri (ana liste olmayan siteler): kaldığı yerden geçiş için son yükleme bilgileri
@@ -73,8 +83,54 @@ public class PlayerActivity extends Activity {
     }
     private static volatile String audioInfo = "";
 
+    private PlayerMenu menu;
+
+    /** Names of the supported audio or subtitle tracks, in the order "audio"/"text" control uses; {@code at[0]}: the one playing (−1 none). */
+    @Override public java.util.List<String> trackNames(String which, int[] at) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        at[0] = -1;
+        if (player == null) return out;
+        int want = which.equals("audio") ? C.TRACK_TYPE_AUDIO : C.TRACK_TYPE_TEXT;
+        for (androidx.media3.common.Tracks.Group g : player.getCurrentTracks().getGroups()) {
+            if (g.getType() != want) continue;
+            for (int i = 0; i < g.length; i++) {
+                if (!g.isTrackSupported(i)) continue;
+                androidx.media3.common.Format f = g.getTrackFormat(i);
+                if (want == C.TRACK_TYPE_TEXT && MimeTypes.APPLICATION_CEA608.equals(f.sampleMimeType) && f.language == null) continue;
+                if (g.isTrackSelected(i)) at[0] = out.size();
+                out.add(trackLabel(f, want, out.size() + 1));
+            }
+        }
+        return out;
+    }
+
+    @Override public float speed() { return player == null ? 1f : player.getPlaybackParameters().speed; }
+
+    @Override public int sleepMinutesLeft() { return sleepAt > 0 ? (int) Math.max(1, (sleepAt - System.currentTimeMillis() + 59_999) / 60000) : 0; }
+
+    @Override public void notice(String s) { showNotice(s); }
+    @Override public android.app.Activity activity() { return this; }
+    @Override public double subDelaySec() { return subDelaySec; }
+    @Override public boolean can(String row) { return true; }
+    @Override public void apply(String action, double value) {
+        if (action.equals("subdelay")) subDelay(value);   // this player, even if another became current meanwhile
+        else if (action.equals("autosync")) autoSync();
+        else control(this, action, value);
+    }
+
     private void showNotice(String s) {
         notice.setText(s);
+        // the settings panel sits top right: with it open the notice goes to the left, where it is not hidden under it
+        boolean left = menu != null && menu.shown();
+        FrameLayout.LayoutParams lp = (FrameLayout.LayoutParams) notice.getLayoutParams();
+        int g = Gravity.TOP | (left ? Gravity.START : Gravity.END);
+        if (lp.gravity != g) {
+            lp.gravity = g;
+            lp.setMargins(left ? Ui.px(80) : 0, Ui.px(56), left ? 0 : Ui.px(80), 0);
+            notice.setLayoutParams(lp);
+        }
+        notice.bringToFront();
+        if (Guide.on(this)) Guide.say(this, s, true);   // the spoken guide reads what the player says; TalkBack hears the live region
         notice.setVisibility(View.VISIBLE);
         notice.removeCallbacks(hideNotice);
         notice.postDelayed(hideNotice, 10000);
@@ -106,8 +162,15 @@ public class PlayerActivity extends Activity {
         audioInfo = !hasAudio ? "yok" : audioOk ? "var" : "desteksiz " + audioMime;
         if (tracks.getGroups().isEmpty()) return;
         // Görüntü ya da ses biçimi bu oynatıcıda çözülemiyor: FFmpeg tabanlı yedek oynatıcıya geç
-        if ((hasVideo && !videoOk) || (hasAudio && !audioOk)) { switchToVlc("desteklenmeyen iz: " + log); return; }
-        if (!hasAudio) showNotice(L.t("Bu kaynakta ses yok.\nTelefonda “Ana liste” kaynağını seçip tekrar gönderin.", "This source has no sound.\nPick the “Main list” source on your phone and send it again."));
+        if ((hasVideo && !videoOk) || (hasAudio && !audioOk)) { switchToVlc("desteklenmeyen iz: " + log, PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED); return; }
+        if (!hasAudio) {
+            // only an HLS variant list can be a picture-only stream with the sound elsewhere; a plain file simply has none
+            boolean hls = MimeTypes.APPLICATION_M3U8.equals(player.getCurrentMediaItem() == null || player.getCurrentMediaItem().localConfiguration == null
+                    ? null : player.getCurrentMediaItem().localConfiguration.mimeType)
+                    || (currentUrl != null && currentUrl.toLowerCase(java.util.Locale.ROOT).contains("m3u8"));
+            showNotice(hls ? L.t("Bu kaynakta ses yok.\nTelefonda “Ana liste” kaynağını seçip tekrar gönderin.", "This source has no sound.\nPick the “Main list” source on your phone and send it again.")
+                    : L.t("Bu videoda ses yok.", "This video has no sound."));
+        }
         else if (!audioOk) showNotice(L.t("Bu videonun ses biçimi (" + audioMime + ") cihazda desteklenmiyor.", "This device can't play the video's sound format (" + audioMime + ")."));
     }
     private String titleText = "";
@@ -122,7 +185,7 @@ public class PlayerActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
-        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);
+        getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON | WindowManager.LayoutParams.FLAG_FULLSCREEN);   // until the player says otherwise (awake())
         if (Ui.serifMedium == null) Ui.init(this, Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels));
 
         FrameLayout root = new FrameLayout(this);
@@ -134,30 +197,29 @@ public class PlayerActivity extends Activity {
         // Duraklatınca kontroller "süresiz" açık kalmasın; gizlemeyi kendi zamanlayıcımız da garanti eder
         view.setControllerAutoShow(false);
         view.setKeepContentOnPlayerReset(false);
-        // TV'de uzaktan okunur altyazı: büyük, yarı saydam arka planlı
+        // TV'de uzaktan okunur altyazı: büyük; görünüm (kenarlıklı / kutulu / sarı) ayarlardan, applySubStyle
         if (view.getSubtitleView() != null) {
-            view.getSubtitleView().setStyle(new androidx.media3.ui.CaptionStyleCompat(
-                    0xFFFFFFFF, 0x99000000, 0x00000000, androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW, 0xFF000000,
-                    Ui.sans600));
-            view.getSubtitleView().setFractionalTextSize(0.058f);
+            view.getSubtitleView().setStyle(subLook(SUB_OUTLINE));
+            view.getSubtitleView().setFractionalTextSize(0.058f * SystemA11y.captionScale(this));   // the size set in the TV's caption settings
             view.getSubtitleView().setBottomPaddingFraction(0.07f);
             view.getSubtitleView().setApplyEmbeddedStyles(false);
         }
         root.addView(view, new FrameLayout.LayoutParams(-1, -1));
         view.post(() -> { applySubStyle(-1, -1); setAspect(-1, false); });   // kayıtlı altyazı boyutu/konumu
+        watchCaptions();
 
         LinearLayout top = new LinearLayout(this);
         infoBar = top;
         top.setOrientation(LinearLayout.VERTICAL);
         top.setPadding(Ui.px(80), Ui.px(56), Ui.px(80), Ui.px(40));
         top.setBackground(new android.graphics.drawable.GradientDrawable(
-                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xB3000000, 0x00000000}));
-        TextView brand = Ui.text(this, Ui.sans700, 18, 0xFFFFFFFF);
-        brand.setText(L.t("●  YAYINDA", "●  LIVE"));
+                android.graphics.drawable.GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xE6000000, 0xB3000000, 0x00000000}));   // the title stays readable on a white frame (kontrast.py)
+        brand = Ui.text(this, Ui.sans700, 18, 0xFFFFFFFF);
+        brand.setText(Ui.BRAND.toUpperCase(java.util.Locale.ROOT));   // "CANLI" only for a real live stream: see markLive
         brand.setLetterSpacing(.12f);
         brand.setShadowLayer(0, 0, 0, 0);
         brand.setPadding(Ui.px(14), Ui.px(7), Ui.px(14), Ui.px(7));
-        brand.setBackground(Ui.rounded(10, Ui.RED, 0));
+        brand.setBackground(Ui.rounded(10, Ui.RED_BADGE, 0));
         title = Ui.text(this, Ui.sans700, 46, 0xFFFFFFFF);
         title.setSingleLine(true);
         title.setEllipsize(TextUtils.TruncateAt.END);
@@ -191,19 +253,27 @@ public class PlayerActivity extends Activity {
         message = Ui.text(this, Ui.sans600, 28, Ui.INK);
         message.setGravity(Gravity.CENTER);
         message.setVisibility(View.GONE);
-        message.setPadding(Ui.px(120), 0, Ui.px(120), 0);
-        root.addView(message, new FrameLayout.LayoutParams(-1, -2, Gravity.CENTER));
+        // "connection lost", errors and "preparing" can sit over a frozen bright frame: a dark panel behind the words
+        // keeps them readable (light text with only a soft shadow measured ~1.1:1 on a white frame)
+        message.setBackground(Ui.rounded(24, 0xE6121418, 0));
+        message.setPadding(Ui.px(44), Ui.px(26), Ui.px(44), Ui.px(28));
+        message.setMaxWidth(Ui.px(1400));
+        root.addView(message, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
 
         notice = Ui.text(this, Ui.sans600, 22, Ui.INK);
         notice.setBackground(Ui.rounded(18, 0xF01A1D22, 0));
         notice.setPadding(Ui.px(28), Ui.px(18), Ui.px(28), Ui.px(18));
         notice.setVisibility(View.GONE);
+        notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
         FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
         nlp.setMargins(0, Ui.px(56), Ui.px(80), 0);
         root.addView(notice, nlp);
+        menu = new PlayerMenu(this, root);
 
         buildNextCard(root);
+        buildIntroChip(root);
         setContentView(root);
+        Guide.attach(this);   // spoken guide (off unless turned on)
         view.postDelayed(nextTick, 1000);
         current = this;
         load(getIntent());
@@ -217,6 +287,11 @@ public class PlayerActivity extends Activity {
     }
 
     private void load(Intent intent) {
+        spoken.hush();
+        restorePending = false;   // a new video: nothing of the last one's tracks to put back
+        lastFps = -1;   // a new video: its own frame rate, not the last one's
+        if (menu != null) { menu.close(); menu.dropPending(); }   // its subtitle and audio rows belong to the old video
+        if (subDelaySec != 0) { subDelaySec = 0; Subs.shift(this, 0); }   // a delay belongs to one video, not to the next
         String url = intent.getStringExtra("url");
         if (url == null) { finish(); return; }
         // Önceki videonun konumunu, başlık yeni videoya geçmeden ÖNCE kaydet (yoksa eski kayıt yeni adı alır)
@@ -226,6 +301,7 @@ public class PlayerActivity extends Activity {
         title.setText(titleText);
         message.setVisibility(View.GONE);
         lastError = "";
+        whyTitle = ""; whyAdvice = "";
 
         Map<String, String> headers = CastService.asMap(intent.getSerializableExtra("headers"));
         String ua = headers.remove("User-Agent");
@@ -250,7 +326,7 @@ public class PlayerActivity extends Activity {
 
         final String hint = intent.getStringExtra("type");
         final String fua = ua;
-        if (player != null) { player.release(); player = null; view.setPlayer(null); }   // önceki video dursun
+        if (player != null) { player.release(); player = null; view.setPlayer(null); ClearVoice.attach(this, 0); }   // önceki video dursun
         message.setText(L.t("Video hazırlanıyor…", "Preparing the video…"));
         message.setVisibility(View.VISIBLE);
         final int token = ++loadToken;
@@ -282,6 +358,13 @@ public class PlayerActivity extends Activity {
         } catch (Exception ignored) { }
         historyExtras = History.extrasOf(intent);
         historyKey = History.keyOf(intent.getStringExtra("page"), titleText);
+        series = Library.seriesKey(intent.getStringExtra("page"));
+        intro = IntroSkip.get(this, series);
+        creditsLeft = IntroSkip.credits(this, series);
+        introLearn = new IntroSkip();
+        if (introChip != null) introChip.setVisibility(View.GONE);
+        subsChecked = false;
+        noSubsTold = false;
         findNextEpisode(intent.getStringExtra("page"), token);
         Index.add(this, intent, historyKey, titleText);
         // Kaldığı yer video süresi belli olunca (ilk STATE_READY) aranır: aynı sayfadaki farklı bölümler süreyle ayrılır
@@ -316,9 +399,14 @@ public class PlayerActivity extends Activity {
 
     private int loadToken = 0;
 
+    /** When the phone's /play arrived, and how long until the first picture (scripts/olc.sh; -1 = not yet). */
+    static volatile long sentAt = 0, firstFrameMs = -1;
+
     private void start(String url, DefaultHttpDataSource.Factory http, Probe probe, String hint,
                        java.util.List<MediaItem.SubtitleConfiguration> subs, java.util.List<String[]> audios) {
         android.util.Log.i("Zapla", "oynat: " + url + " | " + probe);
+        hadPicture = false;
+        failingSince = 0;
         currentUrl = url;
         lastProbe = probe;
         speedNow = 1f;
@@ -328,8 +416,20 @@ public class PlayerActivity extends Activity {
         if (probe.blocked) {
             String why = probe.code >= 400 ? "HTTP " + probe.code : probe.note;
             lastError = why;
-            message.setText(L.t("Site bu videoyu TV'ye vermedi (", "The site didn't give this video to the TV (") + why + ").\n\n"
-                    + L.t("Telefonda videoyu tekrar oynatıp hemen ardından gönderin ya da listeden başka bir kaynak seçin.", "Play the video on your phone again and send it right after, or pick another source from the list."));
+            String host = null;
+            try { host = Uri.parse(url).getHost(); } catch (Exception ignored) { }
+            Why.Kind k = probe.code >= 400 ? Why.classify(androidx.media3.common.PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS, probe.code, host) : Why.Kind.DENIED;
+            message.setText(whyText(k, why));
+            message.setVisibility(View.VISIBLE);
+            return;
+        }
+        String probeHost = null;
+        try { probeHost = Uri.parse(url).getHost(); } catch (Exception ignored) { }
+        if (probe.code == 0 && Why.isLocal(probeHost) && probe.note != null
+                && (probe.note.contains("Timeout") || probe.note.contains("ConnectException") || probe.note.contains("NoRouteToHost"))) {
+            // a phone or computer at home that didn't answer: the player would only retry for a minute; say why now
+            lastError = probe.note;
+            message.setText(whyText(Why.Kind.PHONE_UNREACHABLE, probe.note));
             message.setVisibility(View.VISIBLE);
             return;
         }
@@ -346,19 +446,46 @@ public class PlayerActivity extends Activity {
         final String finalMime = mime;
 
         if (player != null) player.release();
-        player = new ExoPlayer.Builder(this)
-                .setMediaSourceFactory(new DefaultMediaSourceFactory(new androidx.media3.datasource.DefaultDataSource.Factory(this, http)))
+        EmbeddedCues.video(url);   // after the old player is gone: its loader must not write into the new film's lines
+        AudioDelay.offsetUs = audioDelayMs() * 1000L;
+        MonoMix.load(this);   // mono sound, when it is on
+        player = new ExoPlayer.Builder(this, AudioDelay.factory(this))
+                .setMediaSourceFactory(sources(http))
                 .setSeekBackIncrementMs(10_000)
                 .setSeekForwardIncrementMs(10_000)
                 .build();
-        view.setPlayer(player);
-        // Türkçe ses öncelikli; Türkçe altyazı yalnızca ses Türkçe değilse kendiliğinden açılır
-        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
-                .setPreferredAudioLanguage("tr")
-                .setPreferredTextLanguage("tr")
-                .build());
+        view.setPlayer(new NoEmptyTracks(player));   // no empty "Audio" list on a silent video
+        ClearVoice.attach(this, player.getAudioSessionId());   // clear dialogue, when it is on
+        spoken.hush();   // a new player starts at full sound: nothing read over it from the last one
+        if (BuildConfig.DEBUG) {   // measuring the audio delay: how far the picture shown is from the sound
+            final int[] n = {0};
+            player.setVideoFrameMetadataListener((pts, release, fmt, mf) -> {
+                if (++n[0] % 50 == 0 && AudioDelay.soundUs >= 0)
+                    android.util.Log.d("ZaplaAudio", "frame " + pts / 1000 + " ms, sound " + AudioDelay.soundUs / 1000 + " ms, picture-sound " + (pts - AudioDelay.soundUs) / 1000 + " ms");
+            });
+        }
+        // Türkçe ses öncelikli; Türkçe altyazı yalnızca ses Türkçe değilse kendiliğinden açılır. Bu dizide başka
+        // bir dil seçildiyse o (TrackPrefs).
+        // the TV's accessibility settings on top: captions on → subtitles (sound-describing first); audio description
+        boolean cap = SystemA11y.captions(this), desc = SystemA11y.describe(this);
+        android.util.Log.i("ZaplaTV", "system a11y captions=" + cap + " describe=" + desc);
+        player.setTrackSelectionParameters(SystemA11y.apply(TrackPrefs.apply(player.getTrackSelectionParameters().buildUpon(),
+                TrackPrefs.audio(this, series), TrackPrefs.text(this, series)), cap, desc).build());
         final boolean[] retried = {false};
         player.addListener(new Player.Listener() {
+            @Override public void onAudioSessionIdChanged(int audioSessionId) { ClearVoice.attach(PlayerActivity.this, audioSessionId); }
+            @Override public void onCues(androidx.media3.common.text.CueGroup cg) {
+                if (!SpokenSubs.on(PlayerActivity.this)) return;
+                java.util.List<CharSequence> t = new java.util.ArrayList<>();
+                for (androidx.media3.common.text.Cue cue : cg.cues) if (cue.text != null) t.add(cue.text);
+                spoken.cues(t, textLanguage());
+            }
+            @Override public void onIsPlayingChanged(boolean playing) { if (!playing) spoken.hush(); }
+            @Override public void onEvents(Player p, Player.Events events) {
+                if (events.containsAny(Player.EVENT_PLAY_WHEN_READY_CHANGED, Player.EVENT_PLAYBACK_STATE_CHANGED, Player.EVENT_PLAYER_ERROR))
+                    awake(Watching.keepAwake(p.getPlayWhenReady(), p.getPlayerError() == null
+                            && (p.getPlaybackState() == Player.STATE_READY || p.getPlaybackState() == Player.STATE_BUFFERING)));
+            }
             @Override public void onPlayerError(PlaybackException error) {
                 // Dosya sanıp açamadıysak bir kez de HLS olarak dene
                 if (!retried[0] && finalMime == null && error.errorCode == PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED) {
@@ -367,18 +494,52 @@ public class PlayerActivity extends Activity {
                     player.prepare();
                     return;
                 }
+                if (LiveRecover.behind(error.errorCode) && liveRecover.allow(android.os.SystemClock.uptimeMillis())) {
+                    android.util.Log.i("ZaplaLive", "behind the live window: back to the live edge");
+                    toLiveEdge(L.t("Canlı yayına yetişildi", "Caught up with the live stream"));
+                    return;
+                }
+                if (reconnect(error)) return;
                 showError(error);
             }
             @Override public void onPlaybackStateChanged(int s) {
                 if (s == Player.STATE_READY) {
+                    if (failingSince > 0) { failingSince = 0; showNotice(L.t("Bağlantı geri geldi", "Connection is back")); }
+                    markLive();
                     startAmbi();
                     bumpHide();   // yükleme bitti: birkaç sn sonra kontroller ve bilgi şeridi kaybolsun
                     message.setVisibility(View.GONE);
                     if (!resumeFromHistory()) fixStartPosition();
                 }
             }
-            @Override public void onTracksChanged(androidx.media3.common.Tracks tracks) { checkTracks(tracks); }
-            @Override public void onVideoSizeChanged(androidx.media3.common.VideoSize vs) { updateQualityBadge(vs.width, vs.height); }
+            @Override public void onPositionDiscontinuity(Player.PositionInfo was, Player.PositionInfo now, int reason) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) spoken.hush();   // the old line is not where the picture is
+                // only the user's own seeks teach the intro (arrows, the phone); resuming where you left off does not
+                if (reason == Player.DISCONTINUITY_REASON_SEEK && series != null && android.os.SystemClock.uptimeMillis() - userSeekAt < 2000)
+                    introLearn.seeked(was.positionMs, now.positionMs, android.os.SystemClock.uptimeMillis());
+            }
+            @Override public void onTrackSelectionParametersChanged(androidx.media3.common.TrackSelectionParameters p) {
+                if (!autoTracks) tracksPicked = true;   // the phone or the TV's own track menu changed something
+            }
+            @Override public void onTracksChanged(androidx.media3.common.Tracks tracks) {
+                checkTracks(tracks);
+                dropSameLanguageSubtitles(tracks);
+                tellNoSubtitles(tracks);
+                if (tracksPicked) { tracksPicked = false; rememberTracks(tracks); }
+                if (restorePending && !tracks.getGroups().isEmpty()) restoreTracks();
+                matchFrameRate(videoFps(tracks));
+            }
+            @Override public void onVideoSizeChanged(androidx.media3.common.VideoSize vs) {
+                updateQualityBadge(vs.width, vs.height);
+                androidx.media3.common.Format f = player == null ? null : player.getVideoFormat();
+                if (f != null && f.frameRate > 0) matchFrameRate(f.frameRate);   // the first frame: the format is known now
+            }
+            @Override public void onRenderedFirstFrame() {
+                hadPicture = true;
+                if (sentAt <= 0 || firstFrameMs >= 0) return;
+                firstFrameMs = android.os.SystemClock.elapsedRealtime() - sentAt;
+                android.util.Log.i("Zapla", "ilk kare: " + firstFrameMs + " ms (gönderimden)");
+            }
         });
 
         MediaItem.Builder item = new MediaItem.Builder()
@@ -389,7 +550,7 @@ public class PlayerActivity extends Activity {
         if (!audios.isEmpty()) {
             // Görüntü ve ses(ler) ayrı listelerde: hepsini tek yayında birleştir
             android.util.Log.i("Zapla", "birleştiriliyor: görüntü + " + audios.size() + " ses listesi");
-            DefaultMediaSourceFactory f = new DefaultMediaSourceFactory(new androidx.media3.datasource.DefaultDataSource.Factory(this, http));
+            DefaultMediaSourceFactory f = sources(http);
             androidx.media3.exoplayer.source.MediaSource[] parts = new androidx.media3.exoplayer.source.MediaSource[audios.size() + 1];
             parts[0] = f.createMediaSource(item.build());
             for (int i = 0; i < audios.size(); i++) {
@@ -409,6 +570,111 @@ public class PlayerActivity extends Activity {
 
     private boolean startFromBeginning, resumeCheck;
     private String historyKey;
+    /** Library.seriesKey of the page, or null when this is not an episode: track choices are kept per series. */
+    private String series;
+    private boolean tracksPicked, autoTracks, subsChecked;
+
+    /** The TV's caption settings changed during the video: applied now, not only from the next video. */
+    private android.view.accessibility.CaptioningManager.CaptioningChangeListener captionWatch;
+
+    private void watchCaptions() {
+        android.view.accessibility.CaptioningManager cm = getSystemService(android.view.accessibility.CaptioningManager.class);
+        if (cm == null) return;
+        captionWatch = new android.view.accessibility.CaptioningManager.CaptioningChangeListener() {
+            @Override public void onEnabledChanged(boolean on) { view.post(() -> captionsChanged(on)); }
+            @Override public void onUserStyleChanged(android.view.accessibility.CaptioningManager.CaptionStyle s) { view.post(() -> applySubStyle(-1, -1)); }
+            @Override public void onFontScaleChanged(float scale) { view.post(() -> applySubStyle(-1, -1)); }
+        };
+        cm.addCaptioningChangeListener(captionWatch);
+        if (android.os.Build.VERSION.SDK_INT >= 33) {   // audio description, the same way
+            android.view.accessibility.AccessibilityManager am = getSystemService(android.view.accessibility.AccessibilityManager.class);
+            android.view.accessibility.AccessibilityManager.AudioDescriptionRequestedChangeListener l = on -> describeChanged(on);
+            describeWatch = l;
+            am.addAudioDescriptionRequestedChangeListener(getMainExecutor(), l);
+        }
+    }
+
+    private Object describeWatch;   // an AudioDescriptionRequestedChangeListener on API 33+
+
+    private void describeChanged(boolean on) {
+        android.util.Log.i("ZaplaTV", "system audio description changed during playback: " + on);
+        if (player == null) return;
+        autoTracks = true;
+        player.setTrackSelectionParameters(SystemA11y.describeChanged(player.getTrackSelectionParameters().buildUpon(), on).build());
+        autoTracks = false;
+    }
+
+    private void captionsChanged(boolean on) {
+        android.util.Log.i("ZaplaTV", "system captions changed during playback: " + on);
+        applySubStyle(-1, -1);
+        if (player == null) return;
+        autoTracks = true;   // the TV's setting, not the viewer's pick for this series
+        player.setTrackSelectionParameters(SystemA11y.changed(player.getTrackSelectionParameters().buildUpon(), on,
+                TrackPrefs.text(this, series) != null).build());
+        autoTracks = false;
+        if (!on) { subsChecked = false; dropSameLanguageSubtitles(player.getCurrentTracks()); }   // Zapla's default again
+    }
+
+    private boolean noSubsTold;
+
+    /**
+     * For a viewer who turned captions on in the TV's settings (deaf, hard of hearing): a video with no subtitles at
+     * all is said at once, instead of being found out when the speech starts and nothing appears.
+     */
+    private void tellNoSubtitles(androidx.media3.common.Tracks tracks) {
+        if (noSubsTold || tracks.isEmpty() || !SystemA11y.captions(this)) return;
+        if (android.os.SystemClock.uptimeMillis() - subReloadAt < 15_000) return;   // a subtitle being put back
+        boolean sound = false;
+        for (androidx.media3.common.Tracks.Group g : tracks.getGroups()) {
+            if (g.getType() == C.TRACK_TYPE_TEXT && g.length > 0) { noSubsTold = true; return; }
+            if (g.getType() == C.TRACK_TYPE_AUDIO) sound = true;
+        }
+        if (!sound) return;   // not all tracks known yet
+        boolean picture = false;
+        for (androidx.media3.common.Tracks.Group g : tracks.getGroups()) if (g.getType() == C.TRACK_TYPE_VIDEO) picture = true;
+        noSubsTold = true;
+        if (!picture) return;   // music or radio: nothing to caption on the screen
+        final androidx.media3.exoplayer.ExoPlayer was = player;
+        // after the start's own notices ("resuming from…"), which would replace it at once
+        view.postDelayed(() -> {
+            if (player != was || player == null || player.isCurrentMediaItemLive() || hasTextTrack()) return;   // live channels: not on every zap
+            android.util.Log.i("ZaplaTV", "captions wanted, none in this video");
+            showNotice(L.t("Bu videoda altyazı yok", "This video has no subtitles"));
+        }, 3500);
+    }
+
+    /**
+     * Turkish audio needs no Turkish subtitles: the player picks the subtitle language it prefers whatever the audio,
+     * so on first tracks, with nothing saved for the series, a subtitle in the audio's language is switched off.
+     */
+    private void dropSameLanguageSubtitles(androidx.media3.common.Tracks tracks) {
+        if (subsChecked || player == null || tracks.isEmpty()) return;
+        subsChecked = true;
+        if (!SystemA11y.dropSameLanguage(SystemA11y.captions(this), TrackPrefs.text(this, series) != null)) return;
+        String audio = null, text = null;
+        for (androidx.media3.common.Tracks.Group g : tracks.getGroups())
+            for (int i = 0; i < g.length; i++) if (g.isTrackSelected(i)) {
+                if (g.getType() == C.TRACK_TYPE_AUDIO) audio = g.getTrackFormat(i).language;
+                if (g.getType() == C.TRACK_TYPE_TEXT) text = g.getTrackFormat(i).language;
+            }
+        if (!TrackPrefs.sameLanguage(audio, text)) return;
+        autoTracks = true;
+        player.setTrackSelectionParameters(player.getTrackSelectionParameters().buildUpon()
+                .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build());
+        autoTracks = false;
+    }
+
+    /** After a pick, keeps the audio and subtitle languages now playing for this series (TrackPrefs). */
+    private void rememberTracks(androidx.media3.common.Tracks tracks) {
+        if (series == null || player == null) return;
+        if (player.getTrackSelectionParameters().disabledTrackTypes.contains(C.TRACK_TYPE_TEXT))
+            TrackPrefs.save(this, series, C.TRACK_TYPE_TEXT, TrackPrefs.OFF);
+        for (androidx.media3.common.Tracks.Group g : tracks.getGroups()) {
+            if (!g.isSelected() || g.getType() != C.TRACK_TYPE_AUDIO && g.getType() != C.TRACK_TYPE_TEXT) continue;
+            for (int i = 0; i < g.length; i++)
+                if (g.isTrackSelected(i)) TrackPrefs.save(this, series, g.getType(), g.getTrackFormat(i).language);
+        }
+    }
 
     /** Daha önce yarım bırakıldıysa kaldığı yerin 10 sn öncesinden devam eder; hiç izlenmediyse baştan. */
     private boolean resumeFromHistory() {
@@ -457,7 +723,9 @@ public class PlayerActivity extends Activity {
     private static boolean vlcCanHelp(PlaybackException e) {
         int c = e.errorCode;
         if (c >= 6000) return false;   // DRM
-        return c != PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
+        // a live stream that keeps falling behind is the stream, not the format; VLC's own live code aborts on it
+        return c != PlaybackException.ERROR_CODE_BEHIND_LIVE_WINDOW
+                && c != PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_FAILED
                 && c != PlaybackException.ERROR_CODE_IO_NETWORK_CONNECTION_TIMEOUT
                 && c != PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS
                 && c != PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND
@@ -465,26 +733,90 @@ public class PlayerActivity extends Activity {
     }
 
     /** Aynı videoyu (başlık, sayfa, başlıklar, ses/altyazı dosyaları ve konumla) VLC oynatıcıda açar. */
-    private void switchToVlc(String why) {
+    /** {@code code}: ExoPlayer's error, so VLC can explain it in plain words if it fails too. */
+    private void switchToVlc(String why, int code) {
         if (vlcTried || currentUrl == null || isFinishing()) return;
         vlcTried = true;
         android.util.Log.i("Zapla", "VLC'ye geçiliyor: " + why);
         long pos = player != null ? player.getCurrentPosition() : 0;
-        Intent i = new Intent(this, VlcActivity.class).putExtras(getIntent()).putExtra("url", currentUrl)
+        Intent i = new Intent(this, VlcActivity.class).putExtras(getIntent()).putExtra("url", currentUrl).putExtra("whyCode", code)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         if (pos > 5000) i.putExtra("startMs", pos);
-        if (player != null) { player.release(); player = null; view.setPlayer(null); }
+        if (player != null) { player.release(); player = null; view.setPlayer(null); ClearVoice.attach(this, 0); }
         startActivity(i);
         finish();
     }
 
+    /** Title large and bold, the advice as it is, the technical code small and dim (for support). */
+    static CharSequence whyText(Why.Kind k, String code) {
+        String t = Why.title(k), a = Why.advice(k);
+        whyTitle = t; whyAdvice = a;
+        android.text.SpannableStringBuilder b = new android.text.SpannableStringBuilder(t).append("\n\n").append(a);
+        b.setSpan(new android.text.style.RelativeSizeSpan(1.45f), 0, t.length(), 0);
+        b.setSpan(new android.text.style.StyleSpan(android.graphics.Typeface.BOLD), 0, t.length(), 0);
+        b.setSpan(new android.text.style.ForegroundColorSpan(0xFFFFFFFF), 0, t.length(), 0);
+        if (code != null && !code.isEmpty()) {
+            int at = b.length() + 2;
+            b.append("\n\n").append(code);
+            b.setSpan(new android.text.style.RelativeSizeSpan(0.62f), at, b.length(), 0);
+            b.setSpan(new android.text.style.ForegroundColorSpan(0x80FFFFFF), at, b.length(), 0);
+        }
+        return b;
+    }
+
+    private boolean hadPicture;
+    private long failingSince;
+    private final LiveRecover liveRecover = new LiveRecover();
+    private long liveBufferingSince;
+
+    /** Back to the live edge and load again (a stream that fell behind or froze). */
+    private void toLiveEdge(String notice) {
+        if (player == null) return;
+        liveBufferingSince = 0;
+        player.seekToDefaultPosition();
+        player.prepare();
+        player.setPlayWhenReady(true);
+        showNotice(notice);
+    }
+
+    /** Called every second: a live stream loading for too long with no error is unstuck. */
+    private void liveTick() {
+        if (player == null) return;
+        boolean live = player.isCurrentMediaItemLive(), buffering = player.getPlaybackState() == Player.STATE_BUFFERING;
+        long now = android.os.SystemClock.uptimeMillis();
+        if (!live || !buffering || player.getPlayerError() != null) { liveBufferingSince = 0; return; }
+        if (liveBufferingSince == 0) liveBufferingSince = now;
+        if (LiveRecover.stalled(true, player.getPlayWhenReady(), liveBufferingSince, now) && liveRecover.allow(now)) {
+            android.util.Log.i("ZaplaLive", "live stream stuck loading " + (now - liveBufferingSince) + " ms: back to the live edge");
+            toLiveEdge(L.t("Yayın takıldı · canlıya dönülüyor", "The stream froze · back to live"));
+        }
+    }
+
+    /** A network drop after the picture started: say so and try again from the same spot (Reconnect). */
+    private boolean reconnect(PlaybackException e) {
+        long now = System.currentTimeMillis();
+        if (!Reconnect.retry(e.errorCode, hadPicture, failingSince == 0 ? 0 : now - failingSince)) return false;
+        if (failingSince == 0) failingSince = now;
+        message.setText(L.t("Bağlantı koptu · yeniden bağlanılıyor…", "Connection lost · reconnecting…"));
+        message.setVisibility(View.VISIBLE);
+        final ExoPlayer p = player;
+        view.postDelayed(() -> { if (player == p && p != null && p.getPlayerError() != null) p.prepare(); }, Reconnect.EVERY_MS);
+        return true;
+    }
+
     private void showError(PlaybackException e) {
-        if (vlcCanHelp(e) && !vlcTried) { switchToVlc(e.getErrorCodeName()); return; }
+        failingSince = 0;
+        if (vlcCanHelp(e) && !vlcTried) { switchToVlc(e.getErrorCodeName(), e.errorCode); return; }
         String detail = e.getErrorCodeName();
         Throwable c = e.getCause();
         if (c != null && c.getMessage() != null) detail += "\n" + c.getMessage();
+        int http = Why.httpStatus(e);
+        String host = null;
+        try { host = android.net.Uri.parse(currentUrl).getHost(); } catch (Exception ignored) { }
+        Why.Kind k = Why.classify(e.errorCode, http, host);
         lastError = detail;
-        message.setText(L.t("Video oynatılamadı\n\n", "Couldn't play the video\n\n") + detail + L.t("\n\nTelefonda başka bir video kaynağı seçmeyi deneyin.", "\n\nTry another video source on your phone."));
+        // what happened, what to try; the technical code last and small, for support
+        message.setText(whyText(k, e.getErrorCodeName() + (http > 0 ? " · HTTP " + http : "")));
         message.setVisibility(View.VISIBLE);
     }
 
@@ -512,15 +844,76 @@ public class PlayerActivity extends Activity {
     }
 
     private void showControls() {
+        if (menu != null && menu.shown()) return;   // the settings menu keeps the focus (the controller would take it to play/pause)
         view.showController();
         bumpHide();
+    }
+
+    /** The focus is on one of the controller's buttons (the user went down to them): arrows move between them. */
+    private boolean onControlButton() {
+        View f = getCurrentFocus();
+        if (f == null || f == view || f instanceof androidx.media3.ui.DefaultTimeBar) return false;
+        if (f.getId() == androidx.media3.ui.R.id.exo_play_pause || f.getId() == androidx.media3.ui.R.id.exo_play
+                || f.getId() == androidx.media3.ui.R.id.exo_pause) return false;   // where the focus lands when the controls open
+        for (android.view.ViewParent p = f.getParent(); p != null; p = p.getParent()) if (p == view) return true;
+        return false;
+    }
+
+    // ------------------------------------------------------------------ girişi atla
+    private long[] intro;   // the series' learned intro {start, end} ms, or null
+    private IntroSkip introLearn = new IntroSkip();
+    private long creditsLeft = -1;   // learned: the credits begin this long before the end
+    private volatile long userSeekAt;
+    private TextView introChip;
+
+    private void buildIntroChip(FrameLayout root) {
+        introChip = Ui.text(this, Ui.sans700, 24, Ui.DARK);
+        introChip.setText(L.t("OK   \u23ED   Girişi atla", "OK   \u23ED   Skip intro"));
+        introChip.setContentDescription(L.t("Girişi atla. Tamam'a basın", "Skip intro. Press OK"));
+        introChip.setShadowLayer(0, 0, 0, 0);
+        introChip.setPadding(Ui.px(30), Ui.px(16), Ui.px(30), Ui.px(17));
+        introChip.setBackground(Ui.rounded(32, 0xFFFFFFFF, 0));
+        introChip.setElevation(Ui.px(20));
+        introChip.setVisibility(View.GONE);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM | Gravity.END);
+        lp.setMargins(0, 0, Ui.px(80), Ui.px(150));
+        root.addView(introChip, lp);
+    }
+
+    /** Once a second: learn a finished skip, and show the button while the learned intro plays. */
+    private void introTick() {
+        if (player == null || introChip == null) return;
+        long[] skip = introLearn.chain(android.os.SystemClock.uptimeMillis());
+        long[] learned = skip != null && IntroSkip.learnable(skip[0], skip[1]) ? skip : null;
+        long dur = player.getDuration();
+        long cl = skip == null || learned != null || dur == C.TIME_UNSET ? -1 : IntroSkip.creditsFrom(skip[0], skip[1], dur);
+        if (cl > 0 && series != null) {
+            IntroSkip.saveCredits(this, series, cl);
+            creditsLeft = cl;
+            android.util.Log.i("ZaplaIntro", "credits " + series + " " + cl + " ms before the end");
+        }
+        if (learned != null && series != null) {
+            IntroSkip.save(this, series, learned);
+            intro = learned;
+            android.util.Log.i("ZaplaIntro", "learned " + series + " " + learned[0] + "-" + learned[1]);
+        }
+        boolean show = IntroSkip.offer(intro, player.getCurrentPosition()) && player.isPlaying()
+                && (nextCard == null || nextCard.getVisibility() != View.VISIBLE);
+        if (show && introChip.getVisibility() != View.VISIBLE) android.util.Log.i("ZaplaIntro", "offer at " + player.getCurrentPosition());
+        introChip.setVisibility(show ? View.VISIBLE : View.GONE);
     }
 
     // ------------------------------------------------------------------ sıradaki bölüm
     private LinearLayout nextCard;
     private TextView nextShow, nextEp, nextCount;
     private volatile String nextPage, nextTitle;
-    private long endedAt;
+    private long endedAt, askingSince;
+
+    /** Screen stays on only while something plays (Watching.keepAwake). */
+    private void awake(boolean on) {
+        if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
 
     private void buildNextCard(FrameLayout root) {
         nextCard = new LinearLayout(this);
@@ -562,6 +955,12 @@ public class PlayerActivity extends Activity {
         root.addView(nextCard, lp);
     }
 
+    /** The red badge says CANLI only when the stream really is live; a file or a film shows the brand. */
+    private void markLive() {
+        if (brand == null || player == null) return;
+        brand.setText(player.isCurrentMediaItemLive() ? L.t("●  CANLI", "●  LIVE") : Ui.BRAND.toUpperCase(java.util.Locale.ROOT));
+    }
+
     /** Dizi bölümüyse sıradaki bölüm sitede aranır (adres kalıbından; sayfa gerçekten var mı diye denetlenir). */
     private void findNextEpisode(String page, int token) {
         nextPage = null;
@@ -587,10 +986,12 @@ public class PlayerActivity extends Activity {
     private final Runnable nextTick = new Runnable() {
         @Override public void run() {
             view.postDelayed(this, 1000);
+            introTick();
+            liveTick();
             if (player == null || nextPage == null || nextPage.isEmpty()) { nextCard.setVisibility(View.GONE); return; }
             long d = player.getDuration(), p = player.getCurrentPosition();
             boolean ended = player.getPlaybackState() == Player.STATE_ENDED;
-            boolean credits = d != C.TIME_UNSET && d > 10 * 60_000L && d - p < 150_000;
+            boolean credits = d != C.TIME_UNSET && d > 10 * 60_000L && d - p < IntroSkip.cardWindow(creditsLeft);
             if (!ended) endedAt = 0;
             if (ended && endedAt == 0) endedAt = System.currentTimeMillis();
             boolean show = ended || credits;
@@ -600,9 +1001,15 @@ public class PlayerActivity extends Activity {
                 nextCard.setTranslationY(Ui.px(30));
                 nextCard.animate().alpha(1f).translationY(0).setDuration(300).start();
             } else if (!show) nextCard.setVisibility(View.GONE);
-            if (ended) {
+            if (!(ended && Watching.shouldAsk())) askingSince = 0;
+            if (ended && Watching.shouldAsk()) {
+                // nobody has pressed anything for a long while: wait for an answer, start nothing
+                if (askingSince == 0) askingSince = System.currentTimeMillis();
+                if (Watching.shouldGiveUp(System.currentTimeMillis() - askingSince)) { saveHistory(); finish(); return; }
+                nextCount.setText(L.t("Hâlâ izliyor musunuz?  OK: devam · Geri: çık", "Still watching?  OK: go on · Back: exit"));
+            } else if (ended) {
                 long left = 10 - (System.currentTimeMillis() - endedAt) / 1000;
-                if (left <= 0) { goNext(); return; }
+                if (left <= 0) { Watching.autoStarted(); goNext(); return; }
                 nextCount.setText(L.t(left + " sn içinde başlıyor", "Starts in " + left + " s"));
             } else nextCount.setText(L.t("Geri: çık", "Back: exit"));
         }
@@ -623,6 +1030,35 @@ public class PlayerActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         int k = e.getKeyCode();
+        if (e.getAction() == KeyEvent.ACTION_DOWN) Watching.touch();
+        if (sleepWarned && k != KeyEvent.KEYCODE_VOLUME_UP && k != KeyEvent.KEYCODE_VOLUME_DOWN && k != KeyEvent.KEYCODE_VOLUME_MUTE) {
+            if (e.getAction() == KeyEvent.ACTION_UP) {   // the key only gives more time; it does not also seek or pause
+                setSleep(SLEEP_MORE_MIN);
+                android.util.Log.i("ZaplaTV", "sleep timer: " + SLEEP_MORE_MIN + " more minutes");
+            }
+            return true;
+        }
+        if (menu != null && menu.shown() && menu.key(e)) return true;   // the settings menu has the remote while open
+        // the Back press that just closed the menu (by the system's Back callback, before the key came) closes nothing else
+        if (menu != null && (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE) && menu.justClosed()) return true;
+        // Menu (or the remote's settings / captions key), or Up while the controls are hidden: the player's settings menu
+        if (menu != null && player != null && (k == KeyEvent.KEYCODE_MENU || k == KeyEvent.KEYCODE_SETTINGS || k == KeyEvent.KEYCODE_CAPTIONS
+                || (k == KeyEvent.KEYCODE_DPAD_UP && !view.isControllerFullyVisible()))) {
+            if (e.getAction() == KeyEvent.ACTION_UP) { view.hideController(); menu.open(); }
+            return true;
+        }
+        if (e.getAction() == KeyEvent.ACTION_DOWN && (k == KeyEvent.KEYCODE_DPAD_LEFT || k == KeyEvent.KEYCODE_DPAD_RIGHT
+                || k == KeyEvent.KEYCODE_MEDIA_FAST_FORWARD || k == KeyEvent.KEYCODE_MEDIA_REWIND)) userSeekAt = android.os.SystemClock.uptimeMillis();
+        // "Girişi atla" görünürken OK: girişin sonuna
+        if (introChip != null && introChip.getVisibility() == View.VISIBLE && !view.isControllerFullyVisible() && intro != null
+                && (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER)) {
+            if (e.getAction() == KeyEvent.ACTION_UP && player != null) {
+                android.util.Log.i("ZaplaIntro", "skipped to " + intro[1]);
+                player.seekTo(intro[1]);
+                introChip.setVisibility(View.GONE);
+            }
+            return true;
+        }
         // Sıradaki bölüm kartı görünürken OK: sıradakine geç
         if (nextCard != null && nextCard.getVisibility() == View.VISIBLE && !view.isControllerFullyVisible()
                 && (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_ENTER)) {
@@ -632,6 +1068,14 @@ public class PlayerActivity extends Activity {
         // Geri: kontroller açık olsa da olmasa da oynatıcıdan tek basışta çık
         if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE) {
             if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled()) finish();
+            return true;
+        }
+        // Kontroller açıkken de Sağ/Sol sarar, odak bir kontrol düğmesinde değilse: art arda basışların hepsi sayılır
+        // (önceden kontroller açıldıktan sonraki basışlar boşa gidiyordu; 600 ms arayla 9 basışın 4'ü sarıyordu)
+        if (e.getAction() == KeyEvent.ACTION_DOWN && player != null && view.isControllerFullyVisible()
+                && (k == KeyEvent.KEYCODE_DPAD_RIGHT || k == KeyEvent.KEYCODE_DPAD_LEFT) && !onControlButton()) {
+            if (k == KeyEvent.KEYCODE_DPAD_RIGHT) player.seekForward(); else player.seekBack();
+            bumpHide();
             return true;
         }
         // Oynatma sırasında OK tuşu: duraklat/devam (kontroller kapalıyken)
@@ -722,11 +1166,13 @@ public class PlayerActivity extends Activity {
     @Override
     protected void onStop() {
         super.onStop();
+        if (menu != null) menu.dropPending();   // a subtitle delay still waiting is not applied to a closing player
         CastService.visibleScreens = Math.max(0, CastService.visibleScreens - 1);
         // Oynatıcıdan çıkılınca (Geri, Ana ekran, başka uygulama) tamamen kapan: yalnızca konum hatırlanır,
         // bellekte oynatıcı ya da görüntü tutulmaz.
         saveHistory();
-        if (player != null) { player.release(); player = null; view.setPlayer(null); }
+        dropDisplayMode();   // the TV goes back to its own mode when the player closes
+        if (player != null) { player.release(); player = null; view.setPlayer(null); ClearVoice.attach(this, 0); }
         if (!isFinishing()) finishAndRemoveTask();
         CastService.idle(this);
     }
@@ -737,20 +1183,26 @@ public class PlayerActivity extends Activity {
         if (player == null || historyExtras == null) return;
         long d = player.getDuration();
         History.save(this, historyKey == null ? titleText : historyKey, titleText, player.getCurrentPosition(),
-                d == C.TIME_UNSET ? 0 : d, historyExtras);
-        Index.progress(this, historyKey, player.getCurrentPosition(), d == C.TIME_UNSET ? 0 : d);
+                d == C.TIME_UNSET ? 0 : d, historyExtras, creditsLeft);
+        Index.progress(this, historyKey, player.getCurrentPosition(), d == C.TIME_UNSET ? 0 : d, creditsLeft);
     }
 
     @Override
     protected void onDestroy() {
+        if (captionWatch != null) getSystemService(android.view.accessibility.CaptioningManager.class).removeCaptioningChangeListener(captionWatch);
+        if (describeWatch != null && android.os.Build.VERSION.SDK_INT >= 33)
+            getSystemService(android.view.accessibility.AccessibilityManager.class).removeAudioDescriptionRequestedChangeListener(
+                    (android.view.accessibility.AccessibilityManager.AudioDescriptionRequestedChangeListener) describeWatch);
         view.removeCallbacks(nextTick);
-        if (current == this) current = null;
-        if (player != null) { player.release(); player = null; }
+        if (current == this) { current = null; sleepAt = 0; }   // the timer's callbacks were on this view: they are gone
+        if (player != null) { player.release(); player = null; ClearVoice.attach(this, 0); }
+        spoken.release();
         super.onDestroy();
     }
 
     // ------------------------------------------------------------------ uzaktan kumanda
     static JSONObject status() {
+        if (current == null && VlcActivity.live()) return VlcActivity.status();
         JSONObject o = new JSONObject();
         try {
             PlayerActivity a = current;
@@ -758,7 +1210,7 @@ public class PlayerActivity extends Activity {
             o.put("active", p != null);
             if (p != null) {
                 // ExoPlayer ana iş parçacığından okunmalı; değerleri o an için kopyala
-                final long[] v = new long[3];
+                final long[] v = new long[5];
                 final boolean[] playing = new boolean[1];
                 final Object lock = new Object();
                 final boolean[] done = new boolean[1];
@@ -767,23 +1219,38 @@ public class PlayerActivity extends Activity {
                     long d = p.getDuration();
                     v[1] = d == C.TIME_UNSET ? 0 : d;
                     v[2] = p.getPlaybackState();
+                    androidx.media3.exoplayer.DecoderCounters dc = p.getVideoDecoderCounters();   // for long-session measurement
+                    if (dc != null) { dc.ensureUpdated(); v[3] = dc.renderedOutputBufferCount; v[4] = dc.droppedBufferCount; } else v[3] = v[4] = -1;
                     playing[0] = p.getPlayWhenReady();
                     synchronized (lock) { done[0] = true; lock.notifyAll(); }
                 });
                 synchronized (lock) { if (!done[0]) lock.wait(1000); }
                 o.put("position", v[0] / 1000.0);
                 o.put("duration", v[1] / 1000.0);
-                o.put("playing", playing[0]);
-                o.put("buffering", v[2] == Player.STATE_BUFFERING);
+                o.put("playing", playingNow(playing[0], (int) v[2], a.failingSince > 0));
+                o.put("buffering", v[2] == Player.STATE_BUFFERING || a.failingSince > 0);
+                if (a.failingSince > 0) o.put("reconnecting", true);
                 o.put("title", a.titleText);
                 o.put("audio", audioInfo);
                 o.put("quality", qualityNow);
                 o.put("speed", speedNow);
+                o.put("spokenSubs", SpokenSubs.on(a));
+                o.put("mono", MonoMix.on(a));
                 o.put("sleepMin", sleepAt > 0 ? Math.max(0, (sleepAt - System.currentTimeMillis()) / 60000) : 0);
                 o.put("subDelay", a.subDelaySec);
+                o.put("audioDelay", a.audioDelayMs() / 1000.0);
+                o.put("frameRate", a.frameRateOn());
+                o.put("guide", Guide.on(a));
+                o.put("clearVoice", ClearVoice.on(a));
+                o.put("displayHz", Math.round(a.getWindowManager().getDefaultDisplay().getMode().getRefreshRate() * 1000) / 1000.0);
+                o.put("subLook", a.subLookNow());
+                if (firstFrameMs >= 0) o.put("firstFrameMs", firstFrameMs);
                 o.put("aspect", aspectNow);
+                if (v[3] >= 0) o.put("framesShown", v[3]).put("framesDropped", v[4]);
             }
-            o.put("error", lastError);
+            // only while the player screen is open: a closed one's old error is not today's news
+            o.put("error", a != null ? lastError : "");
+            if (a != null && !lastError.isEmpty() && !whyTitle.isEmpty()) o.put("why", whyTitle).put("whyAdvice", whyAdvice);
         } catch (Exception ignored) { }
         return o;
     }
@@ -797,7 +1264,7 @@ public class PlayerActivity extends Activity {
 
     private static final Locale TR = new Locale("tr");
 
-    private static String trackLabel(androidx.media3.common.Format f, int type, int n) {
+    static String trackLabel(androidx.media3.common.Format f, int type, int n) {
         boolean hasLang = f.language != null && !f.language.equals("und") && !f.language.isEmpty();
         String lang = hasLang ? new Locale(f.language).getDisplayLanguage(TR) : "";
         String langEn = hasLang ? new Locale(f.language).getDisplayLanguage(Locale.ENGLISH) : "";
@@ -805,23 +1272,41 @@ public class PlayerActivity extends Activity {
         // Etiket sadece dil adıysa (ör. "English") tekrar etme; Türkçe dil adını göster
         boolean labelIsLang = label.isEmpty() || label.equalsIgnoreCase(langEn) || label.equalsIgnoreCase(lang)
                 || label.equalsIgnoreCase(f.language == null ? "" : f.language);
-        if (!lang.isEmpty() && label.toLowerCase(TR).startsWith(lang.toLowerCase(TR))) return label;   // "Türkçe (dosya)"
-        String name = !lang.isEmpty() ? lang + (labelIsLang ? "" : " · " + label)
+        String name = !lang.isEmpty() && label.toLowerCase(TR).startsWith(lang.toLowerCase(TR)) ? label   // "Türkçe (dosya)"; the notes below still added
+                : !lang.isEmpty() ? lang + (labelIsLang ? "" : " · " + label)
                 : !label.isEmpty() ? label : (type == C.TRACK_TYPE_AUDIO ? L.t("Ses ", "Audio ") : L.t("Altyazı ", "Subtitles ")) + n;
-        if ((f.selectionFlags & C.SELECTION_FLAG_FORCED) != 0) name += L.t(" · zorunlu", " · forced");
-        if (type == C.TRACK_TYPE_AUDIO && f.channelCount > 2) name += " · " + (f.channelCount == 6 ? "5.1" : f.channelCount + L.t(" kanal", " channels"));
+        // the notes below, each only when the label does not already say it (a file's "Türkçe 5.1", "English SDH")
+        String low = " " + label.toLowerCase(Locale.ROOT).replace("\u0307", "").replace('(', ' ').replace(')', ' ') + " ";   // Turkish İ lowercases to i + a dot mark
+        if ((f.selectionFlags & C.SELECTION_FLAG_FORCED) != 0 && !hasWord(low, "zorunlu", "forced")) name += L.t(" · zorunlu", " · forced");
+        // what the track is for, so a blind or deaf viewer can find theirs by name (the guide reads it)
+        if (type == C.TRACK_TYPE_AUDIO && (f.roleFlags & C.ROLE_FLAG_DESCRIBES_VIDEO) != 0 && !hasWord(low, "betim", "descri", " ad "))
+            name += L.t(" · sesli betimleme", " · audio description");
+        if (type == C.TRACK_TYPE_TEXT && (f.roleFlags & C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND) != 0 && !hasWord(low, "sdh", "işitme", "isitme", "hearing", " cc "))
+            name += L.t(" · işitme engelliler için (SDH)", " · SDH, sounds described");
+        if ((f.roleFlags & C.ROLE_FLAG_COMMENTARY) != 0 && !hasWord(low, "yorum", "comment"))
+            name += L.t(" · yorum", " · commentary");
+        if (type == C.TRACK_TYPE_AUDIO && f.channelCount > 2) {
+            String ch = f.channelCount == 6 ? "5.1" : f.channelCount == 8 ? "7.1" : f.channelCount + L.t(" kanal", " channels");
+            if (!hasWord(low, ch.toLowerCase(Locale.ROOT))) name += " · " + ch;
+        }
         if (type == C.TRACK_TYPE_AUDIO && f.sampleMimeType != null) {
-            if (f.sampleMimeType.equals(MimeTypes.AUDIO_AC3)) name += " · Dolby Digital";
-            else if (f.sampleMimeType.equals(MimeTypes.AUDIO_E_AC3) || f.sampleMimeType.equals(MimeTypes.AUDIO_E_AC3_JOC)) name += " · Dolby Digital Plus";
-            else if (f.sampleMimeType.equals(MimeTypes.AUDIO_DTS)) name += " · DTS";
+            if (f.sampleMimeType.equals(MimeTypes.AUDIO_AC3)) { if (!hasWord(low, "dolby", "ac3", "ac-3")) name += " · Dolby Digital"; }
+            else if (f.sampleMimeType.equals(MimeTypes.AUDIO_E_AC3) || f.sampleMimeType.equals(MimeTypes.AUDIO_E_AC3_JOC)) { if (!hasWord(low, "dolby", "eac3", "e-ac-3", "atmos")) name += " · Dolby Digital Plus"; }
+            else if (f.sampleMimeType.equals(MimeTypes.AUDIO_DTS)) { if (!hasWord(low, "dts")) name += " · DTS"; }
         }
         return name;
+    }
+
+    private static boolean hasWord(String low, String... any) {
+        for (String w : any) if (low.contains(w)) return true;
+        return false;
     }
 
     /** {audio:[{label,selected}], text:[{label,selected}], textOff:bool} — listedeki sıra seçim için kullanılır. */
     static JSONObject tracks() {
         JSONObject o = new JSONObject();
         PlayerActivity a = current;
+        if ((a == null || a.player == null) && VlcActivity.live()) return VlcActivity.tracks();   // a file VLC plays: its tracks
         if (a == null || a.player == null) return o;
         try {
             return onUi(a, () -> {
@@ -882,16 +1367,31 @@ public class PlayerActivity extends Activity {
     }
 
     // ---------------- uyku zamanlayıcı
-    private final Runnable sleepTask = () -> { showNotice(L.t("Uyku zamanlayıcı: kapatılıyor", "Sleep timer: closing")); view.postDelayed(this::finish, 2500); };
+    private final Runnable sleepTask = () -> { sleepWarned = false; showNotice(L.t("Uyku zamanlayıcı: kapatılıyor", "Sleep timer: closing")); view.postDelayed(this::finish, 2500); };
+    static final int SLEEP_MORE_MIN = 15;
+    private boolean sleepWarned;   // the last minute: the next key gives 15 more minutes
+    /** A minute before the end: said and shown, so someone who can't see the screen isn't cut off without warning. */
+    private final Runnable sleepWarn = () -> {
+        sleepWarned = true;
+        android.util.Log.i("ZaplaTV", "sleep timer: one minute left");
+        showNotice(L.t("Uyku zamanlayıcı: 1 dakika sonra kapanacak. " + SLEEP_MORE_MIN + " dakika uzatmak için bir tuşa basın.",
+                "Sleep timer: closing in 1 minute. Press a key for " + SLEEP_MORE_MIN + " more minutes."));
+    };
     private static volatile long sleepAt = 0;
     private static volatile float speedNow = 1f;
 
-    private void setSleep(int minutes) {
+    private void setSleep(int minutes) { setSleepMs(minutes * 60_000L, minutes); }
+
+    private void setSleepMs(long ms, int minutes) {
         view.removeCallbacks(sleepTask);
-        if (minutes <= 0) { sleepAt = 0; showNotice(L.t("Uyku zamanlayıcı kapalı", "Sleep timer off")); return; }
-        sleepAt = System.currentTimeMillis() + minutes * 60_000L;
-        view.postDelayed(sleepTask, minutes * 60_000L);
-        showNotice(L.t("Uyku zamanlayıcı: " + minutes + " dk sonra kapanacak", "Sleep timer: closes in " + minutes + " min"));
+        view.removeCallbacks(sleepWarn);
+        sleepWarned = false;
+        if (ms <= 0) { sleepAt = 0; showNotice(L.t("Uyku zamanlayıcı kapalı", "Sleep timer off")); return; }
+        sleepAt = System.currentTimeMillis() + ms;
+        view.postDelayed(sleepTask, ms);
+        view.postDelayed(sleepWarn, Math.max(0, ms - 60_000L));
+        if (minutes > 0) showNotice(L.t("Uyku zamanlayıcı: " + minutes + " dk sonra kapanacak", "Sleep timer: closes in " + minutes + " min"));
+        else showNotice(L.t("Uyku zamanlayıcı: " + ms / 1000 + " sn sonra kapanacak", "Sleep timer: closes in " + ms / 1000 + " s"));   // the test path
     }
 
     // ---------------- ekran oranı (kalıcı): 0 sığdır, 1 yakınlaştır, 2 ekrana yay
@@ -909,27 +1409,258 @@ public class PlayerActivity extends Activity {
     private static volatile int aspectNow = 0;
 
     // ---------------- altyazı görünümü (kalıcı)
+    static final int SUB_BOX = 0, SUB_OUTLINE = 1, SUB_YELLOW = 2;
+
+    /**
+     * Subtitle looks. Default: white with a black outline and no box (Netflix, Infuse), which hides less of the
+     * picture; the old semi-transparent box stays for busy scenes; yellow outline for those who read it best.
+     */
+    static androidx.media3.ui.CaptionStyleCompat subLook(int look) {
+        int none = 0x00000000;
+        switch (look) {
+            case SUB_BOX: return new androidx.media3.ui.CaptionStyleCompat(0xFFFFFFFF, 0x99000000, none,
+                    androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_DROP_SHADOW, 0xFF000000, Ui.sans600);
+            case SUB_YELLOW: return new androidx.media3.ui.CaptionStyleCompat(0xFFFFE15A, none, none,
+                    androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE, 0xFF000000, Ui.sans600);
+            default: return new androidx.media3.ui.CaptionStyleCompat(0xFFFFFFFF, none, none,
+                    androidx.media3.ui.CaptionStyleCompat.EDGE_TYPE_OUTLINE, 0xFF000000, Ui.sans600);
+        }
+    }
+
+    @Override public int subLookNow() { return getSharedPreferences("player", MODE_PRIVATE).getInt("subLook", SUB_OUTLINE); }
+
+    void setSubLook(int look) {
+        if (look < SUB_BOX || look > SUB_YELLOW) return;
+        getSharedPreferences("player", MODE_PRIVATE).edit().putInt("subLook", look).apply();
+        if (view.getSubtitleView() != null) view.getSubtitleView().setStyle(subLook(look));
+        showNotice(look == SUB_BOX ? L.t("Altyazı: kutulu", "Subtitles: boxed")
+                : look == SUB_YELLOW ? L.t("Altyazı: sarı kenarlıklı", "Subtitles: yellow outline")
+                : L.t("Altyazı: kenarlıklı", "Subtitles: outline"));
+    }
+
     void applySubStyle(float size, float pos) {
         android.content.SharedPreferences sp = getSharedPreferences("player", MODE_PRIVATE);
         if (size > 0) sp.edit().putFloat("subSize", size).apply();
         if (pos >= 0) sp.edit().putFloat("subPos", pos).apply();
         if (view.getSubtitleView() != null) {
-            view.getSubtitleView().setFractionalTextSize(sp.getFloat("subSize", 0.058f));
+            androidx.media3.ui.CaptionStyleCompat system = SystemA11y.style(this, sp.contains("subLook"));
+            view.getSubtitleView().setStyle(system != null ? system : subLook(subLookNow()));   // the TV's caption preset, if chosen there
+            if (system != null) android.util.Log.i("ZaplaTV", "subtitle style from the TV's caption settings");
+            float scale = SystemA11y.captionScale(this);
+            view.getSubtitleView().setFractionalTextSize(sp.getFloat("subSize", 0.058f) * scale);
+            android.util.Log.i("ZaplaTV", "subtitle size " + sp.getFloat("subSize", 0.058f) + " x caption scale " + scale);
             view.getSubtitleView().setBottomPaddingFraction(sp.getFloat("subPos", 0.07f));
         }
         if (size > 0 || pos >= 0) showNotice(size > 0 ? L.t("Altyazı boyutu değişti", "Subtitle size changed") : L.t("Altyazı konumu değişti", "Subtitle position changed"));
     }
 
-    private double subDelaySec = 0;
+    double subDelaySec = 0;
 
-    /** Harici altyazıyı kaydır; dosya yeniden okunsun diye yayın aynı yerden yeniden hazırlanır. */
-    private void subDelay(double sec) {
+    // ------------------------------------------------------------------ kare hızı eşleme
+    private boolean frameRateOn() { return FrameRate.on(this); }
+
+    private int askedMode;   // the display mode this player asked for, 0 when none
+
+    /** With the setting on, asks the TV for a mode whose refresh rate fits the video's frame rate (FrameRate). */
+    /** The selected video track's frame rate from the tracks (the player's own video format is not set yet), or -1. */
+    private static double videoFps(androidx.media3.common.Tracks tracks) {
+        for (androidx.media3.common.Tracks.Group g : tracks.getGroups()) {
+            if (g.getType() != C.TRACK_TYPE_VIDEO) continue;
+            for (int i = 0; i < g.length; i++) if (g.isTrackSelected(i) && g.getTrackFormat(i).frameRate > 0) return g.getTrackFormat(i).frameRate;
+        }
+        return -1;
+    }
+
+    private double lastFps = -1;
+
+    private void matchFrameRate() { matchFrameRate(lastFps); }
+
+    private void matchFrameRate(double known) {
+        if (player == null) return;
+        if (!frameRateOn()) { dropDisplayMode(); return; }
+        double fps = known;
+        if (fps <= 0) { androidx.media3.common.Format f = player.getVideoFormat(); fps = f == null ? -1 : f.frameRate; }
+        if (fps > 0 && Math.abs(fps - lastFps) < 0.001 && askedMode != 0) return;   // already asked for this video
+        if (fps > 0) lastFps = fps;
+        askedMode = FrameRate.apply(this, fps, askedMode, "exo");
+    }
+
+    private void dropDisplayMode() { askedMode = FrameRate.drop(this, askedMode); }
+
+    void frameRate(boolean on) {
+        getSharedPreferences("player", MODE_PRIVATE).edit().putBoolean("matchFrameRate", on).apply();
+        matchFrameRate();
+        showNotice(on ? L.t("Kare hızı eşleme: açık (TV bir an kararabilir)", "Match frame rate: on (the TV may go dark for a moment)")
+                : L.t("Kare hızı eşleme: kapalı", "Match frame rate: off"));
+    }
+
+    /** Audio delay in ms, kept per device (it belongs to the speakers or headphones, not to a video). */
+    @Override public long audioDelayMs() { return getSharedPreferences("player", MODE_PRIVATE).getLong("audioDelayMs", 0); }
+
+    /** Sound later (+) or earlier (−) against the picture; takes effect at once, no reload. */
+    void audioDelay(double sec) {
+        if (Double.isNaN(sec)) return;
+        long ms = AudioDelay.clamp(Math.round(sec * 1000));
+        getSharedPreferences("player", MODE_PRIVATE).edit().putLong("audioDelayMs", ms).apply();
+        AudioDelay.offsetUs = ms * 1000L;
+        android.util.Log.i("ZaplaAudio", "audio delay " + ms + " ms");
+        showNotice(ms == 0 ? L.t("Ses gecikmesi: yok", "Audio delay: off")
+                : L.t("Ses gecikmesi: ", "Audio delay: ") + (ms > 0 ? "+" : "−") + fmt(Math.abs(ms) / 1000.0) + L.t(" sn", " s"));
+    }
+
+    /** Her kaynak aynı fabrikadan: videonun içindeki altyazı izleri subDelaySec kadar kaydırılarak okunur. */
+    private DefaultMediaSourceFactory sources(androidx.media3.datasource.DataSource.Factory http) {
+        return new DefaultMediaSourceFactory(new androidx.media3.datasource.DefaultDataSource.Factory(this, http),
+                new SubShift(new androidx.media3.extractor.DefaultExtractorsFactory(), Math.round(subDelaySec * 1_000_000)));
+    }
+
+    /** Altyazıyı kaydır: ayrı dosyalar yeniden yazılır, videonun içindekiler okunurken kaydırılır; yayın aynı yerden yeniden hazırlanır. */
+    /** When the last subtitle-delay reload began: its tracks are not known yet for a moment, the subtitles are still there. */
+    private long subReloadAt;
+
+    void subDelay(double sec) {
+        if (Double.isNaN(sec)) return;
+        if (!hasTextTrack() && android.os.SystemClock.uptimeMillis() - subReloadAt > 15_000) { showNotice(L.t("Bu videoda altyazı yok", "This video has no subtitles")); return; }
         subDelaySec = sec;
-        int n = Subs.shift(this, sec);
-        if (n == 0) { showNotice(L.t("Gecikme yalnızca ayrı altyazı dosyalarında ayarlanabilir", "Delay can only be set for separate subtitle files")); return; }
+        Subs.shift(this, sec);
+        // the reload builds a new player that picks tracks by the saved language: a track picked by hand (an SDH
+        // subtitle next to a plain one of the same language, a second audio) is put back once the tracks are known
+        if (!restorePending) {   // a second change during the reload keeps the choice from before the first one
+            int[] at = new int[1];
+            trackNames("audio", at); restoreAudio = at[0];
+            boolean textOff = player.getTrackSelectionParameters().disabledTrackTypes.contains(C.TRACK_TYPE_TEXT);
+            trackNames("text", at); restoreText = textOff ? -2 : at[0];   // −2: turned off
+            restorePending = true;
+        }
         pendingSeekMs = player.getCurrentPosition();
+        float speed = player.getPlaybackParameters().speed;   // start() builds a new player at 1x: the chosen speed stays
+        subReloadAt = android.os.SystemClock.uptimeMillis();
         start(currentUrl, lastHttp, lastProbe, lastHint, lastSubs, lastAudios);
+        if (speed != 1f && player != null) { player.setPlaybackSpeed(speed); speedNow = speed; }
         showNotice(L.t("Altyazı gecikmesi: ", "Subtitle delay: ") + (sec > 0 ? "+" : "") + fmt(sec) + L.t(" sn", " s"));
+    }
+
+    private volatile boolean syncing;
+    /** Each sync gets a number: a late answer from one that timed out is dropped. */
+    private int syncToken;
+
+    /** The subtitle file that is on, put on the speech (AutoSync): the sound is read apart, the video keeps playing. */
+    void autoSync() {
+        if (syncing) { showNotice(L.t("Eşitleme sürüyor…", "Already syncing…")); return; }
+        if (player == null) return;
+        String id = null;
+        for (androidx.media3.common.Tracks.Group g : player.getCurrentTracks().getGroups())
+            if (g.getType() == C.TRACK_TYPE_TEXT) for (int i = 0; i < g.length; i++) if (g.isTrackSelected(i)) id = g.getTrackFormat(i).id;
+        if (id == null) { showNotice(L.t("Önce bir altyazı seçin", "Choose a subtitle first")); return; }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("ext(\\d+)").matcher(id);
+        final boolean file = m.find();
+        final String url = currentUrl;
+        String low = url == null ? "" : url.toLowerCase(java.util.Locale.ROOT);
+        if (player.isCurrentMediaItemLive() || low.contains(".m3u8") || low.contains(".mpd")) {
+            showNotice(L.t("Otomatik eşitleme yayın akışlarında çalışmıyor; gecikmeyi elle ayarlayın", "Auto sync does not work on streams; set the delay by hand"));
+            return;
+        }
+        final long pos = player.getCurrentPosition();
+        final java.util.List<long[]> cues;
+        long winFrom = Math.max(0, pos - 120_000), winLen = 240_000;   // 4 minutes around the viewer
+        if (file) {
+            cues = AutoSync.cues(Subs.original(this, Integer.parseInt(m.group(1))));
+            if (cues.size() < AutoSync.MIN_CUES) { showNotice(L.t("Bu altyazıda yeterli satır yok", "Too few lines in this subtitle")); return; }
+        } else {
+            // a track inside the video: the lines the player has read around the viewer (from the last seek to a little ahead)
+            cues = EmbeddedCues.between(id, pos - 120_000, pos + 120_000);
+            android.util.Log.i("ZaplaSync", "embedded track " + id + ": " + cues.size() + " lines near " + pos / 1000 + " s, read " + java.util.Arrays.toString(EmbeddedCues.span(id)));
+            if (cues.size() < AutoSync.MIN_CUES) {
+                // nothing ever noted (a stream that does not go through our reader, a picture subtitle): waiting will not help
+                showNotice(EmbeddedCues.span(id) == null && pos > 30_000
+                        ? L.t("Bu altyazı izinde otomatik eşitleme yapılamıyor; gecikmeyi elle ayarlayın", "Auto sync is not available for this subtitle track; set the delay by hand")
+                        : L.t("Altyazının yeterince satırı henüz okunmadı; biraz izleyip yeniden deneyin", "Not enough subtitle lines read yet; watch a little and try again"));
+                return;
+            }
+            // the sound from half a minute before the first line to half a minute after the last (the widest shift tried)
+            winFrom = Math.max(0, cues.get(0)[0] - 30_000);
+            winLen = Math.min(240_000, cues.get(cues.size() - 1)[1] + 30_000 - winFrom);
+        }
+        // the sound track that is playing, so the same one is read
+        String mime = null, lang = null;
+        for (androidx.media3.common.Tracks.Group g : player.getCurrentTracks().getGroups())
+            if (g.getType() == C.TRACK_TYPE_AUDIO) for (int i = 0; i < g.length; i++) if (g.isTrackSelected(i)) { mime = g.getTrackFormat(i).sampleMimeType; lang = g.getTrackFormat(i).language; }
+        final String wantMime = mime, wantLang = lang;
+        final Map<String, String> h = new HashMap<>(lastProps == null ? new HashMap<>() : lastProps);
+        if (lastUa != null) h.put("User-Agent", lastUa);
+        final long from = winFrom, len = winLen;
+        final PlayerActivity self = this;
+        final int token = ++syncToken;
+        syncing = true;
+        showNotice(L.t("Altyazı sese eşitleniyor…", "Syncing subtitles to the speech…"));
+        Runnable giveUp = () -> { if (token == syncToken && syncing) { syncing = false; syncToken++; if (!isDestroyed()) showNotice(L.t("Ses okunamadı, eşitlenemedi", "Could not read the sound")); } };
+        notice.postDelayed(giveUp, 60_000);   // a stalled server must not leave the row dead
+        new Thread(() -> {
+            AutoSync.Result r = null;
+            try {
+                float[] e = AutoSync.loudness(url, h, from, len, 45_000, wantMime, wantLang, part -> AutoSync.earlyEnough(AutoSync.best(part, cues)));
+                r = e == null ? null : AutoSync.best(e, cues);
+                android.util.Log.i("ZaplaSync", "from " + from + " ms: " + r);
+            } catch (RuntimeException ex) {
+                android.util.Log.w("ZaplaSync", "sync failed", ex);
+            } finally {
+                final AutoSync.Result res = r;
+                runOnUiThread(() -> {
+                    if (token != syncToken) return;   // timed out meanwhile
+                    syncing = false;
+                    notice.removeCallbacks(giveUp);
+                    if (isFinishing() || isDestroyed() || player == null || !url.equals(currentUrl)) return;
+                    if (res == null) { showNotice(L.t("Ses okunamadı, eşitlenemedi", "Could not read the sound")); return; }
+                    if (!res.sure()) { showNotice(L.t("Konuşma ile altyazı eşleşmedi; gecikmeyi elle ayarlayın", "Speech and subtitles did not match; set the delay by hand")); return; }
+                    if (Math.abs(res.delaySec - subDelaySec) < 0.15) { showNotice(L.t("Altyazı zaten sesle uyumlu", "Subtitles already match the speech")); return; }
+                    self.subDelay(res.delaySec);
+                    if (menu != null) menu.delayFound(res.delaySec);
+                });
+            }
+        }, "zapla-sync").start();
+    }
+
+    /** Spoken subtitles: reads the lines aloud and lowers this player's sound meanwhile. */
+    final SpokenSubs spoken = new SpokenSubs(this, v -> { if (player != null) player.setVolume(v); });
+
+    /** The language of the subtitle track that is on ("" none). */
+    private String textLanguage() {
+        if (player == null) return "";
+        for (androidx.media3.common.Tracks.Group g : player.getCurrentTracks().getGroups())
+            if (g.getType() == C.TRACK_TYPE_TEXT) for (int i = 0; i < g.length; i++)
+                if (g.isTrackSelected(i)) { String l = g.getTrackFormat(i).language; return l == null ? "" : l; }
+        return "";
+    }
+
+    boolean textOn() {
+        if (player == null) return false;
+        for (androidx.media3.common.Tracks.Group g : player.getCurrentTracks().getGroups())
+            if (g.getType() == C.TRACK_TYPE_TEXT && g.isSelected()) return true;
+        return false;
+    }
+
+    private boolean restorePending;
+    private int restoreAudio = -1, restoreText = -1;
+
+    /** After a subtitle-delay reload: the audio and subtitle tracks that were playing before it, without a notice. */
+    private void restoreTracks() {
+        restorePending = false;
+        if (player == null) return;
+        int[] at = new int[1];
+        autoTracks = true;   // putting back what was playing is not a new pick to remember for the series
+        if (restoreAudio >= 0) { trackNames("audio", at); if (at[0] != restoreAudio) select(this, "audio", restoreAudio, false); }
+        java.util.List<String> t = trackNames("text", at);
+        if (restoreText == -2) select(this, "text", -1, false);
+        else if (restoreText >= 0 && restoreText < t.size() && at[0] != restoreText) select(this, "text", restoreText, false);
+        autoTracks = false;
+        android.util.Log.i("ZaplaTV", "tracks after subtitle reload: audio " + restoreAudio + ", text " + restoreText);
+    }
+
+    @Override public boolean hasTextTrack() {
+        if (player == null) return false;
+        for (androidx.media3.common.Tracks.Group g : player.getCurrentTracks().getGroups())
+            if (g.getType() == C.TRACK_TYPE_TEXT && g.length > 0) return true;
+        return false;
     }
 
     /** Desteklenen görüntü izleri (grup, iz), çözünürlüğe göre yüksekten düşüğe. */
@@ -975,13 +1706,15 @@ public class PlayerActivity extends Activity {
     }
 
     /** type: "audio" | "text"; index: tracks() listesindeki sıra; text için -1 = kapat */
-    private static void select(PlayerActivity a, String which, int index) {
+    private static void select(PlayerActivity a, String which, int index) { select(a, which, index, true); }
+
+    private static void select(PlayerActivity a, String which, int index, boolean say) {
         ExoPlayer p = a.player;
         int want = which.equals("audio") ? C.TRACK_TYPE_AUDIO : C.TRACK_TYPE_TEXT;
         if (want == C.TRACK_TYPE_TEXT && index < 0) {
             p.setTrackSelectionParameters(p.getTrackSelectionParameters().buildUpon()
                     .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, true).build());
-            a.showNotice(L.t("Altyazı kapalı", "Subtitles off"));
+            if (say) a.showNotice(L.t("Altyazı kapalı", "Subtitles off"));
             return;
         }
         int n = 0;
@@ -996,7 +1729,7 @@ public class PlayerActivity extends Activity {
                             .setTrackTypeDisabled(want, false)
                             .setOverrideForType(new androidx.media3.common.TrackSelectionOverride(g.getMediaTrackGroup(), i))
                             .build());
-                    a.showNotice((want == C.TRACK_TYPE_AUDIO ? L.t("Ses: ", "Audio: ") : L.t("Altyazı: ", "Subtitles: ")) + trackLabel(f, want, index + 1));
+                    if (say) a.showNotice((want == C.TRACK_TYPE_AUDIO ? L.t("Ses: ", "Audio: ") : L.t("Altyazı: ", "Subtitles: ")) + trackLabel(f, want, index + 1));
                     return;
                 }
             }
@@ -1010,8 +1743,40 @@ public class PlayerActivity extends Activity {
                     action.equals("volup") ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI);
             return;
         }
+        if (action.equals("guide")) { Guide.set(ctx, value >= 0.5); return; }   // the spoken guide: a setting of the TV, no player needed
+        if (action.equals("mono")) {   // mono sound: a setting of the TV, changes the sound at once while playing
+            MonoMix.set(ctx, value >= 0.5);
+            if (current != null) {
+                androidx.media3.common.Format af = current.player == null ? null : current.player.getAudioFormat();
+                boolean direct = value >= 0.5 && af != null && MonoMix.passedThrough(ctx, af.sampleMimeType);
+                // Dolby or DTS sent to the TV or receiver as it is: the setting is kept, but this sound does not change
+                current.showNotice(direct ? L.t("Mono ses açık, ama bu ses TV'ye ya da alıcıya Dolby olarak gidiyor; mono olmaz. Başka bir ses dizisi seçin",
+                                "Mono sound is on, but this sound goes to the TV or receiver as Dolby; it can't be made mono. Pick another audio track")
+                        : value >= 0.5 ? L.t("Mono ses: açık", "Mono sound: on") : L.t("Mono ses: kapalı", "Mono sound: off"));
+            }
+            return;
+        }
+        if (action.equals("spokensubs")) {   // read the subtitles aloud: a setting of the TV, like clear dialogue
+            boolean on = value >= 0.5;
+            SpokenSubs.set(ctx, on);
+            PlayerActivity p = current;
+            if (p != null) {
+                if (!on) p.spoken.hush();
+                p.showNotice(!on ? L.t("Altyazıyı seslendirme: kapalı", "Read subtitles aloud: off")
+                        : p.textOn() ? L.t("Altyazıyı seslendirme: açık", "Read subtitles aloud: on")
+                        : L.t("Altyazıyı seslendirme açık; okunacak altyazı için önce bir altyazı seçin", "Read subtitles aloud is on; pick a subtitle track for it to read"));
+            }
+            return;
+        }
+        if (action.equals("clearvoice")) {   // clear dialogue: a setting of the TV, changes the sound at once while playing
+            ClearVoice.set(ctx, value >= 0.5);
+            if (current != null) current.showNotice(value >= 0.5 ? L.t("Net diyalog: açık", "Clear dialogue: on") : L.t("Net diyalog: kapalı", "Clear dialogue: off"));
+            return;
+        }
+        if (action.equals("framerate"))   // a setting of the TV, not of one video: kept whichever player (or none) is open
+            ctx.getSharedPreferences("player", Context.MODE_PRIVATE).edit().putBoolean("matchFrameRate", value >= 0.5).apply();
         PlayerActivity a = current;
-        if (a == null) return;
+        if (a == null) { VlcActivity.control(action, value); return; }   // the video moved to VLC
         if (action.equals("stop")) { a.finish(); return; }   // video yüklenmemiş olsa da (hata ekranı) kapat
         if (a.player == null) return;
         ExoPlayer p = a.player;
@@ -1019,17 +1784,22 @@ public class PlayerActivity extends Activity {
             case "toggle": p.setPlayWhenReady(!p.getPlayWhenReady()); break;
             case "play": p.play(); break;
             case "pause": p.pause(); break;
-            case "seek": if (Double.isNaN(value)) return; p.seekTo((long) (value * 1000)); break;
-            case "seekby": p.seekTo(Math.max(0, p.getCurrentPosition() + (long) (value * 1000))); break;
+            case "seek": if (Double.isNaN(value)) return; a.userSeekAt = android.os.SystemClock.uptimeMillis(); p.seekTo((long) (value * 1000)); break;
+            case "seekby": a.userSeekAt = android.os.SystemClock.uptimeMillis(); p.seekTo(Math.max(0, p.getCurrentPosition() + (long) (value * 1000))); break;
             case "audio": select(a, "audio", (int) value); return;
             case "text": select(a, "text", (int) value); return;
             case "video": a.selectVideo((int) value); return;
             case "speed": if (!(value > 0) || value > 4) return;   // 0, eksi, NaN: ExoPlayer IllegalArgumentException
                 speedNow = (float) value; p.setPlaybackSpeed((float) value); a.showNotice(L.t("Hız: ", "Speed: ") + fmt(value) + "x"); return;
             case "sleep": if (Double.isNaN(value)) return; a.setSleep((int) value); return;
+            case "sleepsec": if (BuildConfig.DEBUG) a.setSleepMs((long) (value * 1000), 0); return;   // tests: seconds
             case "subsize": a.applySubStyle((float) value, -1); return;
             case "subpos": a.applySubStyle(-1, (float) value); return;
             case "subdelay": a.subDelay(value); return;
+            case "autosync": a.autoSync(); return;
+            case "audiodelay": a.audioDelay(value); return;
+            case "framerate": a.frameRate(value >= 0.5); return;
+            case "sublook": a.setSubLook((int) value); return;
             case "aspect": a.setAspect((int) value, true); return;
             case "stop": a.finish(); return;
         }

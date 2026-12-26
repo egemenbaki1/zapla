@@ -1,0 +1,81 @@
+screen	state	class	bounds	name
+ana	ok	TextView	[40,162][312,230]	Home
+ana	ok	TextView	[40,238][312,306]	Series
+ana	ok	TextView	[40,314][312,382]	Films
+ana	ok	TextView	[40,390][312,458]	Favourites
+ana	ok	TextView	[40,466][312,534]	Watched
+ana	ok	TextView	[40,542][312,610]	Connect
+ana	ok	TextView	[40,956][312,1024]	Exit
+ana	ok	FrameLayout	[384,533][794,719]	Kontrast Dizisi, Season 1, Episode 1, 34 minutes left
+ana	ok	FrameLayout	[820,533][1230,719]	Ses Testi, 1 minute left
+ana	ok	FrameLayout	[1256,533][1666,719]	deneme, 2 hours 8 minutes left
+ana	ok	FrameLayout	[1692,533][1920,719]	Yedek testi season 1, episode 1, 3 minutes left
+ana	ok	FrameLayout	[384,812][794,998]	Liman Gecesi, from your phone, watch later
+diziler	ok	TextView	[40,162][312,230]	Home
+diziler	ok	TextView	[40,238][312,306]	Series
+diziler	ok	TextView	[40,314][312,382]	Films
+diziler	ok	TextView	[40,390][312,458]	Favourites
+diziler	ok	TextView	[40,466][312,534]	Watched
+diziler	ok	TextView	[40,542][312,610]	Connect
+diziler	ok	TextView	[40,956][312,1024]	Exit
+diziler	ok	TextView	[384,347][568,407]	Episodes
+diziler	ok	FrameLayout	[374,528][804,724]	Kontrast Dizisi, 1 seasons, 2 episodes, watching · 1x1
+diziler	ok	FrameLayout	[820,533][1230,719]	Kontrol Dizisi 1. B�l�m, 1 seasons, 1 episodes, watching · 1x2
+diziler	ok	FrameLayout	[1256,533][1666,719]	Jenerik Dizisi 2. B�l�m, 1 seasons, 3 episodes, 2 / 3 episodes watched
+diziler	ok	FrameLayout	[1692,533][1920,719]	Gece Treni, 1 seasons, 6 episodes, 1 / 6 episodes watched
+diziler	ok	FrameLayout	[384,812][794,998]	Kontrol Dizisi, Episode 2, new episode
+diziler	ok	FrameLayout	[820,812][1230,998]	Jenerik Dizisi 2. B�l�m, Season 1, Episode 3, new episode
+diziler	ok	FrameLayout	[1256,812][1666,998]	Gece Treni, Season 1, Episode 2, new episode
+filmler	ok	TextView	[40,162][312,230]	Home
+filmler	ok	TextView	[40,238][312,306]	Series
+filmler	ok	TextView	[40,314][312,382]	Films
+filmler	ok	TextView	[40,390][312,458]	Favourites
+filmler	ok	TextView	[40,466][312,534]	Watched
+filmler	ok	TextView	[40,542][312,610]	Connect
+filmler	ok	TextView	[40,956][312,1024]	Exit
+filmler	ok	TextView	[384,304][561,364]	Resume
+filmler	ok	TextView	[577,304][821,364]	From the start
+filmler	ok	TextView	[837,304][1103,364]	Mark as watched
+filmler	ok	TextView	[1119,304][1354,364]	Fix the match
+filmler	ok	TextView	[1370,304][1512,364]	Remove
+filmler	ok	FrameLayout	[374,528][804,724]	24 B, 0 minutes left
+filmler	ok	FrameLayout	[820,533][1230,719]	24, 0 minutes left
+filmler	ok	FrameLayout	[1256,533][1666,719]	Deneme, 2 hours 9 minutes left
+filmler	ok	FrameLayout	[1692,533][1920,719]	Kirmizi Kapi, 19 minutes left
+filmler	ok	FrameLayout	[384,812][794,998]	Sessiz Liman
+favoriler	ok	TextView	[40,162][312,230]	Home
+favoriler	ok	TextView	[40,238][312,306]	Series
+favoriler	ok	TextView	[40,314][312,382]	Films
+favoriler	ok	TextView	[40,390][312,458]	Favourites
+favoriler	ok	TextView	[40,466][312,534]	Watched
+favoriler	ok	TextView	[40,542][312,610]	Connect
+favoriler	ok	TextView	[40,956][312,1024]	Exit
+izlenenler	ok	TextView	[40,162][312,230]	Home
+izlenenler	ok	TextView	[40,238][312,306]	Series
+izlenenler	ok	TextView	[40,314][312,382]	Films
+izlenenler	ok	TextView	[40,390][312,458]	Favourites
+izlenenler	ok	TextView	[40,466][312,534]	Watched
+izlenenler	ok	TextView	[40,542][312,610]	Connect
+izlenenler	ok	TextView	[40,956][312,1024]	Exit
+izlenenler	ok	TextView	[384,347][609,407]	Watch again
+izlenenler	ok	TextView	[625,347][811,407]	Favourite
+izlenenler	ok	TextView	[827,347][969,407]	Remove
+izlenenler	ok	FrameLayout	[374,528][804,724]	Kontrast Dizisi, Season 1, Episode 1, watched
+izlenenler	ok	FrameLayout	[820,533][1230,719]	WMV 23.976, watched
+izlenenler	ok	FrameLayout	[1256,533][1666,719]	Kredi Testi, Episode 2, watched
+izlenenler	ok	FrameLayout	[1692,533][1920,719]	Kredi Testi, Episode 1, watched
+baglanti	ok	TextView	[40,162][312,230]	Home
+baglanti	ok	TextView	[40,238][312,306]	Series
+baglanti	ok	TextView	[40,314][312,382]	Films
+baglanti	ok	TextView	[40,390][312,458]	Favourites
+baglanti	ok	TextView	[40,466][312,534]	Watched
+baglanti	ok	TextView	[40,542][312,610]	Connect
+baglanti	ok	TextView	[40,956][312,1024]	Exit
+baglanti	ok	TextView	[384,762][663,823]	Privacy and licenses
+baglanti	ok	TextView	[672,763][902,823]	Phone keyboard, off. Select to turn on
+dizi	ok	TextView	[96,405][561,477]	Watch, Season 1, Episode 2
+dizi	ok	TextView	[565,405][778,477]	Favourite
+dizi	ok	TextView	[796,405][1066,477]	Fix the match
+dizi	ok	TextView	[96,676][247,734]	Season 1
+dizi	ok	FrameLayout	[96,770][426,946]	Episode 2, Season 1
+dizi	ok	TextView	[96,984][429,1040]	Mark watched up to here

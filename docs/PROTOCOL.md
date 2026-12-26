@@ -168,3 +168,13 @@ curl -s -X POST -H "X-Zapla-Token: $TOKEN" \
 curl -s -X POST -H "X-Zapla-Token: $TOKEN" -d '{"action":"seekBy","value":30}' http://$TV:8686/control
 curl -s -X POST -H "X-Zapla-Token: $TOKEN" -d '{"key":"home"}' http://$TV:8686/key
 ```
+
+## Library backup
+
+- `GET /backup` → `{"zapla_backup":1,"prefs":{…}}`: the TV's library (history, favourites, catalog matches, new-episode marks, player and track preferences, language). Pairing tokens are never included.
+- `POST /restore` with that object → `{"merged":n}`. Lists (history, favourites) are merged entry by entry; nothing on the TV is removed. Anything without `"zapla_backup":1` gets 400.
+- Both need a paired phone (401 otherwise). The phone keeps one copy per TV and offers it to a TV whose library is empty.
+
+## Watch later
+
+`POST /later` with `{"page": "https://…", "title": "…"}` (paired, `X-Zapla-Token`). The TV stores the page, newest first, at most 40, a page sent twice moves to the top. Home lists it under "Sent from your phone"; when the viewer picks it, the TV finds the video on the page and plays it, and the page leaves the list. Answers `{"ok": true}`, or `{"ok": false, "error": "page"}` for anything but an http(s) address up to 2000 characters.

@@ -113,6 +113,8 @@
     <string name="unreachable_body">TV\'ye ulaşılamadı. %1$s TV, çıkınca bellekte yer tutmamak için kapanır; TV\'de %1$s TV\'yi açıp tekrar deneyin.\n\nAçıksa: TV ile telefonun aynı Wi‑Fi ağında olduğundan emin olun.</string>
     <string name="appclosed_body">TV şu an başka bir uygulamada. TV\'de %1$s TV\'yi açıp tekrar “TV\'de oynat”a dokunun.\n\nİpucu: TV\'deki “Başka uygulama açıkken de yayın açılsın” iznini verirseniz bu adıma gerek kalmaz.</string>
     <string name="cast_ok">TV\'de oynatılıyor</string>
+    <string name="later_ok">TV\'ye kaydedildi: Ana Sayfa\'da “Telefondan gelenler” altında</string>
+    <string name="later_no_page">Önce videolu bir sayfa açın</string>
     <string name="send_failed">Gönderilemedi: %1$s</string>
     <string name="tv_unreachable_short">TV\'ye ulaşılamadı</string>
     <string name="auto_quality">Otomatik (internet hızına göre)</string>
@@ -131,6 +133,18 @@
     <string name="set_sub_size">Altyazı boyutu</string>
     <string name="set_sub_pos">Altyazı konumu</string>
     <string name="set_sub_delay">Altyazı gecikmesi</string>
+    <string name="set_audio_delay">Ses gecikmesi</string>
+    <string name="set_frame_rate">Kare hızını eşle</string>
+    <string name="set_guide">TV\'de sesli rehber</string>
+    <string name="set_clear_voice">Net diyalog</string>
+    <string name="set_mono">Mono ses</string>
+    <string name="mono_title">Mono ses (tüm ses iki kulağa da gelir; tek kulağı duyanlar için)</string>
+    <string name="set_spoken_subs">Altyazıyı seslendir</string>
+    <string name="spoken_subs_title">Altyazıyı seslendir (altyazı satırları TV\'de sesli okunur, film sesi o sırada kısılır; göremeyen ya da hızlı okuyamayanlar için)</string>
+    <string name="clear_voice_title">Net diyalog (konuşmalar öne çıkar, ani yüksek sesler kısılır; az işitenler ve gece için)</string>
+    <string name="guide_title">Sesli rehber (TV, kumandanın odağındaki öğeyi TalkBack olmadan sesli okur)</string>
+    <string name="frame_rate_title">Kare hızını eşle (TV videonun hızına geçer, filmlerde takılma olmaz; video başlarken ekran bir an kararabilir)</string>
+    <string name="audio_delay_title">Ses gecikmesi (ses görüntüden sonra geliyorsa −: Bluetooth kulaklık, işitme cihazı, soundbar; önce geliyorsa +)</string>
     <string name="sec_fmt">%1$s sn</string>
     <string name="set_aspect">Ekran oranı</string>
     <string name="settings_title">Oynatma ayarları</string>
@@ -143,6 +157,10 @@
     <string name="pos_bottom">En altta</string>
     <string name="pos_raised">Biraz yukarıda</string>
     <string name="pos_high">Yukarıda</string>
+    <string name="set_sub_look">Altyazı görünümü</string>
+    <string name="look_outline">Beyaz kenarlıklı</string>
+    <string name="look_box">Koyu kutulu</string>
+    <string name="look_yellow">Sarı kenarlıklı</string>
     <string name="aspect_fit">Sığdır (normal)</string>
     <string name="aspect_zoom">Yakınlaştır (siyah bantları doldur)</string>
     <string name="aspect_stretch">Ekrana yay</string>
@@ -188,4 +206,10 @@
     <string name="lang_system_sub">Cihazınızın dilini kullanır</string>
     <string name="lang_untranslated">Henüz çevrilmedi · İngilizce gösterilir</string>
     <string name="lang_translated">Çevrildi</string>
+    <string name="library_restore_title">Kitaplığın bu TV\'ye gelsin mi?</string>
+    <string name="library_restore_msg">Bu TV\'de henüz izleme geçmişi ya da favori yok. Telefonun önceki TV\'nden bir kopya sakladı (%1$d öğe). Bu TV\'deki hiçbir şey silinmez.</string>
+    <string name="library_restore_ok">Getir</string>
+    <string name="library_restore_no">Şimdi değil</string>
+    <string name="library_restored">Kitaplık getirildi</string>
+    <string name="library_restore_failed">Kitaplık getirilemedi</string>
 </resources>

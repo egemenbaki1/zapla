@@ -97,13 +97,16 @@ final class Index {
         Tmdb.lookupLater(c, p.kind, p.show, p.year);
     }
 
-    static synchronized void progress(Context c, String key, long pos, long dur) {
+    static synchronized void progress(Context c, String key, long pos, long dur) { progress(c, key, pos, dur, -1); }
+
+    static synchronized void progress(Context c, String key, long pos, long dur, long creditsLeftMs) {
         if (key == null) return;
         for (JSONObject o : all(c)) {
             if (!key.equals(o.optString("key"))) continue;
             try {
                 o.put("pos", pos).put("dur", dur);
-                if (dur > 0 && (pos > dur * 0.95 || dur - pos < 180_000)) o.put("watched", true);
+                // the history's rule: a 4 min clip was "watched" after its first minute with "the last 3 min"
+                if (History.finished(pos, dur, creditsLeftMs)) o.put("watched", true);
             } catch (Exception ignored) { }
             write(c);
             return;

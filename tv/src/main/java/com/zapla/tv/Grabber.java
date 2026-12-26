@@ -41,6 +41,21 @@ final class Grabber {
     /** Son bulunan akıştan sonra bu kadar yeni akış gelmezse karar verilir (ses/kalite listeleri ardından gelir). */
     private static final long SETTLE_MS = 3_000;
 
+    /** What the page itself answered: 0 = fine so far, an HTTP status, or -1 = could not connect. */
+    private volatile int pageStatus;
+
+    /**
+     * How long to keep looking for a video after the page answered {@code status}. A page that is gone (404, 410) or
+     * a site that cannot be reached will not grow a video: give up at once, so a saved copy can play instead of a
+     * 75-second spinner. Other errors (403, 429, 503) are often a "checking your browser" page that goes on to load
+     * the real one, so they get a little time.
+     */
+    static long giveUpAfterMs(int status) {
+        if (status == -1 || status == 404 || status == 410) return 2_000;
+        if (status >= 400) return 20_000;
+        return TIMEOUT_MS;
+    }
+
     /** Gömülü oynatıcıyı sessiz başlatır (tüm çerçevelerde, sayfa yüklenmeden eklenir). */
     private static final String AUTOPLAY = "(function(){if(window.__egAuto)return;window.__egAuto=1;var n=0;"
             + "var sel=['.jw-icon-display','.jw-display-icon-container','.vjs-big-play-button','.plyr__control--overlaid',"
@@ -58,7 +73,7 @@ final class Grabber {
     private WebView web;
     private Callback cb;
     private String page, pageSite, lastFrame, ua;
-    private long startedAt, lastFound;
+    private long startedAt, lastFound, failedAt;
     private boolean done;
     private final Set<String> seen = new HashSet<>();
 
@@ -113,6 +128,7 @@ final class Grabber {
         seen.clear();
         startedAt = System.currentTimeMillis();
         lastFound = 0;
+        pageStatus = 0;
 
         web = new WebView(activity);
         web.setFocusable(false);
@@ -150,6 +166,7 @@ final class Grabber {
             @Override
             public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
                 Uri u = r.getUrl();
+                if (r.isForMainFrame()) pageStatus = 0;   // a new page load (e.g. after a "checking your browser" page)
                 if (AdBlock.blocked(u)) return AdBlock.replacement(u);
                 Map<String, String> h = r.getRequestHeaders();
                 String accept = h == null ? null : h.get("Accept");
@@ -167,6 +184,16 @@ final class Grabber {
                 String s = AdBlock.site(r.getUrl().getHost());
                 if (r.isRedirect() && !AdBlock.blocked(r.getUrl())) { pageSite = s; return false; }   // site adres değiştirdi
                 return !s.equals(pageSite);
+            }
+
+            @Override
+            public void onReceivedHttpError(WebView v, WebResourceRequest r, WebResourceResponse res) {
+                if (r.isForMainFrame() && res != null) { pageStatus = res.getStatusCode(); failedAt = System.currentTimeMillis(); }
+            }
+
+            @Override
+            public void onReceivedError(WebView v, WebResourceRequest r, android.webkit.WebResourceError e) {
+                if (r.isForMainFrame()) { pageStatus = -1; failedAt = System.currentTimeMillis(); }
             }
 
             @Override
@@ -221,6 +248,11 @@ final class Grabber {
                 if (v.type.equals("hls") && v.kind.isEmpty()) classified = false;
             }
             if (hasReal && ((classified && now - lastFound > SETTLE_MS) || now - lastFound > 9_000)) { decide(); return; }
+            if (!hasReal && pageStatus != 0 && now - failedAt > giveUpAfterMs(pageStatus)) {
+                finish(null, pageStatus == -1 ? L.t("Site açılmadı", "The site didn't open")
+                        : L.t("Sayfa açılmadı (HTTP " + pageStatus + ")", "The page didn't open (HTTP " + pageStatus + ")"));
+                return;
+            }
             if (now - startedAt > TIMEOUT_MS) {
                 // Yalnızca reklam/kısa klip bulunduysa onu oynatma: vazgeç (geçmişteki bilgilerle denenir)
                 finish(null, sniff.list().isEmpty() ? L.t("Bu sayfada video bulunamadı", "No video found on this page") : L.t("Sayfada yalnızca reklam bulundu", "Only ads found on the page"));
