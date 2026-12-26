@@ -205,6 +205,8 @@ public class ReadyActivity extends Activity {
         buildDialog();
 
         setContentView(root);
+
+        Guide.attach(this);   // spoken guide (off unless turned on)
         restorePlace();
         handleResume(getIntent());
     }
@@ -1065,6 +1067,13 @@ public class ReadyActivity extends Activity {
         Spoken.live(keyboard, () -> Spoken.toggle(L.t("Telefon klavyesi", "Phone keyboard"), TypeService.allowed(this) && TypeService.ready(),
                 TypeService.allowed(this) && TypeService.ready() ? L.t("Ayarlar için seçin", "Select for settings") : L.t("Açmak için seçin", "Select to turn on")));
         options.addView(keyboard);
+        TextView guide = button(L.t("Sesli rehber", "Spoken guide"), v -> {
+            Guide.set(this, !Guide.on(this));
+            v.setContentDescription(Spoken.toggle(L.t("Sesli rehber", "Spoken guide"), Guide.on(this), null));
+        });
+        Spoken.live(guide, () -> Spoken.toggle(L.t("Sesli rehber", "Spoken guide"), Guide.on(this),
+                L.t("Odaktaki öğeyi sesli okur; TalkBack gerekmez", "Says what the focus is on; no TalkBack needed")));
+        options.addView(guide);
         connectPanel.addView(options);
     }
 

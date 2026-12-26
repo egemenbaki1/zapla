@@ -207,6 +207,8 @@ public class SeriesActivity extends Activity {
         root.addView(loading, new FrameLayout.LayoutParams(-1, -1));
 
         setContentView(root);
+
+        Guide.attach(this);   // spoken guide (off unless turned on)
     }
 
     // ------------------------------------------------------------------ yardımcılar

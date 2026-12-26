@@ -60,6 +60,7 @@ public class VlcActivity extends Activity {
             MediaPlayer p = a == null ? null : a.mp;
             o.put("active", p != null && vlcError.isEmpty());
             o.put("frameRate", a != null && FrameRate.on(a));
+            if (a != null) o.put("guide", Guide.on(a));
             if (p != null && vlcError.isEmpty()) {
                 o.put("position", Math.max(0, p.getTime()) / 1000.0);
                 o.put("duration", Math.max(0, p.getLength()) / 1000.0);
@@ -191,6 +192,7 @@ public class VlcActivity extends Activity {
         bottom.addView(track, tl);
         root.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
         setContentView(root);
+        Guide.attach(this);   // spoken guide (off unless turned on)
 
         ArrayList<String> opts = new ArrayList<>();
         opts.add("--network-caching=4000");

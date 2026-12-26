@@ -216,6 +216,7 @@ public class PlayerActivity extends Activity {
         buildNextCard(root);
         buildIntroChip(root);
         setContentView(root);
+        Guide.attach(this);   // spoken guide (off unless turned on)
         view.postDelayed(nextTick, 1000);
         current = this;
         load(getIntent());
@@ -1068,6 +1069,7 @@ public class PlayerActivity extends Activity {
                 o.put("subDelay", a.subDelaySec);
                 o.put("audioDelay", a.audioDelayMs() / 1000.0);
                 o.put("frameRate", a.frameRateOn());
+                o.put("guide", Guide.on(a));
                 o.put("displayHz", Math.round(a.getWindowManager().getDefaultDisplay().getMode().getRefreshRate() * 1000) / 1000.0);
                 o.put("subLook", a.subLookNow());
                 if (firstFrameMs >= 0) o.put("firstFrameMs", firstFrameMs);
@@ -1402,6 +1404,7 @@ public class PlayerActivity extends Activity {
                     action.equals("volup") ? AudioManager.ADJUST_RAISE : AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI);
             return;
         }
+        if (action.equals("guide")) { Guide.set(ctx, value >= 0.5); return; }   // the spoken guide: a setting of the TV, no player needed
         if (action.equals("framerate"))   // a setting of the TV, not of one video: kept whichever player (or none) is open
             ctx.getSharedPreferences("player", Context.MODE_PRIVATE).edit().putBoolean("matchFrameRate", value >= 0.5).apply();
         PlayerActivity a = current;
