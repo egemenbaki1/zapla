@@ -21,6 +21,7 @@ final class PlayerMenu {
     static final double[] SPEEDS = {0.5, 0.75, 1, 1.25, 1.5, 2};
     static final float[] SUB_SIZES = {0.045f, 0.058f, 0.075f, 0.095f};
     static final int[] SLEEP_MIN = {0, 15, 30, 45, 60, 90, 120};
+    static final double[] SUB_DELAYS = {-5, -3, -2, -1, -0.5, 0, 0.5, 1, 2, 3, 5};
     static final double[] DELAYS = {-1, -0.8, -0.6, -0.4, -0.3, -0.2, -0.1, 0, 0.1, 0.2, 0.3, 0.4, 0.6, 0.8, 1};
 
     /** One row: its name, its choices and which is current. */
@@ -88,6 +89,14 @@ final class PlayerMenu {
         int[] audAt = {0};
         List<String> auds = a.trackNames("audio", audAt);
         if (auds.size() > 1) add(new Row("audio", L.t("Ses dili", "Audio"), auds, audAt[0]));
+        if (a.hasTextTrack()) {
+            // looks in the order of PlayerActivity.SUB_BOX, SUB_OUTLINE, SUB_YELLOW; yellow helps low vision most
+            add(new Row("sublook", L.t("Altyazı görünümü", "Subtitle look"),
+                    list(L.t("Koyu kutulu", "Dark box"), L.t("Beyaz kenarlıklı", "White outline"), L.t("Sarı kenarlıklı", "Yellow outline")), a.subLookNow()));
+            List<String> sd = new ArrayList<>();
+            for (double d : SUB_DELAYS) sd.add(d == 0 ? L.t("Yok", "None") : (d > 0 ? "+" : "−") + PlayerActivity.fmt(Math.abs(d)) + L.t(" sn", " s"));
+            add(new Row("subdelay", L.t("Altyazı gecikmesi", "Subtitle delay"), sd, nearest(SUB_DELAYS, a.subDelaySec)));
+        }
         add(new Row("subsize", L.t("Altyazı boyutu", "Subtitle size"),
                 list(L.t("Küçük", "Small"), L.t("Normal", "Normal"), L.t("Büyük", "Large"), L.t("Çok büyük", "Very large")),
                 nearestF(SUB_SIZES, sp.getFloat("subSize", 0.058f))));
@@ -202,6 +211,13 @@ final class PlayerMenu {
         return -1;
     }
 
+    /** A subtitle delay reloads the stream, so it is applied once the user stops pressing, not on every step. */
+    private double pendingSubDelay;
+    private final Runnable applySubDelay = () -> PlayerActivity.control(PlayerMenu.this.a, "subdelay", pendingSubDelay);
+
+    /** A new video: a delay chosen for the old one is not applied to it. */
+    void dropPending() { panel.removeCallbacks(applySubDelay); }
+
     private void change(int i, int dir) {
         if (i < 0) return;
         Row r = rows.get(i);
@@ -211,6 +227,13 @@ final class PlayerMenu {
         switch (r.id) {
             case "text": PlayerActivity.control(a, "text", r.at - 1); break;   // 0 is Off
             case "audio": PlayerActivity.control(a, "audio", r.at); break;
+            case "sublook": PlayerActivity.control(a, "sublook", r.at); break;
+            case "subdelay":
+                pendingSubDelay = SUB_DELAYS[r.at];
+                panel.removeCallbacks(applySubDelay);
+                panel.postDelayed(applySubDelay, 1200);
+                a.notice(r.said());
+                break;
             case "subsize": PlayerActivity.control(a, "subsize", SUB_SIZES[r.at]); a.notice(r.said()); break;   // said with its value
             case "speed": PlayerActivity.control(a, "speed", SPEEDS[r.at]); break;
             case "clearvoice": PlayerActivity.control(a, "clearvoice", r.at); break;

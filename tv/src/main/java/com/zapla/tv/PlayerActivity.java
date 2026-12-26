@@ -270,7 +270,7 @@ public class PlayerActivity extends Activity {
 
     private void load(Intent intent) {
         lastFps = -1;   // a new video: its own frame rate, not the last one's
-        if (menu != null) menu.close();   // its subtitle and audio rows belong to the old video
+        if (menu != null) { menu.close(); menu.dropPending(); }   // its subtitle and audio rows belong to the old video
         String url = intent.getStringExtra("url");
         if (url == null) { finish(); return; }
         // Önceki videonun konumunu, başlık yeni videoya geçmeden ÖNCE kaydet (yoksa eski kayıt yeni adı alır)
@@ -1341,7 +1341,7 @@ public class PlayerActivity extends Activity {
         }
     }
 
-    private int subLookNow() { return getSharedPreferences("player", MODE_PRIVATE).getInt("subLook", SUB_OUTLINE); }
+    int subLookNow() { return getSharedPreferences("player", MODE_PRIVATE).getInt("subLook", SUB_OUTLINE); }
 
     void setSubLook(int look) {
         if (look < SUB_BOX || look > SUB_YELLOW) return;
@@ -1368,7 +1368,7 @@ public class PlayerActivity extends Activity {
         if (size > 0 || pos >= 0) showNotice(size > 0 ? L.t("Altyazı boyutu değişti", "Subtitle size changed") : L.t("Altyazı konumu değişti", "Subtitle position changed"));
     }
 
-    private double subDelaySec = 0;
+    double subDelaySec = 0;
 
     // ------------------------------------------------------------------ kare hızı eşleme
     private boolean frameRateOn() { return FrameRate.on(this); }
@@ -1438,7 +1438,7 @@ public class PlayerActivity extends Activity {
         showNotice(L.t("Altyazı gecikmesi: ", "Subtitle delay: ") + (sec > 0 ? "+" : "") + fmt(sec) + L.t(" sn", " s"));
     }
 
-    private boolean hasTextTrack() {
+    boolean hasTextTrack() {
         if (player == null) return false;
         for (androidx.media3.common.Tracks.Group g : player.getCurrentTracks().getGroups())
             if (g.getType() == C.TRACK_TYPE_TEXT && g.length > 0) return true;
