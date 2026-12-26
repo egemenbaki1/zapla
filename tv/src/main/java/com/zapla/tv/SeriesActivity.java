@@ -36,7 +36,8 @@ public class SeriesActivity extends Activity {
     private int season;
     private Catalog.Episode focusedEp;
 
-    private ImageView backdrop, poster;
+    private ImageView backdrop, backdrop2, poster;
+    private Ambient ambient;   // the backdrop cross-fades in and the room takes the poster's colour, as on Home
     private TextView initial, title, meta, where, match, desc, progressText, btnResume, btnStart, btnFav, btnMark, btnMatch;
     private LinearLayout tabs, episodes;
     private HorizontalScrollView epScroll;
@@ -73,11 +74,17 @@ public class SeriesActivity extends Activity {
         backBox.setClipToOutline(true);
         backBox.setOutlineProvider(ViewOutlineProvider.BOUNDS);
         backdrop = new ImageView(this);
-        backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        backdrop.setAlpha(.5f);
-        if (android.os.Build.VERSION.SDK_INT >= 31)
-            backdrop.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(Ui.px(60), Ui.px(60), android.graphics.Shader.TileMode.CLAMP));
-        backBox.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
+        backdrop2 = new ImageView(this);
+        for (ImageView v : new ImageView[]{backdrop, backdrop2}) {
+            v.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            if (android.os.Build.VERSION.SDK_INT >= 31)
+                v.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(Ui.px(60), Ui.px(60), android.graphics.Shader.TileMode.CLAMP));
+            backBox.addView(v, new FrameLayout.LayoutParams(-1, -1));
+        }
+        // one background each: no offscreen layer while their alpha fades
+        View room = new View(this) { @Override public boolean hasOverlappingRendering() { return false; } };
+        View room2 = new View(this) { @Override public boolean hasOverlappingRendering() { return false; } };
+        ambient = new Ambient(backdrop, backdrop2, .5f, room, room2);
         root.addView(backBox, at(760, 0, 1160, 760));
         View fadeL = new View(this);
         fadeL.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{BG, 0xE60A0B0E, 0x660A0B0E, 0x000A0B0E}));
@@ -85,6 +92,9 @@ public class SeriesActivity extends Activity {
         View fadeB = new View(this);
         fadeB.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x000A0B0E, 0xCC0A0B0E, BG}));
         root.addView(fadeB, at(0, 420, 1920, 360));
+        // ambiyans: over the picture and its fades, under the text, the poster and the episodes (as on Home)
+        root.addView(room, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(room2, new FrameLayout.LayoutParams(-1, -1));
 
         TextView brand = Ui.text(this, Ui.sans700, 22, Ui.INK);
         brand.setText(Ui.BRAND.toUpperCase(new java.util.Locale("tr", "TR")) + L.t("   ·   DİZİ", "   ·   SERIES"));
@@ -304,7 +314,11 @@ public class SeriesActivity extends Activity {
         String artPage = first();
         Bitmap bm = Library.art(this, artPage, 400);
         poster.setImageBitmap(bm);
-        backdrop.setImageBitmap(bm);
+        // the same poster again (fill runs after every change) keeps the picture; a new one (the match was fixed, the
+        // poster arrived) cross-fades in. Without a poster the series' own tile colour lights the room.
+        java.io.File af = bm == null ? null : Library.artFile(this, artPage);
+        Object artKey = af == null ? null : af.getPath() + "@" + af.lastModified();
+        ambient.show(artKey, () -> bm, ReadyActivity.tint(series.name));
         initial.setText(series.name == null || series.name.isEmpty() ? "?" : series.name.substring(0, 1).toUpperCase(new java.util.Locale("tr")));
 
         if (season == 0) season = target != null ? target.season : series.seasons.firstKey();
@@ -538,6 +552,7 @@ public class SeriesActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (grabber != null) grabber.cancel();
+        if (ambient != null) ambient.release();
         super.onDestroy();
     }
 }

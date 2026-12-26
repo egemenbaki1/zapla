@@ -531,7 +531,7 @@ public class ReadyActivity extends Activity {
         b.setShadowLayer(0, 0, 0, 0);
     }
 
-    private static int tint(String s) {
+    static int tint(String s) {   // also the series page's light without a poster
         int h = Math.abs((s == null ? "" : s).hashCode());
         return android.graphics.Color.HSVToColor(new float[]{h % 360, .55f, .42f});
     }
