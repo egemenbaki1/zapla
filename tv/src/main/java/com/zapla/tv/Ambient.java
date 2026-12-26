@@ -1,6 +1,5 @@
 package com.zapla.tv;
 
-import android.animation.ValueAnimator;
 import android.graphics.Bitmap;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Handler;
@@ -26,6 +25,7 @@ final class Ambient {
     static final long DWELL_MS = 110;
     static final long FADE_MS = 420;
     static final long LIGHT_MS = 700;
+    static final long QUICK_MS = 100;
     private static final android.animation.TimeInterpolator EASE = new android.view.animation.AccelerateDecelerateInterpolator();
     /** The light's strongest point, over the page colour. */
     static final float LIGHT_ALPHA = .26f;
@@ -40,26 +40,39 @@ final class Ambient {
 
     private final ImageView[] layers;
     private final float pictureAlpha;
-    private final GradientDrawable light;
+    private final View[] rooms;
+    private final GradientDrawable[] lights;
     private final Handler main = new Handler(Looper.getMainLooper());
     private int front;
     private Object shown;          // what the front layer shows now
     private Runnable pending;
-    private int lightColor;        // the colour now on screen (transparent: none)
-    private ValueAnimator lightAnim;
-    private final int[] lightColors = new int[2];   // reused on every frame of the light's fade
+    private int lightColor;        // the newest light's colour (transparent: none)
 
-    /** @param a,b the two picture layers, stacked in one box; @param room a full-page view behind everything. */
-    Ambient(ImageView a, ImageView b, float pictureAlpha, View room) {
+    /**
+     * @param a,b the two picture layers, stacked in one box; @param roomA,roomB two full-page views, stacked, for the
+     * light. Each light keeps one colour; a change cross-fades the two views' alpha. (The first version re-coloured one
+     * gradient on every frame of a 700 ms fade, rebuilding its shader each frame; an alpha change is a property of the
+     * view's render node and records nothing; with hasOverlappingRendering false the views need no offscreen layer
+     * while they fade. Emulator, five interleaved rounds, walking eight cards: janky frames median 76 with the
+     * per-frame colour, 59 with this, 32 on the screen before Ambiyans. The emulator's median frame is above 16 ms, so
+     * every animated frame counts as janky there; the Mi Box is not measured yet.)
+     */
+    Ambient(ImageView a, ImageView b, float pictureAlpha, View roomA, View roomB) {
         layers = new ImageView[]{a, b};
         this.pictureAlpha = pictureAlpha;
         for (ImageView v : layers) v.setAlpha(0f);
-        light = new GradientDrawable();
-        light.setGradientType(GradientDrawable.RADIAL_GRADIENT);
-        light.setGradientCenter(.80f, .32f);   // behind the picture, below the status line (INK_DIM)
-        light.setGradientRadius(Ui.px(1250));
-        light.setColors(new int[]{0, 0});
-        room.setBackground(light);
+        rooms = new View[]{roomA, roomB};
+        lights = new GradientDrawable[2];
+        for (int i = 0; i < 2; i++) {
+            GradientDrawable g = new GradientDrawable();
+            g.setGradientType(GradientDrawable.RADIAL_GRADIENT);
+            g.setGradientCenter(.80f, .32f);   // behind the picture, below the status line (INK_DIM)
+            g.setGradientRadius(Ui.px(1250));
+            g.setColors(new int[]{0, 0});
+            lights[i] = g;
+            rooms[i].setBackground(g);
+            rooms[i].setAlpha(0f);
+        }
     }
 
     /**
@@ -77,11 +90,11 @@ final class Ambient {
     /** The screen is closing: nothing pending, nothing still fading. */
     void release() {
         if (pending != null) { main.removeCallbacks(pending); pending = null; }
-        if (lightAnim != null) { lightAnim.cancel(); lightAnim = null; }
-        for (ImageView v : layers) v.animate().cancel();
+        for (View v : layers) v.animate().cancel();
+        for (View v : rooms) v.animate().cancel();
     }
 
-    /** No picture and no light (the menu, a card without a poster), at once for the next frame. */
+    /** No picture and no light (the menu, a card without a poster): nothing waits for the dwell, both fade out. */
     void clear() {
         if (pending != null) { main.removeCallbacks(pending); pending = null; }
         apply(null, null, 0);
@@ -107,24 +120,41 @@ final class Ambient {
         fadeLight(tone(sample(picture)));
     }
 
-    private static void fade(View v, float to) {
+    private static void fade(View v, float to) { fade(v, to, FADE_MS); }
+
+    private static void fade(View v, float to, long ms) {
         v.animate().cancel();
-        v.animate().alpha(to).setDuration(FADE_MS).setInterpolator(EASE).start();
+        v.animate().alpha(to).setDuration(ms).setInterpolator(EASE).start();
     }
 
+    /**
+     * The new colour goes to the fainter room view, which fades in while the other fades out. Its gradient is set
+     * once, not on every frame; no light (0) fades both out. Both fades share one duration
+     * and curve and start with the two alphas adding up to 1 at most, so they stay at 1 at most: together the lights
+     * never cover more than one full light ({@link #LIGHT_ALPHA}) and the contrast bound holds mid-fade too.
+     */
     private void fadeLight(int to) {
-        if (lightAnim != null) lightAnim.cancel();
-        int from = lightColor;
-        if (from == to) return;
-        lightAnim = ValueAnimator.ofFloat(0f, 1f);
-        lightAnim.setDuration(LIGHT_MS);
-        lightAnim.addUpdateListener(a -> {
-            lightColor = Ui.lerpColor(from, to, a.getAnimatedFraction());
-            lightColors[0] = lightColor;
-            lightColors[1] = lightColor & 0x00FFFFFF;
-            light.setColors(lightColors);
-        });
-        lightAnim.start();
+        if (to == lightColor) return;
+        lightColor = to;
+        if (to == 0) { for (View v : rooms) fade(v, 0f, LIGHT_MS); return; }
+        // the fainter view takes the new colour: settled, that is the one not lit; mid-fade (focus moved again
+        // within 700 ms) re-colouring the fainter one shows the smaller jump
+        int next = rooms[0].getAlpha() <= rooms[1].getAlpha() ? 0 : 1;
+        View in = rooms[next];
+        if (in.getAlpha() > .05f) {
+            // still lit from the last change (focus moved again within the fade): re-colouring it now would jump,
+            // so it fades out first (the other keeps its course; the sum only falls), then takes the colour
+            in.animate().cancel();
+            in.animate().alpha(0f).setDuration(QUICK_MS).setInterpolator(EASE).withEndAction(() -> cross(next, to)).start();
+            return;
+        }
+        cross(next, to);
+    }
+
+    private void cross(int next, int to) {
+        lights[next].setColors(new int[]{to, to & 0x00FFFFFF});
+        fade(rooms[next], 1f, LIGHT_MS);
+        fade(rooms[1 - next], 0f, LIGHT_MS);
     }
 
     /** A 12x12 sample of the picture, as ARGB. */

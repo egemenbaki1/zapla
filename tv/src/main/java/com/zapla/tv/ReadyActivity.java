@@ -205,7 +205,9 @@ public class ReadyActivity extends Activity {
         FrameLayout backBox = new FrameLayout(this);
         backBox.setClipToOutline(true);
         backBox.setOutlineProvider(ViewOutlineProvider.BOUNDS);
-        View room = new View(this);
+        // one background each: no offscreen layer needed while their alpha fades (a plain View would get one, full screen)
+        View room = new View(this) { @Override public boolean hasOverlappingRendering() { return false; } };
+        View room2 = new View(this) { @Override public boolean hasOverlappingRendering() { return false; } };
         backdrop = new ImageView(this);
         backdrop2 = new ImageView(this);
         for (ImageView v : new ImageView[]{backdrop, backdrop2}) {
@@ -214,7 +216,7 @@ public class ReadyActivity extends Activity {
                 v.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(Ui.px(70), Ui.px(70), android.graphics.Shader.TileMode.CLAMP));
             backBox.addView(v, new FrameLayout.LayoutParams(-1, -1));
         }
-        ambient = new Ambient(backdrop, backdrop2, .45f, room);
+        ambient = new Ambient(backdrop, backdrop2, .45f, room, room2);
         root.addView(backBox, at(1000, 0, 920, 520));
         View fadeL = new View(this);
         fadeL.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{BG, 0xCC0A0B0E, 0x000A0B0E}));
@@ -225,6 +227,7 @@ public class ReadyActivity extends Activity {
         // ambiyans: the room's light in the poster's colour. Over the picture and its fades (under them, the fades'
         // page-coloured edges drew a dark box in the lit room), under the text, the menu and the cards.
         root.addView(room, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(room2, new FrameLayout.LayoutParams(-1, -1));
         // the status line (dim text) sits over the picture's top edge: a bright poster left it at 3.8:1 even before the
         // light; this shade keeps it readable over any picture and light (Ambient.TOP_SHADE)
         View topShade = new View(this);
