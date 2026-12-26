@@ -69,8 +69,11 @@ public class SubShiftTest {
         assertEquals(Long.valueOf(0), o.text2.times.get(0));
     }
 
-    @Test public void noDelayLeavesTheExtractorsAlone() {
+    @Test public void noDelayLeavesTheTimesAlone() {   // still wrapped: the lines are noted for auto sync
         TwoTracks t = new TwoTracks();
-        assertSame(t, new SubShift(() -> new Extractor[]{t}, 0).createExtractors()[0]);
+        assertSame(t, new SubShift(() -> new Extractor[]{t}, 0).createExtractors()[0].getUnderlyingImplementation());
+        Out o = run(0);
+        assertEquals(Long.valueOf(10_000_000), o.video.times.get(0));
+        assertEquals(Long.valueOf(10_000_000), o.text.times.get(0));
     }
 }

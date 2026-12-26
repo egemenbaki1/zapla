@@ -446,6 +446,7 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
         final String finalMime = mime;
 
         if (player != null) player.release();
+        EmbeddedCues.video(url);   // after the old player is gone: its loader must not write into the new film's lines
         AudioDelay.offsetUs = audioDelayMs() * 1000L;
         MonoMix.load(this);   // mono sound, when it is on
         player = new ExoPlayer.Builder(this, AudioDelay.factory(this))
@@ -1550,21 +1551,36 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
         String id = null;
         for (androidx.media3.common.Tracks.Group g : player.getCurrentTracks().getGroups())
             if (g.getType() == C.TRACK_TYPE_TEXT) for (int i = 0; i < g.length; i++) if (g.isTrackSelected(i)) id = g.getTrackFormat(i).id;
-        java.util.regex.Matcher m = id == null ? null : java.util.regex.Pattern.compile("ext(\\d+)").matcher(id);
-        if (m == null || !m.find()) {
-            showNotice(id == null ? L.t("Önce bir altyazı seçin", "Choose a subtitle first")
-                    : L.t("Otomatik eşitleme yalnız dosyadan gelen altyazıda", "Auto sync works on subtitle files only"));
-            return;
-        }
+        if (id == null) { showNotice(L.t("Önce bir altyazı seçin", "Choose a subtitle first")); return; }
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("ext(\\d+)").matcher(id);
+        final boolean file = m.find();
         final String url = currentUrl;
         String low = url == null ? "" : url.toLowerCase(java.util.Locale.ROOT);
         if (player.isCurrentMediaItemLive() || low.contains(".m3u8") || low.contains(".mpd")) {
             showNotice(L.t("Otomatik eşitleme yayın akışlarında çalışmıyor; gecikmeyi elle ayarlayın", "Auto sync does not work on streams; set the delay by hand"));
             return;
         }
-        String text = Subs.original(this, Integer.parseInt(m.group(1)));
-        final java.util.List<long[]> cues = AutoSync.cues(text);
-        if (cues.size() < AutoSync.MIN_CUES) { showNotice(L.t("Bu altyazıda yeterli satır yok", "Too few lines in this subtitle")); return; }
+        final long pos = player.getCurrentPosition();
+        final java.util.List<long[]> cues;
+        long winFrom = Math.max(0, pos - 120_000), winLen = 240_000;   // 4 minutes around the viewer
+        if (file) {
+            cues = AutoSync.cues(Subs.original(this, Integer.parseInt(m.group(1))));
+            if (cues.size() < AutoSync.MIN_CUES) { showNotice(L.t("Bu altyazıda yeterli satır yok", "Too few lines in this subtitle")); return; }
+        } else {
+            // a track inside the video: the lines the player has read around the viewer (from the last seek to a little ahead)
+            cues = EmbeddedCues.between(id, pos - 120_000, pos + 120_000);
+            android.util.Log.i("ZaplaSync", "embedded track " + id + ": " + cues.size() + " lines near " + pos / 1000 + " s, read " + java.util.Arrays.toString(EmbeddedCues.span(id)));
+            if (cues.size() < AutoSync.MIN_CUES) {
+                // nothing ever noted (a stream that does not go through our reader, a picture subtitle): waiting will not help
+                showNotice(EmbeddedCues.span(id) == null && pos > 30_000
+                        ? L.t("Bu altyazı izinde otomatik eşitleme yapılamıyor; gecikmeyi elle ayarlayın", "Auto sync is not available for this subtitle track; set the delay by hand")
+                        : L.t("Altyazının yeterince satırı henüz okunmadı; biraz izleyip yeniden deneyin", "Not enough subtitle lines read yet; watch a little and try again"));
+                return;
+            }
+            // the sound from half a minute before the first line to half a minute after the last (the widest shift tried)
+            winFrom = Math.max(0, cues.get(0)[0] - 30_000);
+            winLen = Math.min(240_000, cues.get(cues.size() - 1)[1] + 30_000 - winFrom);
+        }
         // the sound track that is playing, so the same one is read
         String mime = null, lang = null;
         for (androidx.media3.common.Tracks.Group g : player.getCurrentTracks().getGroups())
@@ -1572,7 +1588,7 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
         final String wantMime = mime, wantLang = lang;
         final Map<String, String> h = new HashMap<>(lastProps == null ? new HashMap<>() : lastProps);
         if (lastUa != null) h.put("User-Agent", lastUa);
-        final long from = Math.max(0, player.getCurrentPosition() - 120_000);   // 4 minutes around the viewer: the video is read too
+        final long from = winFrom, len = winLen;
         final PlayerActivity self = this;
         final int token = ++syncToken;
         syncing = true;
@@ -1582,7 +1598,7 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
         new Thread(() -> {
             AutoSync.Result r = null;
             try {
-                float[] e = AutoSync.loudness(url, h, from, 240_000, 45_000, wantMime, wantLang, part -> AutoSync.earlyEnough(AutoSync.best(part, cues)));
+                float[] e = AutoSync.loudness(url, h, from, len, 45_000, wantMime, wantLang, part -> AutoSync.earlyEnough(AutoSync.best(part, cues)));
                 r = e == null ? null : AutoSync.best(e, cues);
                 android.util.Log.i("ZaplaSync", "from " + from + " ms: " + r);
             } catch (RuntimeException ex) {
