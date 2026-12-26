@@ -30,7 +30,7 @@ import java.util.Map;
  * desteklenmeyen ses biçimleri vb.) burada oynar. Görünüm ve kumanda davranışı ana oynatıcıyla aynıdır:
  * kontroller 3 sn sonra kaybolur, OK duraklat/devam, sol/sağ 10 sn, Geri tek basışta çıkar.
  */
-public class VlcActivity extends Activity {
+public class VlcActivity extends Activity implements PlayerMenu.Host {
     private static final int HIDE_MS = 3000;
 
     private LibVLC vlc;
@@ -69,6 +69,9 @@ public class VlcActivity extends Activity {
                 o.put("title", a.titleText);
                 o.put("quality", "VLC");
                 o.put("speed", p.getRate());
+                o.put("subDelay", p.getSpuDelay() / 1_000_000.0);
+                o.put("audioDelay", a.audioDelayMs() / 1000.0);
+                o.put("sleepMin", a.sleepMinutesLeft());
             }
             o.put("error", a != null ? vlcError : "");
             if (a != null && !vlcError.isEmpty()) o.put("why", whyTitle).put("whyAdvice", whyAdvice);
@@ -93,6 +96,9 @@ public class VlcActivity extends Activity {
                 a.fpsTries = 0;
                 a.matchFrameRate();
                 break;
+            case "speed": case "text": case "audio": case "subdelay": case "audiodelay": case "sleep":
+                a.apply(action, value);   // the phone's player settings, as on the ExoPlayer screen
+                return;
             default: return;
         }
         a.showControls();
@@ -140,6 +146,15 @@ public class VlcActivity extends Activity {
         message.setMaxWidth(Ui.px(1400));
         message.setVisibility(View.GONE);
         root.addView(message, new FrameLayout.LayoutParams(-2, -2, Gravity.CENTER));
+
+        notice = Ui.text(this, Ui.sans600, 22, Ui.INK);   // as PlayerActivity's: short messages, top right, read aloud
+        notice.setBackground(Ui.rounded(18, 0xF01A1D22, 0));
+        notice.setPadding(Ui.px(28), Ui.px(18), Ui.px(28), Ui.px(18));
+        notice.setVisibility(View.GONE);
+        notice.setAccessibilityLiveRegion(View.ACCESSIBILITY_LIVE_REGION_POLITE);
+        FrameLayout.LayoutParams nlp = new FrameLayout.LayoutParams(-2, -2, Gravity.TOP | Gravity.END);
+        nlp.setMargins(0, Ui.px(56), Ui.px(80), 0);
+        root.addView(notice, nlp);
 
         // üst şerit
         top = new LinearLayout(this);
@@ -191,6 +206,7 @@ public class VlcActivity extends Activity {
         tl.topMargin = Ui.px(18);
         bottom.addView(track, tl);
         root.addView(bottom, new FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        menu = new PlayerMenu(this, root);   // added last: drawn over the controls
         setContentView(root);
         Guide.attach(this);   // spoken guide (off unless turned on)
 
@@ -222,6 +238,114 @@ public class VlcActivity extends Activity {
     }
 
     private View view() { return getWindow().getDecorView(); }
+
+    // ------------------------------------------------------------------ player settings (menu and phone)
+    private PlayerMenu menu;
+    private TextView notice;
+    private boolean delayApplied, sleepWarned;
+    private long sleepAt;
+
+    private final Runnable hideNotice = () -> notice.setVisibility(View.GONE);
+
+    @Override public void notice(String s) {
+        notice.setText(s);
+        if (Guide.on(this)) Guide.say(this, s, true);
+        notice.setVisibility(View.VISIBLE);
+        notice.removeCallbacks(hideNotice);
+        notice.postDelayed(hideNotice, 10000);
+    }
+
+    @Override public Activity activity() { return this; }
+
+    @Override public boolean can(String row) {
+        switch (row) {
+            case "text": case "audio": case "subdelay": case "speed": case "audiodelay": case "sleep": return true;
+            default: return false;   // clear dialogue, subtitle look and size, picture shape: ExoPlayer only
+        }
+    }
+
+    /** The tracks VLC lists, without its "Disable" entry (id −1). */
+    private MediaPlayer.TrackDescription[] tracks(String which) {
+        MediaPlayer.TrackDescription[] all = mp == null ? null : which.equals("audio") ? mp.getAudioTracks() : mp.getSpuTracks();
+        if (all == null) return new MediaPlayer.TrackDescription[0];
+        ArrayList<MediaPlayer.TrackDescription> out = new ArrayList<>();
+        for (MediaPlayer.TrackDescription t : all) if (t.id != -1) out.add(t);
+        return out.toArray(new MediaPlayer.TrackDescription[0]);
+    }
+
+    @Override public java.util.List<String> trackNames(String which, int[] at) {
+        at[0] = -1;
+        java.util.List<String> names = new ArrayList<>();
+        if (mp == null) return names;
+        int cur = which.equals("audio") ? mp.getAudioTrack() : mp.getSpuTrack();
+        MediaPlayer.TrackDescription[] t = tracks(which);
+        for (int i = 0; i < t.length; i++) {
+            if (t[i].id == cur) at[0] = i;
+            String n = t[i].name == null ? "" : t[i].name.trim();
+            names.add(n.isEmpty() ? (which.equals("audio") ? L.t("Ses ", "Audio ") : L.t("Altyazı ", "Subtitles ")) + (i + 1) : n);
+        }
+        return names;
+    }
+
+    @Override public float speed() { return mp == null ? 1f : mp.getRate(); }
+    @Override public boolean hasTextTrack() { return tracks("text").length > 0; }
+    @Override public int subLookNow() { return PlayerActivity.SUB_OUTLINE; }
+    @Override public double subDelaySec() { return mp == null ? 0 : mp.getSpuDelay() / 1_000_000.0; }
+    @Override public long audioDelayMs() { return getSharedPreferences("player", MODE_PRIVATE).getLong("audioDelayMs", 0); }
+    @Override public int sleepMinutesLeft() { return sleepAt > 0 ? (int) Math.max(1, (sleepAt - System.currentTimeMillis() + 59_999) / 60000) : 0; }
+
+    @Override public void apply(String action, double v) {
+        if (mp == null || Double.isNaN(v)) return;
+        switch (action) {
+            case "speed":
+                if (!(v > 0) || v > 4) return;
+                mp.setRate((float) v);
+                notice(L.t("Hız: ", "Speed: ") + PlayerActivity.fmt(v) + "x");
+                break;
+            case "text": case "audio": {
+                MediaPlayer.TrackDescription[] t = tracks(action);
+                int i = (int) v;
+                if (action.equals("text") && i < 0) { mp.setSpuTrack(-1); notice(L.t("Altyazı kapalı", "Subtitles off")); break; }
+                if (i < 0 || i >= t.length) return;
+                if (action.equals("text")) mp.setSpuTrack(t[i].id); else mp.setAudioTrack(t[i].id);
+                java.util.List<String> names = trackNames(action, new int[1]);
+                notice((action.equals("text") ? L.t("Altyazı: ", "Subtitles: ") : L.t("Ses: ", "Audio: ")) + names.get(i));
+                break;
+            }
+            case "subdelay":
+                mp.setSpuDelay(Math.round(v * 1_000_000));   // VLC shifts subtitles live, no reload
+                notice(L.t("Altyazı gecikmesi: ", "Subtitle delay: ") + (v > 0 ? "+" : "") + PlayerActivity.fmt(v) + L.t(" sn", " s"));
+                break;
+            case "audiodelay": {
+                long ms = Math.max(-3000, Math.min(3000, Math.round(v * 1000)));   // the same ±3 s as AudioDelay.MAX_MS
+                getSharedPreferences("player", MODE_PRIVATE).edit().putLong("audioDelayMs", ms).apply();   // shared with the ExoPlayer screen
+                mp.setAudioDelay(ms * 1000L);
+                notice(ms == 0 ? L.t("Ses gecikmesi: yok", "Audio delay: off")
+                        : L.t("Ses gecikmesi: ", "Audio delay: ") + (ms > 0 ? "+" : "−") + PlayerActivity.fmt(Math.abs(ms) / 1000.0) + L.t(" sn", " s"));
+                break;
+            }
+            case "sleep": setSleep((int) v); break;
+        }
+    }
+
+    private final Runnable sleepTask = () -> { sleepWarned = false; sleepAt = 0; notice(L.t("Uyku zamanlayıcı: kapatılıyor", "Sleep timer: closing")); view().postDelayed(this::finish, 2500); };
+    /** A minute before the end: said and shown; the next key gives more time. */
+    private final Runnable sleepWarn = () -> {
+        sleepWarned = true;
+        notice(L.t("Uyku zamanlayıcı: 1 dakika sonra kapanacak. Süre eklemek için bir tuşa basın", "Sleep timer: closing in 1 minute. Press any key for more time"));
+    };
+
+    private void setSleep(int minutes) {
+        view().removeCallbacks(sleepTask);
+        view().removeCallbacks(sleepWarn);
+        sleepWarned = false;
+        if (minutes <= 0) { sleepAt = 0; notice(L.t("Uyku zamanlayıcı kapalı", "Sleep timer off")); return; }
+        long ms = minutes * 60_000L;
+        sleepAt = System.currentTimeMillis() + ms;
+        view().postDelayed(sleepTask, ms);
+        view().postDelayed(sleepWarn, Math.max(0, ms - 60_000L));
+        notice(L.t("Uyku zamanlayıcı: " + minutes + " dk sonra kapanacak", "Sleep timer: closes in " + minutes + " min"));
+    }
 
     /** Ayrı ses ve altyazı dosyaları (sitenin ayrı verdiği). */
     private void addSlaves(Media m, Intent in) {
@@ -285,6 +409,7 @@ public class VlcActivity extends Activity {
                 matchFrameRate();
                 break;
             case MediaPlayer.Event.Playing:
+                if (!delayApplied && mp != null) { delayApplied = true; long ms = audioDelayMs(); if (ms != 0) mp.setAudioDelay(ms * 1000L); }   // the device's lip-sync setting
                 getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 spinner.setVisibility(View.GONE);
                 message.setVisibility(View.GONE);
@@ -359,6 +484,7 @@ public class VlcActivity extends Activity {
     };
 
     private void showControls() {
+        if (menu != null && menu.shown()) return;
         top.animate().alpha(1f).setDuration(200).start();
         bottom.animate().alpha(1f).setDuration(200).start();
         view().removeCallbacks(hide);
@@ -368,6 +494,18 @@ public class VlcActivity extends Activity {
     @Override
     public boolean dispatchKeyEvent(KeyEvent e) {
         int k = e.getKeyCode();
+        if (sleepWarned && k != KeyEvent.KEYCODE_VOLUME_UP && k != KeyEvent.KEYCODE_VOLUME_DOWN && k != KeyEvent.KEYCODE_VOLUME_MUTE) {
+            if (e.getAction() == KeyEvent.ACTION_UP) setSleep(PlayerActivity.SLEEP_MORE_MIN);   // the key only gives more time
+            return true;
+        }
+        if (k == KeyEvent.KEYCODE_VOLUME_UP || k == KeyEvent.KEYCODE_VOLUME_DOWN || k == KeyEvent.KEYCODE_VOLUME_MUTE) return super.dispatchKeyEvent(e);
+        if (menu != null && menu.shown() && menu.key(e)) return true;   // the settings menu has the remote while open
+        if (menu != null && (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE) && menu.justClosed()) return true;
+        // Menu (or settings / captions key), or Up: the player's settings menu, as on the ExoPlayer screen
+        if (menu != null && mp != null && (k == KeyEvent.KEYCODE_MENU || k == KeyEvent.KEYCODE_SETTINGS || k == KeyEvent.KEYCODE_CAPTIONS || k == KeyEvent.KEYCODE_DPAD_UP)) {
+            if (e.getAction() == KeyEvent.ACTION_UP) menu.open();
+            return true;
+        }
         if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE) {
             if (e.getAction() == KeyEvent.ACTION_UP && !e.isCanceled()) finish();
             return true;
@@ -401,6 +539,9 @@ public class VlcActivity extends Activity {
     @Override
     protected void onStop() {
         super.onStop();
+        if (menu != null) menu.dropPending();
+        view().removeCallbacks(sleepTask);
+        view().removeCallbacks(sleepWarn);
         CastService.visibleScreens = Math.max(0, CastService.visibleScreens - 1);
         saveHistory();
         askedMode = FrameRate.drop(this, askedMode);   // the TV goes back to its own mode

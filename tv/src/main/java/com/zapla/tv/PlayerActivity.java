@@ -36,7 +36,7 @@ import java.util.Map;
 
 /** Telefondan gönderilen video akışını tam ekran oynatır. */
 @OptIn(markerClass = UnstableApi.class)
-public class PlayerActivity extends Activity {
+public class PlayerActivity extends Activity implements PlayerMenu.Host {
     private static PlayerActivity current;
     private static volatile String lastError = "";
 
@@ -86,7 +86,7 @@ public class PlayerActivity extends Activity {
     private PlayerMenu menu;
 
     /** Names of the supported audio or subtitle tracks, in the order "audio"/"text" control uses; {@code at[0]}: the one playing (−1 none). */
-    java.util.List<String> trackNames(String which, int[] at) {
+    @Override public java.util.List<String> trackNames(String which, int[] at) {
         java.util.List<String> out = new java.util.ArrayList<>();
         at[0] = -1;
         if (player == null) return out;
@@ -104,11 +104,18 @@ public class PlayerActivity extends Activity {
         return out;
     }
 
-    float speed() { return player == null ? 1f : player.getPlaybackParameters().speed; }
+    @Override public float speed() { return player == null ? 1f : player.getPlaybackParameters().speed; }
 
-    int sleepMinutesLeft() { return sleepAt > 0 ? (int) Math.max(1, (sleepAt - System.currentTimeMillis() + 59_999) / 60000) : 0; }
+    @Override public int sleepMinutesLeft() { return sleepAt > 0 ? (int) Math.max(1, (sleepAt - System.currentTimeMillis() + 59_999) / 60000) : 0; }
 
-    void notice(String s) { showNotice(s); }
+    @Override public void notice(String s) { showNotice(s); }
+    @Override public android.app.Activity activity() { return this; }
+    @Override public double subDelaySec() { return subDelaySec; }
+    @Override public boolean can(String row) { return true; }
+    @Override public void apply(String action, double value) {
+        if (action.equals("subdelay")) subDelay(value);   // this player, even if another became current meanwhile
+        else control(this, action, value);
+    }
 
     private void showNotice(String s) {
         notice.setText(s);
@@ -1344,7 +1351,7 @@ public class PlayerActivity extends Activity {
         }
     }
 
-    int subLookNow() { return getSharedPreferences("player", MODE_PRIVATE).getInt("subLook", SUB_OUTLINE); }
+    @Override public int subLookNow() { return getSharedPreferences("player", MODE_PRIVATE).getInt("subLook", SUB_OUTLINE); }
 
     void setSubLook(int look) {
         if (look < SUB_BOX || look > SUB_YELLOW) return;
@@ -1412,7 +1419,7 @@ public class PlayerActivity extends Activity {
     }
 
     /** Audio delay in ms, kept per device (it belongs to the speakers or headphones, not to a video). */
-    private long audioDelayMs() { return getSharedPreferences("player", MODE_PRIVATE).getLong("audioDelayMs", 0); }
+    @Override public long audioDelayMs() { return getSharedPreferences("player", MODE_PRIVATE).getLong("audioDelayMs", 0); }
 
     /** Sound later (+) or earlier (−) against the picture; takes effect at once, no reload. */
     void audioDelay(double sec) {
@@ -1448,7 +1455,7 @@ public class PlayerActivity extends Activity {
         showNotice(L.t("Altyazı gecikmesi: ", "Subtitle delay: ") + (sec > 0 ? "+" : "") + fmt(sec) + L.t(" sn", " s"));
     }
 
-    boolean hasTextTrack() {
+    @Override public boolean hasTextTrack() {
         if (player == null) return false;
         for (androidx.media3.common.Tracks.Group g : player.getCurrentTracks().getGroups())
             if (g.getType() == C.TRACK_TYPE_TEXT && g.length > 0) return true;

@@ -34,7 +34,26 @@ final class PlayerMenu {
         String said() { return name + ": " + choices.get(at); }
     }
 
-    private final PlayerActivity a;
+    /** What the menu needs from a player: ExoPlayer's (PlayerActivity) or VLC's (VlcActivity). */
+    interface Host {
+        android.app.Activity activity();
+        /** Names of the audio or subtitle tracks; {@code at[0]}: the one playing (−1 none). */
+        List<String> trackNames(String which, int[] at);
+        float speed();
+        int sleepMinutesLeft();
+        void notice(String s);
+        boolean hasTextTrack();
+        int subLookNow();
+        double subDelaySec();
+        long audioDelayMs();
+        /** Whether this player has the row (VLC has no clear dialogue, subtitle look or size, picture shape). */
+        boolean can(String row);
+        /** One change, as the phone's /control would send it ("text" −1: off). */
+        void apply(String action, double value);
+    }
+
+    private final Host a;
+    private final android.app.Activity c;
     private final LinearLayout panel;
     private final List<Row> rows = new ArrayList<>();
     /** Android 13+: the system's Back runs even when the key was used, and would close the player; while the menu is open
@@ -44,9 +63,10 @@ final class PlayerMenu {
     /** Values of the sleep row as built for this opening (−1: the timer already running, left as it is). */
     private int[] sleepValues = SLEEP_MIN;
 
-    PlayerMenu(PlayerActivity a, FrameLayout root) {
+    PlayerMenu(Host a, FrameLayout root) {
         this.a = a;
-        panel = new LinearLayout(a);
+        this.c = a.activity();
+        panel = new LinearLayout(c);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setBackground(Ui.rounded(22, 0xF2121519, 0x33FFFFFF));
         panel.setPadding(Ui.px(16), Ui.px(22), Ui.px(16), Ui.px(18));
@@ -71,12 +91,12 @@ final class PlayerMenu {
     void open() {
         rows.clear();
         panel.removeAllViews();
-        SharedPreferences sp = a.getSharedPreferences("player", android.content.Context.MODE_PRIVATE);
-        TextView title = Ui.text(a, Ui.sans700, 26, Ui.INK);
+        SharedPreferences sp = c.getSharedPreferences("player", android.content.Context.MODE_PRIVATE);
+        TextView title = Ui.text(c, Ui.sans700, 26, Ui.INK);
         title.setText(L.t("Oynatıcı ayarları", "Player settings"));
         title.setPadding(Ui.px(20), 0, Ui.px(20), Ui.px(6));
         panel.addView(title);
-        TextView hint = Ui.text(a, Ui.sans500, 17, Ui.INK_DIM);
+        TextView hint = Ui.text(c, Ui.sans500, 17, Ui.INK_DIM);
         hint.setText(L.t("Yukarı/Aşağı: seç · Sol/Sağ: değiştir · Geri: kapat", "Up/Down: choose · Left/Right: change · Back: close"));
         hint.setPadding(Ui.px(20), 0, Ui.px(20), Ui.px(14));
         panel.addView(hint);
@@ -95,7 +115,7 @@ final class PlayerMenu {
                     list(L.t("Koyu kutulu", "Dark box"), L.t("Beyaz kenarlıklı", "White outline"), L.t("Sarı kenarlıklı", "Yellow outline")), a.subLookNow()));
             List<String> sd = new ArrayList<>();
             for (double d : SUB_DELAYS) sd.add(d == 0 ? L.t("Yok", "None") : (d > 0 ? "+" : "−") + PlayerActivity.fmt(Math.abs(d)) + L.t(" sn", " s"));
-            add(new Row("subdelay", L.t("Altyazı gecikmesi", "Subtitle delay"), sd, nearest(SUB_DELAYS, a.subDelaySec)));
+            add(new Row("subdelay", L.t("Altyazı gecikmesi", "Subtitle delay"), sd, nearest(SUB_DELAYS, a.subDelaySec())));
         }
         add(new Row("subsize", L.t("Altyazı boyutu", "Subtitle size"),
                 list(L.t("Küçük", "Small"), L.t("Normal", "Normal"), L.t("Büyük", "Large"), L.t("Çok büyük", "Very large")),
@@ -103,10 +123,10 @@ final class PlayerMenu {
         List<String> sp2 = new ArrayList<>();
         for (double s : SPEEDS) sp2.add(PlayerActivity.fmt(s) + "x");
         add(new Row("speed", L.t("Hız", "Speed"), sp2, nearest(SPEEDS, a.speed())));
-        add(new Row("clearvoice", L.t("Net diyalog", "Clear dialogue"), list(L.t("Kapalı", "Off"), L.t("Açık", "On")), ClearVoice.on(a) ? 1 : 0));
+        add(new Row("clearvoice", L.t("Net diyalog", "Clear dialogue"), list(L.t("Kapalı", "Off"), L.t("Açık", "On")), ClearVoice.on(c) ? 1 : 0));
         List<String> dl = new ArrayList<>();
         for (double d : DELAYS) dl.add(d == 0 ? L.t("Yok", "None") : (d > 0 ? "+" : "−") + PlayerActivity.fmt(Math.abs(d)) + L.t(" sn", " s"));
-        add(new Row("audiodelay", L.t("Ses gecikmesi", "Audio delay"), dl, nearest(DELAYS, sp.getLong("audioDelayMs", 0) / 1000.0)));
+        add(new Row("audiodelay", L.t("Ses gecikmesi", "Audio delay"), dl, nearest(DELAYS, a.audioDelayMs() / 1000.0)));
         int left = a.sleepMinutesLeft();
         sleepValues = sleepChoices(left);
         List<String> sl = new ArrayList<>();
@@ -119,12 +139,12 @@ final class PlayerMenu {
             // the key and this callback can both come for one Back press, in either order: the first closes, the other
             // finds the menu closed and does nothing. Without android:enableOnBackInvokedCallback (API 33–35) only the key comes
             android.window.OnBackInvokedCallback cb = () -> { if (shown()) close(); };
-            a.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY, cb);
+            c.getOnBackInvokedDispatcher().registerOnBackInvokedCallback(android.window.OnBackInvokedDispatcher.PRIORITY_OVERLAY, cb);
             backCallback = cb;
         }
         rows.get(0).view.requestFocus();
         android.util.Log.i("ZaplaMenu", "open: " + rows.size() + " rows");
-        if (Guide.on(a)) Guide.say(a, L.t("Oynatıcı ayarları. ", "Player settings. ") + rows.get(0).said(), true);
+        if (Guide.on(c)) Guide.say(c, L.t("Oynatıcı ayarları. ", "Player settings. ") + rows.get(0).said(), true);
     }
 
     /** True for a moment after the menu closed: the rest of the same Back press is not the player's. */
@@ -137,7 +157,7 @@ final class PlayerMenu {
         panel.postDelayed(() -> {
             // not if the menu was opened (and maybe closed) again meanwhile: that closing has its own delay
             if (shown() || android.os.SystemClock.uptimeMillis() - closedAt < 650 || android.os.Build.VERSION.SDK_INT < 33 || backCallback == null) return;
-            a.getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) backCallback);
+            c.getOnBackInvokedDispatcher().unregisterOnBackInvokedCallback((android.window.OnBackInvokedCallback) backCallback);
             backCallback = null;
         }, 700);
         panel.setVisibility(View.GONE);
@@ -165,7 +185,8 @@ final class PlayerMenu {
     }
 
     private void add(Row r) {
-        TextView t = Ui.text(a, Ui.sans600, 22, Ui.INK);
+        if (!a.can(r.id)) return;
+        TextView t = Ui.text(c, Ui.sans600, 22, Ui.INK);
         t.setFocusable(true);
         t.setPadding(Ui.px(20), Ui.px(14), Ui.px(20), Ui.px(14));
         t.setBackground(null);
@@ -214,7 +235,7 @@ final class PlayerMenu {
 
     /** A subtitle delay reloads the stream, so it is applied once the user stops pressing, not on every step. */
     private double pendingSubDelay;
-    private final Runnable applySubDelay = () -> { if (!PlayerMenu.this.a.isFinishing()) PlayerMenu.this.a.subDelay(pendingSubDelay); };   // this menu's own player
+    private final Runnable applySubDelay = () -> { if (!PlayerMenu.this.c.isFinishing()) PlayerMenu.this.a.apply("subdelay", pendingSubDelay); };   // this menu's own player
 
     /** A new video: a delay chosen for the old one is not applied to it. */
     void dropPending() { panel.removeCallbacks(applySubDelay); }
@@ -226,24 +247,24 @@ final class PlayerMenu {
         show(r);
         android.util.Log.i("ZaplaMenu", r.id + " -> " + r.choices.get(r.at));
         switch (r.id) {
-            case "text": PlayerActivity.control(a, "text", r.at - 1); break;   // 0 is Off
-            case "audio": PlayerActivity.control(a, "audio", r.at); break;
-            case "sublook": PlayerActivity.control(a, "sublook", r.at); break;
+            case "text": a.apply("text", r.at - 1); break;   // 0 is Off
+            case "audio": a.apply("audio", r.at); break;
+            case "sublook": a.apply("sublook", r.at); break;
             case "subdelay":
                 pendingSubDelay = SUB_DELAYS[r.at];
                 panel.removeCallbacks(applySubDelay);
                 panel.postDelayed(applySubDelay, 1200);
                 a.notice(r.said());
                 break;
-            case "subsize": PlayerActivity.control(a, "subsize", SUB_SIZES[r.at]); a.notice(r.said()); break;   // said with its value
-            case "speed": PlayerActivity.control(a, "speed", SPEEDS[r.at]); break;
-            case "clearvoice": PlayerActivity.control(a, "clearvoice", r.at); break;
-            case "audiodelay": PlayerActivity.control(a, "audiodelay", DELAYS[r.at]); break;
+            case "subsize": a.apply("subsize", SUB_SIZES[r.at]); a.notice(r.said()); break;   // said with its value
+            case "speed": a.apply("speed", SPEEDS[r.at]); break;
+            case "clearvoice": a.apply("clearvoice", r.at); break;
+            case "audiodelay": a.apply("audiodelay", DELAYS[r.at]); break;
             case "sleep":
                 if (sleepValues[r.at] < 0) a.notice(r.said());   // the running timer, left as it is
-                else PlayerActivity.control(a, "sleep", sleepValues[r.at]);
+                else a.apply("sleep", sleepValues[r.at]);
                 break;
-            case "aspect": PlayerActivity.control(a, "aspect", r.at); break;
+            case "aspect": a.apply("aspect", r.at); break;
         }
     }
 }
