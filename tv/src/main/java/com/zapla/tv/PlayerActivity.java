@@ -1624,7 +1624,14 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
         if (action.equals("guide")) { Guide.set(ctx, value >= 0.5); return; }   // the spoken guide: a setting of the TV, no player needed
         if (action.equals("mono")) {   // mono sound: a setting of the TV, changes the sound at once while playing
             MonoMix.set(ctx, value >= 0.5);
-            if (current != null) current.showNotice(value >= 0.5 ? L.t("Mono ses: açık", "Mono sound: on") : L.t("Mono ses: kapalı", "Mono sound: off"));
+            if (current != null) {
+                androidx.media3.common.Format af = current.player == null ? null : current.player.getAudioFormat();
+                boolean direct = value >= 0.5 && af != null && MonoMix.passedThrough(ctx, af.sampleMimeType);
+                // Dolby or DTS sent to the TV or receiver as it is: the setting is kept, but this sound does not change
+                current.showNotice(direct ? L.t("Mono ses açık, ama bu ses TV'ye ya da alıcıya Dolby olarak gidiyor; mono olmaz. Başka bir ses dizisi seçin",
+                                "Mono sound is on, but this sound goes to the TV or receiver as Dolby; it can't be made mono. Pick another audio track")
+                        : value >= 0.5 ? L.t("Mono ses: açık", "Mono sound: on") : L.t("Mono ses: kapalı", "Mono sound: off"));
+            }
             return;
         }
         if (action.equals("spokensubs")) {   // read the subtitles aloud: a setting of the TV, like clear dialogue

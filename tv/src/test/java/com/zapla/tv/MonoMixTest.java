@@ -15,7 +15,18 @@ public class MonoMixTest {
         assertEquals(Short.MIN_VALUE, MonoMix.mix(new short[]{Short.MIN_VALUE, Short.MIN_VALUE}));
     }
 
-    @Test public void sixChannels() {
-        assertEquals(100, MonoMix.mix(new short[]{600, 0, 0, 0, 0, 0}));
+    @Test public void fivePointOneKeepsDialogueDropsBass() {
+        float[] w = MonoMix.weights(6);
+        assertEquals(707, Math.round(MonoMix.mixF(new short[]{0, 0, 1000, 0, 0, 0}, w)));   // centre: dialogue
+        assertEquals(0, Math.round(MonoMix.mixF(new short[]{0, 0, 0, 1000, 0, 0}, w)));     // LFE left out
+        assertEquals(500, Math.round(MonoMix.mixF(new short[]{1000, 0, 0, 0, 0, 0}, w)));
+    }
+
+    @Test public void quadHasNoCentre() {
+        assertEquals(350, Math.round(MonoMix.mixF(new short[]{0, 0, 1000, 0}, MonoMix.weights(4))));
+    }
+
+    @Test public void loudMixIsClipped() {
+        assertEquals(Short.MAX_VALUE, MonoMix.clip(MonoMix.mixF(new short[]{30000, 30000, 30000, 0, 30000, 30000}, MonoMix.weights(6))));
     }
 }
