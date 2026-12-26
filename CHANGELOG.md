@@ -2,6 +2,7 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- Phone settings: TalkBack now says which language is selected, and the posters button reads "Turn posters on" (it sounded like a status).
 - Phone remote with TalkBack: the arrow keys, OK, volume and delete now work with a double tap (they only listened to touches before), and the position bar is a named slider that moves a twentieth at a time.
 - The TV's spoken guide reads short messages (pairing code, "Phone paired", "Added to favourites"…) and notifications from the phone. Before, only focused items were read.
 - Zapla TV follows the TV's text size setting (up to 1.3×): small text grows, titles keep their drawn size. Before, every text was a fixed size.

@@ -761,7 +761,7 @@ public class HubActivity extends Activity implements Tv.Listener {
         col.addView(note(this, t("Gönderdiğiniz videolar TV'de dizi, film ve diğer olarak ayrılır. Afiş, tür ve özetler themoviedb.org'dan kendiliğinden gelir; TMDB'ye yalnızca dizi ya da film adı gider.",
                 "Videos you send are sorted on the TV into series, films and other. Posters, genres and summaries come from themoviedb.org by themselves; only the series or film name is sent to TMDB.")));
         col.addView(row(this,
-                Hifi.key(this, R.drawable.i_check, t("Afişler açık", "Posters on"), false, v -> tmdbPost("off", false, null)),
+                Hifi.key(this, R.drawable.i_check, t("Afişleri aç", "Turn posters on"), false, v -> tmdbPost("off", false, null)),
                 Hifi.key(this, 0, t("Afişleri kapat", "Turn posters off"), false, v -> tmdbPost("off", true, null))));
         TextView own = note(this, t("İsterseniz kendi TMDB anahtarınızı (v3) kullanın; gerekmez. Boş kaydederseniz Zapla'nın anahtarına dönülür.",
                 "You may use your own TMDB key (v3); it is not needed. Saving it empty goes back to Zapla's key."));

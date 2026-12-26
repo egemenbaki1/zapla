@@ -199,6 +199,7 @@ final class Hifi {
             chip.setText(sp);
         }
         chip.setTextColor(on ? 0xFFFFFFFF : INK);
+        chip.setSelected(on);   // TalkBack says "selected": the underline and colour alone told only sighted users
     }
 
     /** Draws a single rule along the bottom edge. */
