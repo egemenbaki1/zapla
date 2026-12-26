@@ -79,6 +79,27 @@ public class VlcActivity extends Activity implements PlayerMenu.Host {
         return o;
     }
 
+    /** The phone's track lists (same fields as PlayerActivity.tracks()), read on the main thread. */
+    static JSONObject tracks() {
+        VlcActivity a = current;
+        if (a == null) return new JSONObject();
+        java.util.concurrent.FutureTask<JSONObject> t = new java.util.concurrent.FutureTask<>(() -> {
+            JSONObject r = new JSONObject();
+            org.json.JSONArray au = new org.json.JSONArray(), tx = new org.json.JSONArray();
+            if (a.mp != null && vlcError.isEmpty()) {
+                int[] at = new int[1];
+                java.util.List<String> n = a.trackNames("audio", at);
+                for (int i = 0; i < n.size(); i++) au.put(new JSONObject().put("label", n.get(i)).put("selected", i == at[0]));
+                n = a.trackNames("text", at);
+                for (int i = 0; i < n.size(); i++) tx.put(new JSONObject().put("label", n.get(i)).put("selected", i == at[0]));
+                r.put("textOff", at[0] < 0);
+            }
+            return r.put("audio", au).put("text", tx);
+        });
+        a.runOnUiThread(t);
+        try { return t.get(2, java.util.concurrent.TimeUnit.SECONDS); } catch (Exception e) { return new JSONObject(); }
+    }
+
     /** Remote actions; runs on the main thread (CastService posts it there). */
     static void control(String action, double value) {
         VlcActivity a = current;
@@ -502,8 +523,13 @@ public class VlcActivity extends Activity implements PlayerMenu.Host {
         if (menu != null && menu.shown() && menu.key(e)) return true;   // the settings menu has the remote while open
         if (menu != null && (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE) && menu.justClosed()) return true;
         // Menu (or settings / captions key), or Up: the player's settings menu, as on the ExoPlayer screen
-        if (menu != null && mp != null && (k == KeyEvent.KEYCODE_MENU || k == KeyEvent.KEYCODE_SETTINGS || k == KeyEvent.KEYCODE_CAPTIONS || k == KeyEvent.KEYCODE_DPAD_UP)) {
-            if (e.getAction() == KeyEvent.ACTION_UP) menu.open();
+        if (menu != null && mp != null && vlcError.isEmpty() && (k == KeyEvent.KEYCODE_MENU || k == KeyEvent.KEYCODE_SETTINGS || k == KeyEvent.KEYCODE_CAPTIONS || k == KeyEvent.KEYCODE_DPAD_UP)) {
+            if (e.getAction() == KeyEvent.ACTION_UP) {
+                view().removeCallbacks(hide);
+                top.animate().alpha(0f).setDuration(150).start();   // the menu alone, as on the ExoPlayer screen
+                bottom.animate().alpha(0f).setDuration(150).start();
+                menu.open();
+            }
             return true;
         }
         if (k == KeyEvent.KEYCODE_BACK || k == KeyEvent.KEYCODE_ESCAPE) {

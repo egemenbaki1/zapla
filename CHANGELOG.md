@@ -2,6 +2,7 @@
 
 ## Unreleased (next: 1.1.0-beta07)
 
+- TV: the phone can now list and pick audio and subtitle tracks while VLC plays (/tracks was empty there). The VLC settings menu no longer opens on the error screen and hides the player controls while open.
 - TV: videos that play in VLC (files ExoPlayer can't open) now have the same settings menu (subtitles, subtitle delay, speed, audio delay, sleep timer), and the phone's controls for these now work there too; before, VLC only understood play, pause and seek.
 - TV: **the player's own settings menu** — Menu (or the remote's settings/captions key, or Up while the controls are hidden) opens subtitles, subtitle look (yellow outline for low vision), subtitle delay, audio track, subtitle size, speed, clear dialogue, audio delay, sleep timer and picture shape on the TV, so someone with just the remote no longer needs the phone. Left/Right change, Back closes only the menu; it never closes by itself, and each row is read by TalkBack and the spoken guide.
 - New: **Clear dialogue** (Connect › Clear dialogue): lifts the speech band, lowers rumbling lows and holds down sudden loud sounds, for hard-of-hearing viewers and late nights. Changes the sound at once while playing (Android 9+; not for sound passed through to an amplifier or the VLC player).

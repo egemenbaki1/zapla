@@ -1231,6 +1231,7 @@ public class PlayerActivity extends Activity implements PlayerMenu.Host {
     static JSONObject tracks() {
         JSONObject o = new JSONObject();
         PlayerActivity a = current;
+        if ((a == null || a.player == null) && VlcActivity.live()) return VlcActivity.tracks();   // a file VLC plays: its tracks
         if (a == null || a.player == null) return o;
         try {
             return onUi(a, () -> {
