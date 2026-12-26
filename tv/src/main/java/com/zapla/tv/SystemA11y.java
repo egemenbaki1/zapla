@@ -1,0 +1,49 @@
+package com.zapla.tv;
+
+import android.content.Context;
+import android.os.Build;
+import android.view.accessibility.AccessibilityManager;
+import android.view.accessibility.CaptioningManager;
+import androidx.media3.common.C;
+import androidx.media3.common.TrackSelectionParameters;
+
+/**
+ * The TV's own accessibility settings, which a player should follow without being told twice:
+ * Settings › Accessibility › Captions (a deaf or hard-of-hearing viewer wants subtitles on, even in their own language,
+ * preferably the ones that also describe sounds, and at the size they chose) and audio description (a blind viewer
+ * wants the soundtrack that narrates the picture, Android 13 and later).
+ */
+final class SystemA11y {
+    private SystemA11y() { }
+
+    static boolean captions(Context c) {
+        CaptioningManager m = (CaptioningManager) c.getSystemService(Context.CAPTIONING_SERVICE);
+        return m != null && m.isEnabled();
+    }
+
+    /** The caption size the viewer set (1 = normal). */
+    static float captionScale(Context c) {
+        CaptioningManager m = (CaptioningManager) c.getSystemService(Context.CAPTIONING_SERVICE);
+        return m != null && m.isEnabled() ? Math.max(0.5f, Math.min(2f, m.getFontScale())) : 1f;
+    }
+
+    static boolean describe(Context c) {
+        if (Build.VERSION.SDK_INT < 33) return false;
+        AccessibilityManager m = (AccessibilityManager) c.getSystemService(Context.ACCESSIBILITY_SERVICE);
+        return m != null && m.isAudioDescriptionRequested();
+    }
+
+    /** Track choice: the described soundtrack first, and subtitles that describe sounds first. */
+    static TrackSelectionParameters.Builder apply(TrackSelectionParameters.Builder b, boolean captions, boolean describe) {
+        if (describe) b.setPreferredAudioRoleFlags(C.ROLE_FLAG_DESCRIBES_VIDEO);
+        if (captions) b.setPreferredTextRoleFlags(C.ROLE_FLAG_DESCRIBES_MUSIC_AND_SOUND | C.ROLE_FLAG_TRANSCRIBES_DIALOG | C.ROLE_FLAG_CAPTION)
+                .setSelectUndeterminedTextLanguage(true);
+        return b;
+    }
+
+    /**
+     * Whether subtitles in the soundtrack's own language are switched off by themselves (Zapla's default: a Turkish
+     * viewer of a Turkish film does not want them). Never when the viewer turned captions on, nor after they chose.
+     */
+    static boolean dropSameLanguage(boolean captions, boolean viewerChose) { return !captions && !viewerChose; }
+}

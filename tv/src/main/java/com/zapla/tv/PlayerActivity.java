@@ -146,7 +146,7 @@ public class PlayerActivity extends Activity {
         // TV'de uzaktan okunur altyazı: büyük; görünüm (kenarlıklı / kutulu / sarı) ayarlardan, applySubStyle
         if (view.getSubtitleView() != null) {
             view.getSubtitleView().setStyle(subLook(SUB_OUTLINE));
-            view.getSubtitleView().setFractionalTextSize(0.058f);
+            view.getSubtitleView().setFractionalTextSize(0.058f * SystemA11y.captionScale(this));   // the size set in the TV's caption settings
             view.getSubtitleView().setBottomPaddingFraction(0.07f);
             view.getSubtitleView().setApplyEmbeddedStyles(false);
         }
@@ -399,8 +399,11 @@ public class PlayerActivity extends Activity {
         }
         // Türkçe ses öncelikli; Türkçe altyazı yalnızca ses Türkçe değilse kendiliğinden açılır. Bu dizide başka
         // bir dil seçildiyse o (TrackPrefs).
-        player.setTrackSelectionParameters(TrackPrefs.apply(player.getTrackSelectionParameters().buildUpon(),
-                TrackPrefs.audio(this, series), TrackPrefs.text(this, series)).build());
+        // the TV's accessibility settings on top: captions on → subtitles (sound-describing first); audio description
+        boolean cap = SystemA11y.captions(this), desc = SystemA11y.describe(this);
+        android.util.Log.i("ZaplaTV", "system a11y captions=" + cap + " describe=" + desc);
+        player.setTrackSelectionParameters(SystemA11y.apply(TrackPrefs.apply(player.getTrackSelectionParameters().buildUpon(),
+                TrackPrefs.audio(this, series), TrackPrefs.text(this, series)), cap, desc).build());
         final boolean[] retried = {false};
         player.addListener(new Player.Listener() {
             @Override public void onEvents(Player p, Player.Events events) {
@@ -500,7 +503,7 @@ public class PlayerActivity extends Activity {
     private void dropSameLanguageSubtitles(androidx.media3.common.Tracks tracks) {
         if (subsChecked || player == null || tracks.isEmpty()) return;
         subsChecked = true;
-        if (TrackPrefs.text(this, series) != null) return;
+        if (!SystemA11y.dropSameLanguage(SystemA11y.captions(this), TrackPrefs.text(this, series) != null)) return;
         String audio = null, text = null;
         for (androidx.media3.common.Tracks.Group g : tracks.getGroups())
             for (int i = 0; i < g.length; i++) if (g.isTrackSelected(i)) {
@@ -1234,7 +1237,9 @@ public class PlayerActivity extends Activity {
         if (pos >= 0) sp.edit().putFloat("subPos", pos).apply();
         if (view.getSubtitleView() != null) {
             view.getSubtitleView().setStyle(subLook(subLookNow()));
-            view.getSubtitleView().setFractionalTextSize(sp.getFloat("subSize", 0.058f));
+            float scale = SystemA11y.captionScale(this);
+            view.getSubtitleView().setFractionalTextSize(sp.getFloat("subSize", 0.058f) * scale);
+            android.util.Log.i("ZaplaTV", "subtitle size " + sp.getFloat("subSize", 0.058f) + " x caption scale " + scale);
             view.getSubtitleView().setBottomPaddingFraction(sp.getFloat("subPos", 0.07f));
         }
         if (size > 0 || pos >= 0) showNotice(size > 0 ? L.t("Altyazı boyutu değişti", "Subtitle size changed") : L.t("Altyazı konumu değişti", "Subtitle position changed"));
