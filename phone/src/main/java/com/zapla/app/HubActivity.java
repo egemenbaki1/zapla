@@ -191,6 +191,8 @@ public class HubActivity extends Activity implements Tv.Listener {
         top.addView(play, new LinearLayout.LayoutParams(dp(48), dp(48)));
         nowStrip.addView(top);
         nowSeek = new Scale(this, 0, 100, 0);
+        nowSeek.setContentDescription(t("Konum", "Position"));
+        nowSeek.spoken = v -> time(v) + " / " + time(nowSeek.max);
         nowSeek.onChange((v, released) -> {
             nowTime.setText(time(v) + " / " + time(nowSeek.max));
             if (released) control("seek", v);
@@ -394,6 +396,22 @@ public class HubActivity extends Activity implements Tv.Listener {
         return r;
     }
 
+    /**
+     * A key sent on touch-down and repeated while held, which a screen reader can press too: TalkBack's double tap is
+     * a click, not a touch, and these keys had no click, so with TalkBack the arrows, OK and volume did nothing.
+     */
+    private void holdKey(View k, String key) {
+        k.setOnTouchListener(repeat(key));
+        k.setClickable(true);
+        k.setFocusable(true);
+        k.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override public boolean performAccessibilityAction(View host, int action, android.os.Bundle args) {
+                if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) { key(key); return true; }
+                return super.performAccessibilityAction(host, action, args);
+            }
+        });
+    }
+
     /** Key that repeats while held (arrows, volume, delete). */
     private View.OnTouchListener repeat(String key) {
         return new View.OnTouchListener() {
@@ -423,7 +441,7 @@ public class HubActivity extends Activity implements Tv.Listener {
     private LinearLayout held(int icon, String label, String key) {
         LinearLayout k = Hifi.key(this, icon, label, false, null);
         k.setContentDescription(label != null ? label : key);
-        k.setOnTouchListener(repeat(key));
+        holdKey(k, key);
         return k;
     }
 
@@ -531,7 +549,7 @@ public class HubActivity extends Activity implements Tv.Listener {
                 k.setBackground(sl);
                 k.addView(icon(c, icons[i], INK, 28), new FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER));
                 k.setContentDescription(a[i][1]);
-                k.setOnTouchListener(repeat(a[i][0]));
+                holdKey(k, a[i][0]);
                 k.setTag(i);
                 addView(k);
             }
@@ -546,7 +564,7 @@ public class HubActivity extends Activity implements Tv.Listener {
             os.addState(new int[]{android.R.attr.state_pressed}, down);
             os.addState(new int[]{}, up);
             ok.setBackground(os);
-            ok.setOnTouchListener(repeat("ok"));
+            holdKey(ok, "ok");
             ok.setTag(4);
             addView(ok);
         }

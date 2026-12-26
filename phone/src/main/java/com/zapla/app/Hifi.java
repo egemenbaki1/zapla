@@ -410,6 +410,8 @@ final class Hifi {
         }
 
         void onChange(Change c) { change = c; }
+        /** How a screen reader says the value ("12:30 / 45:00"); without it, the number itself. */
+        java.util.function.IntFunction<String> spoken;
         void readOnly() { enabledInput = false; }
         void setInput(boolean on) { enabledInput = on; }
         /** Idle: ticks only, no needle and no lit run. */
@@ -438,6 +440,45 @@ final class Hifi {
                 c.drawLine(tx, mid - half, tx, mid + half, !idle && tx <= x ? lit : tick);
             }
             if (!idle) c.drawLine(x, mid - dp(15), x, mid + dp(15), needle);
+        }
+
+        // TalkBack: a slider with a name and a value, moved a twentieth at a time with the volume keys or a swipe.
+        // It was a nameless view: blind users could not find or move it.
+        @Override public CharSequence getAccessibilityClassName() { return android.widget.SeekBar.class.getName(); }
+
+        @Override public void onInitializeAccessibilityNodeInfo(android.view.accessibility.AccessibilityNodeInfo info) {
+            super.onInitializeAccessibilityNodeInfo(info);
+            info.setRangeInfo(android.view.accessibility.AccessibilityNodeInfo.RangeInfo.obtain(
+                    android.view.accessibility.AccessibilityNodeInfo.RangeInfo.RANGE_TYPE_INT, min, max, value));
+            if (Build.VERSION.SDK_INT >= 30) info.setStateDescription(spoken != null ? spoken.apply(value) : String.valueOf(value));
+            if (enabledInput && !idle) {
+                if (value < max) info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_FORWARD);
+                if (value > min) info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SCROLL_BACKWARD);
+                if (Build.VERSION.SDK_INT >= 24) info.addAction(android.view.accessibility.AccessibilityNodeInfo.AccessibilityAction.ACTION_SET_PROGRESS);
+            }
+        }
+
+        /** One screen-reader step: a twentieth of the range, at least 1. */
+        static int step(int min, int max) { return Math.max(1, (max - min) / 20); }
+
+        @Override public boolean performAccessibilityAction(int action, android.os.Bundle args) {
+            if (enabledInput && !idle) {
+                int to = value;
+                if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD) to = value + step(min, max);
+                else if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) to = value - step(min, max);
+                else if (Build.VERSION.SDK_INT >= 24 && action == android.R.id.accessibilityActionSetProgress && args != null)
+                    to = Math.round(args.getFloat(android.view.accessibility.AccessibilityNodeInfo.ACTION_ARGUMENT_PROGRESS_VALUE, value));
+                if (to != value || action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_FORWARD
+                        || action == android.view.accessibility.AccessibilityNodeInfo.ACTION_SCROLL_BACKWARD) {
+                    value = Math.max(min, Math.min(max, to));
+                    invalidate();
+                    if (change != null) change.on(value, true);
+                    if (Build.VERSION.SDK_INT >= 30) setStateDescription(spoken != null ? spoken.apply(value) : String.valueOf(value));
+                    else announceForAccessibility(spoken != null ? spoken.apply(value) : String.valueOf(value));
+                    return true;
+                }
+            }
+            return super.performAccessibilityAction(action, args);
         }
 
         @Override public boolean onTouchEvent(MotionEvent e) {
