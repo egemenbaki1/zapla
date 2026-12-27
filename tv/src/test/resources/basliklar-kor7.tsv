@@ -1,0 +1,94 @@
+# Kör test seti 7 (27 Ara 2026): ayrıştırıcının koduna ve önceki setlere bakılmadan yazıldı.
+# Biçim: kind|show|season|episode|year<TAB>BAŞLIK<TAB>URL
+# Kural: sezon yazmayan bölümde sezon 1; filmde yıl yoksa 0.
+# Ölçüm: kör 64/90 = %71,1. Etiket düzeltmesi (ölçümden sonra, bir satır): ayrıştırıcı tireleri birleştiriyor, "Mission: Impossible – Dead Reckoning" film adındaki uzun tire kısa tire yazıldı (65/90). Düzeltmeden sonra 90/90.
+series|Dark|2|5|0	Dark Staffel 2 Folge 5 – Stream online | serienstream.example	https://serienstream.example/serie/dark/staffel-2/episode-5
+series|Babylon Berlin|3|8|0	Babylon Berlin - Staffel 3, Folge 8 | ARD Mediathek	https://ardmediathek.example/video/babylon-berlin/staffel-3-folge-8
+series|4 Blocks|1|3|0	4 Blocks Staffel 1 Folge 3 | Joyn	https://joyn.example/serien/4-blocks/1-3
+series|La Casa de Papel|2|5|0	La Casa de Papel Temporada 2 Capítulo 5 - Ver online | seriesflix.example	https://seriesflix.example/la-casa-de-papel/temporada-2/capitulo-5
+series|Narcos: México|3|1|0	Narcos: México Temporada 3 Episodio 1 | Netflix	https://netflix.example/watch/81222111
+series|Sintonia|1|4|0	Sintonia Temporada 1 Episódio 4 - Assistir Online | assistir.example	https://assistir.example/sintonia/temporada-1/episodio-4
+series|Lupin|2|3|0	Lupin Saison 2 Épisode 3 en streaming VF | streaming.example	https://streaming.example/series/lupin/saison-2/episode-3
+series|Dix pour cent|4|2|0	Dix pour cent - Saison 4, Épisode 2 | france.tv	https://france-tv.example/dix-pour-cent/saison-4/episode-2
+series|L'amica geniale|2|4|0	L'amica geniale Stagione 2 Episodio 4 | RaiPlay	https://raiplay.example/video/lamica-geniale-s2e4
+series|قيامة أرطغرل|1|12|0	مسلسل قيامة أرطغرل الحلقة 12 مدبلج - dizi.example	https://dizi.example/ertugrul-12
+series|المؤسس عثمان|4|101|0	مسلسل المؤسس عثمان الموسم 4 الحلقة 101 مترجمة | arabdizi.example	https://arabdizi.example/osman-s4-101
+series|Метод|2|5|0	Метод 2 сезон 5 серия смотреть онлайн — kino.example	https://kino.example/series/metod/season-2/episode-5
+series|Постучись в мою дверь|1|12|0	Постучись в мою дверь 1 сезон 12 серия на русском | turk-serial.example	https://turk-serial.example/postuchis/1-12
+series|눈물의 여왕|1|5|0	눈물의 여왕 5화 | TVING	https://tving.example/contents/E000123405
+series|오징어 게임|2|3|0	오징어 게임 시즌2 3화 | 넷플릭스	https://netflix.example/kr/watch/81234503
+series|葬送のフリーレン|1|5|0	葬送のフリーレン 第5話「魂の眠る地」 | アニメ放題	https://anime.example/frieren/05
+series|名探偵コナン|1|1120|0	名探偵コナン 第1120話 | TVer	https://tver.example/episodes/conan-1120
+series|جیران|1|12|0	سریال جیران قسمت 12 - فیلیمو	https://filimo.example/m/jeyran-12
+series|The Bear|2|5|0	Watch The Bear Season 2 Episode 5 Online | Hulu	https://hulu.example/watch/the-bear-s2-e5
+series|Severance|2|5|0	Severance | S2:E5 'Trojan's Horse' | Apple TV+	https://tv.apple.example/episode/severance-s2e5
+series|Wednesday|1|5|0	Wednesday - Episode 5 - Netflix	https://netflix.example/watch/81231975
+series|Stranger Things|1|5|0	Stranger Things: Chapter Five: The Flea and the Acrobat | Netflix	https://netflix.example/watch/80077372
+series|The Last of Us|1|3|0	The Last of Us Ep. 3 "Long, Long Time" | Max	https://max.example/video/the-last-of-us-ep3
+series|Shōgun|1|5|0	Shōgun E05 – Broken to the Fist | Disney+	https://disneyplus.example/video/shogun-e05
+series|Chernobyl|1|1|0	Chernobyl – Episode One: 1:23:45 | HBO	https://hbo.example/chernobyl/episode-one
+series|Fallout|1|7|0	Fallout – S1 E7 – The Radio | Prime Video	https://primevideo.example/detail/fallout/s1e7
+series|Kızılcık Şerbeti|1|85|0	Kızılcık Şerbeti 85. Bölüm Sezon Finali | Show TV	https://showtv.example/dizi/kizilcik-serbeti/bolum-85
+series|Teşkilat|1|12|0	Teşkilat Bölüm 12 | TRT İzle	https://trtizle.example/dizi/teskilat/bolum-12
+series|Gibi|6|3|0	Gibi Sezon 6 Bölüm 3 | Exxen	https://exxen.example/tr/dizi/gibi/sezon-6/bolum-3
+series|Kuruluş Osman|1|164|0	Kuruluş Osman 164.Bölüm izle | ATV	https://atv.example/kurulus-osman/164-bolum/izle
+series|Yalı Çapkını|1|12|0	Yalı Çapkını 12 . Bölüm | Star TV	https://startv.example/dizi/yali-capkini/bolumler/12-bolum
+series|Uzak Şehir|1|30|0	Uzak Şehir 30. Bölüm (Final) | Kanal D	https://kanald.example/uzak-sehir/bolumler/30-bolum-final
+series|Şahsiyet|1|7|0	Bölüm 7 - Şahsiyet | puhutv	https://puhutv.example/sahsiyet-1-bolum-7-izle
+series|Kübra|2|4|0	Kübra | Sezon 2 - Bölüm 4 | Gain	https://gain.example/kubra/sezon-2/bolum-4
+series|Mehmed: Fetihler Sultanı|1|25|0	Mehmed: Fetihler Sultanı 25. Bölüm | tabii	https://tabii.example/watch/mehmed-fetihler-sultani/25
+series|Arka Sokaklar|1|680|0	Yeni Sezon | Arka Sokaklar 680. Bölüm | Kanal D	https://kanald.example/arka-sokaklar/bolumler/680-bolum
+series|The Office|3|7|0	The Office - S03 - E07 - Branch Wars.mkv	http://192.168.1.20/dizi/The%20Office/Season%203/The%20Office%20-%20S03%20-%20E07%20-%20Branch%20Wars.mkv
+series|Breaking Bad|1|7|0	breaking_bad_s01e07_720p.mp4	http://192.168.1.20/usb/breaking_bad/breaking_bad_s01e07_720p.mp4
+series|One Piece|1|1089|0	[SubsPlease] One Piece - 1089 (1080p) [A1B2C3D4].mkv	http://192.168.1.20/anime/One%20Piece/%5BSubsPlease%5D%20One%20Piece%20-%201089%20(1080p)%20%5BA1B2C3D4%5D.mkv
+series|Mindhunter|2|7|0	Mindhunter (2017) - 2x07 - Episode 7.avi	http://192.168.1.20/dizi/Mindhunter%20(2017)/Season%202/Mindhunter%20(2017)%20-%202x07%20-%20Episode%207.avi
+series|Ezel|1|45|0	Ezel.E45.720p.WEB-DL.mkv	http://192.168.1.20/dizi/Ezel/Ezel.E45.720p.WEB-DL.mkv
+series|9-1-1|7|3|0	9-1-1 Season 7 Episode 3 - Watch Online | abc.example	https://abc.example/shows/911/episode-guide/season-07/03
+series|Station 19|6|10|0	Station 19 - S06E10 - Hulu	https://hulu.example/watch/station-19-s06e10
+series|1883|1|4|0	1883 - Episode 4 - Paramount+	https://paramountplus.example/shows/1883/episode-4
+series|24|3|6|0	24 – Season 3, Episode 6 | Disney+	https://disneyplus.example/video/24-s3-e6
+film|2001: A Space Odyssey|0|0|1968	2001: A Space Odyssey (1968) - Watch on Max	https://max.example/movies/2001-a-space-odyssey
+film|Ocean's Eleven|0|0|2001	Ocean's Eleven (2001) | Stream in HD	https://movies.example/oceans-eleven-2001
+film|21 Grams|0|0|0	21 Grams – Full Movie HD | movies.example	https://movies.example/watch/21-grams
+film|300|0|0|2006	300 (2006) 1080p | film.example	https://film.example/movie/300
+film|Se7en|0|0|1995	Se7en.1995.REMASTERED.1080p.BluRay.x264-GROUP.mkv	http://192.168.1.20/film/Se7en.1995.REMASTERED.1080p.BluRay.x264-GROUP.mkv
+film|1917|0|0|0	1917 | Netflix	https://netflix.example/title/81244339
+film|Blade Runner 2049|0|0|2017	Blade Runner 2049 (2017) | Prime Video	https://primevideo.example/detail/blade-runner-2049
+film|Dune: Part Two|0|0|2024	Dune: Part Two (2024) | Max	https://max.example/movies/dune-part-two
+film|Oppenheimer|0|0|2023	Oppenheimer.2023.MULTi.1080p.BluRay.x264-GROUP.mkv	http://192.168.1.20/film/Oppenheimer.2023.MULTi.1080p.BluRay.x264-GROUP.mkv
+film|The Matrix|0|0|1999	The Matrix (1999) [Remastered].mp4	http://192.168.1.20/usb/The%20Matrix%20(1999)%20%5BRemastered%5D.mp4
+film|Babam ve Oğlum|0|0|2005	Babam ve Oğlum (2005) | puhutv	https://puhutv.example/babam-ve-oglum-izle
+film|Kış Uykusu|0|0|2014	Kış Uykusu (2014) – Altın Palmiye ödüllü film | BluTV	https://blutv.example/film/kis-uykusu
+film|Toy Story 3|0|0|2010	Toy Story 3 (2010) | Disney+	https://disneyplus.example/movies/toy-story-3
+film|Cars 2|0|0|0	Cars 2 | Disney+	https://disneyplus.example/movies/cars-2
+film|John Wick: Chapter 4|0|0|2023	John Wick: Chapter 4 (2023) | Prime Video	https://primevideo.example/detail/john-wick-chapter-4
+film|Mission: Impossible - Dead Reckoning Part One|0|0|2023	Mission: Impossible – Dead Reckoning Part One (2023) | Paramount+	https://paramountplus.example/movies/mission-impossible-dead-reckoning-part-one
+film|Harry Potter and the Deathly Hallows: Part 2|0|0|2011	Harry Potter and the Deathly Hallows: Part 2 (2011) | Max	https://max.example/movies/harry-potter-deathly-hallows-part-2
+film|Amélie|0|0|2001	Amélie.2001.FRENCH.1080p.BluRay.x264-GROUP.mkv	http://192.168.1.20/film/Amelie.2001.FRENCH.1080p.BluRay.x264-GROUP.mkv
+film|Inception|0|0|2010	Inception.2010.1080p.BluRay.x264-GROUP.mkv	http://192.168.1.20/film/Inception.2010.1080p.BluRay.x264-GROUP.mkv
+film|Ölümlü Dünya 2|0|0|2023	Ölümlü Dünya 2 (2023) | Netflix	https://netflix.example/tr/title/81654321
+film|Recep İvedik 7|0|0|2022	Recep İvedik 7 (2022) | Disney+	https://disneyplus.example/tr/movies/recep-ivedik-7
+film|Apollo 13|0|0|1995	Apollo 13 (1995) | film.example	https://film.example/movie/apollo-13-1995
+film|Rocky IV|0|0|1985	Rocky IV (1985) – Director's Cut | Prime Video	https://primevideo.example/detail/rocky-iv
+film|12 Angry Men|0|0|1957	12 Angry Men (1957) | classics.example	https://classics.example/watch/12-angry-men
+film|El laberinto del fauno|0|0|2006	El laberinto del fauno (2006) - Ver película online | cine.example	https://cine.example/pelicula/el-laberinto-del-fauno-2006
+other|Galatasaray - Fenerbahçe Canlı İzle | Süper Lig|0|0|0	Galatasaray - Fenerbahçe Canlı İzle | Süper Lig	https://canlimac.example/galatasaray-fenerbahce
+other|TRT 1 Canlı İzle | TRT İzle|0|0|0	TRT 1 Canlı İzle | TRT İzle	https://trtizle.example/canli/tv/trt-1
+other|Ana Haber 27 Aralık 2026 | Show TV|0|0|0	Ana Haber 27 Aralık 2026 | Show TV	https://showtv.example/haber/ana-haber-27-aralik-2026
+other|Tarkan - Kuzu Kuzu (Official Video)|0|0|0	Tarkan - Kuzu Kuzu (Official Video)	https://video.example/watch?v=tarkankuzu
+other|Fularsız Entellik Podcast - Bölüm 210: Antik Mısır | Spotify|0|0|0	Fularsız Entellik Podcast - Bölüm 210: Antik Mısır | Spotify	https://spotify.example/episode/fularsiz-210
+other|Yalı Çapkını Oyuncuları ve Karakterleri | Star TV|0|0|0	Yalı Çapkını Oyuncuları ve Karakterleri | Star TV	https://startv.example/dizi/yali-capkini/oyuncular
+other|Kuruluş Osman Tüm Bölümler | ATV|0|0|0	Kuruluş Osman Tüm Bölümler | ATV	https://atv.example/kurulus-osman/bolumler
+other|Gibi Sezon 2 Tüm Bölümler | Exxen|0|0|0	Gibi Sezon 2 Tüm Bölümler | Exxen	https://exxen.example/tr/dizi/gibi/sezon-2
+other|Kızılcık Şerbeti En İyi Sahneler | Show TV|0|0|0	Kızılcık Şerbeti En İyi Sahneler | Show TV	https://showtv.example/dizi/kizilcik-serbeti/en-iyi-sahneler
+other|Önceki Bölümde: Teşkilat 112. Bölüm Özeti | TRT 1|0|0|0	Önceki Bölümde: Teşkilat 112. Bölüm Özeti | TRT 1	https://trtizle.example/dizi/teskilat/ozet-112
+other|Yalı Çapkını Kamera Arkası | Star TV|0|0|0	Yalı Çapkını Kamera Arkası | Star TV	https://startv.example/dizi/yali-capkini/kamera-arkasi
+other|Stranger Things 5 – Behind the Scenes | Netflix|0|0|0	Stranger Things 5 – Behind the Scenes | Netflix	https://netflix.example/watch/stranger-things-5-bts
+other|Real Madrid vs Barcelona Live Stream – LaLiga | sports.example|0|0|0	Real Madrid vs Barcelona Live Stream – LaLiga | sports.example	https://sports.example/live/real-madrid-barcelona
+other|Gelinim Mutfakta 27 Aralık 2026 | Kanal D|0|0|0	Gelinim Mutfakta 27 Aralık 2026 | Kanal D	https://kanald.example/gelinim-mutfakta/27-aralik-2026
+other|Search results for "breaking bad" | streaming.example|0|0|0	Search results for "breaking bad" | streaming.example	https://streaming.example/search?q=breaking+bad
+other|Netflix'te Bu Hafta: Yeni Diziler ve Filmler|0|0|0	Netflix'te Bu Hafta: Yeni Diziler ve Filmler	https://haber.example/netflixte-bu-hafta
+other|Interview: Pedro Pascal on The Last of Us Season 2 | Variety|0|0|0	Interview: Pedro Pascal on The Last of Us Season 2 | Variety	https://variety.example/video/pedro-pascal-interview
+other|Lofi Hip Hop Radio – beats to relax/study to|0|0|0	Lofi Hip Hop Radio – beats to relax/study to	https://video.example/live/lofi
+other|Formula 1 Abu Dhabi GP Canlı Yayın | S Sport Plus|0|0|0	Formula 1 Abu Dhabi GP Canlı Yayın | S Sport Plus	https://ssportplus.example/canli/f1-abu-dhabi
+other|Severance Season 2 Recap | Apple TV+|0|0|0	Severance Season 2 Recap | Apple TV+	https://tv.apple.example/video/severance-s2-recap

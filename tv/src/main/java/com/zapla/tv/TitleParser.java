@@ -87,6 +87,7 @@ final class TitleParser {
             compile("\\bB[öo]l[üu]m\\s*(\\d{1,4})\\b", CI),
             compile("\\b(?:Episode|Ep\\.?)\\s*(\\d{1,4})\\b", CI),
             compile("\\s[-–]\\s+E(\\d{1,3})\\b", CI),   // "Blue Eye Samurai - E03"
+            compile("(?<=\\S\\s)E(0\\d{1,2})(?=\\s*(?:[-–—|:]|$))"),   // "Shōgun E05 – …": a leading zero (not "BMW E46", "E200")
     };
     /** The same in addresses: /dizi-adi-2-sezon-5-bolum, /show/season-2/episode-5, /show-s02e05. */
     private static final Pattern[] URL_SEASON_EPISODE = {
@@ -115,7 +116,7 @@ final class TitleParser {
     /** Videos about an episode, not the episode: reactions, explainers, reviews. */
     private static final Pattern ABOUT = compile(
             "\\b(reaction|react[ıi]on|tepki\\w*|explained|ending\\s*explained|a[çc][ıi]kland[ıi]|inceleme\\w*|review|recap|breakdown|"
-                    + "theory|teori\\w*|analiz\\w*|behind\\s*the\\s*scenes|kamera\\s*arkas[ıi]|bloopers?|kesilen\\s*sahneler|[öo]zet\\w*)\\b", CI);
+                    + "theory|teori\\w*|analiz\\w*|behind\\s*the\\s*scenes|kamera\\s*arkas[ıi]|bloopers?|kesilen\\s*sahneler|[öo]zet\\w*|podcast\\w*)\\b", CI);   // a podcast's "Bölüm 210" is not a series
     /** A year that dates an event, not a film: "12 Aralık 2025", "21.12.2026", "2024/25". */
     private static final Pattern DATED_YEAR = compile(
             "(\\b(ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık|january|february|march|april|may|june|july|"
@@ -201,6 +202,59 @@ final class TitleParser {
     private static final Pattern S_COMMA_EP = compile("\\bS(\\d{1,2})\\s*,\\s*Ep?\\.?\\s*(\\d{1,3})\\b", CI);
     private static final Pattern HASH_EPISODE = compile("(\\S)\\s+#(\\d{1,3})(?=\\s*(?:[|–—-]|$))");
     /** IPTV lists put a language or country before the name: "TR | Kuruluş Osman", "EN| The Witcher", "TR: Yalı Çapkını". */
+    private static final Pattern SERIES_PREFIX = compile("^\\s*(?:مسلسل|سریال|سريال)\\s+");
+    /**
+     * Other languages' season and episode words, said the way the patterns above read them ("Season 2 Episode 5",
+     * "Episode 5"). Season and episode together first, then the episode alone. Spaces around: some scripts have no
+     * word breaks ("오징어 게임 시즌2 3화", "第5話「…」").
+     */
+    private static final String SE = " Season $1 Episode $2 ", EP = " Episode $1 ", SN = " Season $1 ";
+    /**
+     * Other languages' season and episode words, said the way the patterns above read them. Compiled with the same
+     * Unicode word and space classes as the app's other patterns, so the JVM tests read them as the TV's ICU does.
+     * Spaces around: some scripts have no word breaks ("오징어 게임 시즌2 3화", "第5話「…」").
+     */
+    private static Pattern[] fp(String... r) {
+        Pattern[] out = new Pattern[r.length];
+        for (int i = 0; i < r.length; i++) out[i] = compile(r[i], CI);
+        return out;
+    }
+    /** Season and episode together. */
+    private static final Pattern[] FOREIGN_SE = fp(
+            "\\b(?:Staffel|Temporada|Saison|Stagione|Seizoen|S[äa]song|Sezon)\\s*(\\d{1,2})\\s*[,:–-]?\\s*"
+                    + "(?:Folge|[ÉE]pisode|Epis[óo]dio|Episodio|Cap[íi]tulo|Cap\\.|Puntata|Aflevering|Avsnitt)\\s*(\\d{1,4})\\b",
+            "\\b(\\d{1,2})\\s*сезон\\s*[,:–-]?\\s*(\\d{1,4})\\s*сери[яи]",
+            "сезон\\s*(\\d{1,2})\\s*[,:–-]?\\s*сери[яи]\\s*(\\d{1,4})",
+            "الموسم\\s*(\\d{1,2})\\s*[,:–-]?\\s*الحلقة\\s*(\\d{1,4})",
+            "시즌\\s*(\\d{1,2})\\s*(\\d{1,4})\\s*[화회]");
+    /** The season alone, when a separator or other words stand before the episode ("Dark Staffel 2 | Folge 5", "第2期"). */
+    private static final Pattern[] FOREIGN_SEASON = fp(
+            "\\b(?:Staffel|Temporada|Saison|Stagione)\\s*(\\d{1,2})\\b", "시즌\\s*(\\d{1,2})", "第\\s*(\\d{1,2})\\s*[期季]");
+    /**
+     * The episode alone. Not when a year stands in brackets: that is a film's name ("It: Capítulo 2 (2019)", "Star
+     * Wars, épisode 1 : La Menace fantôme (1999)").
+     */
+    private static final Pattern[] FOREIGN_EP = fp(
+            "(?<!\\p{L})(?:Folge|Épisode|Epis[óo]dio|Cap[íi]tulo|Cap\\.|Puntata|Aflevering|Avsnitt)\\s*(\\d{1,4})\\b",
+            "\\b(\\d{1,4})\\s*серия",   // singular only: "BMW 3 серии" is the 3 Series
+            "(?:الحلقة|قسمت)\\s*(\\d{1,4})",
+            "(?<![\\d시즌제])(\\d{1,4})\\s*[화회](?![가-힣])",   // not "제59회": the 59th (awards, festivals)
+            "第\\s*(\\d{1,4})\\s*[話话集]");   // not 回: "第75回紅白" is the 75th
+    /** Apple TV+: "S2:E5", written together ("Galaxy S24: E3" is a phone). */
+    private static final Pattern APPLE_SE = compile("\\bS(\\d{1,2}):E(\\d{1,3})\\b");
+    private static final Pattern FILE_EPISODE = compile("(?<=\\S\\s)E(\\d{2,3})\\b");
+    private static final Pattern PELICULA = compile("\\bpel[íi]cula\\b", CI);
+    private static final Pattern SPACES = compile("\\s{2,}");
+    private static final Pattern BRACKET_YEAR = compile("[(\\[](?:19|20)\\d\\d[)\\]]");
+    private static final String[] WORD_NUMBERS = {"one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten",
+            "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"};
+    /**
+     * An episode as a word with its title after a colon: "Chapter Five: The Flea…", "Episode One: 1:23:45". Without
+     * the colon it is a film's ("It Chapter Two (2019)"); with digits too ("John Wick: Chapter 4").
+     */
+    private static final Pattern WORD_EPISODE = compile("\\b(chapter|episode)\\s+(one|two|three|four|five|six|seven|eight|nine|ten|"
+            + "eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)(?=\\s*:)", CI);
+    private static final Pattern BANNER = compile("(?:yeni\\s+sezon|sezon\\s+final[ıi]|yeni\\s+b[öo]l[üu]m|final\\s+b[öo]l[üu]m[üu]|new\\s+season|new\\s+episode)!?", CI);
     private static final Pattern IPTV_PREFIX = compile("^(?:TR|EN|DE|FR|AR|US|UK|ES|IT|NL|RU|AZ|GR)\\s*[|:]\\s*");
     private static final Pattern FILM_CUE = compile("\\btek\\s*par[çc]a\\b|\\b(?:t[üu]rk[çc]e\\s*dublaj|altyaz[ıi]l[ıi])(?:\\s+(?:full\\s*hd|hd|4k|1080p|720p|2160p))*\\s+izle\\b", CI);
     /** A film site's own name ("yerlifilm", "hdfilmcehennemi", "filmmodu"): its " - Yerli Film" segment is dropped with the site. */
@@ -213,6 +267,24 @@ final class TitleParser {
     /** Rewrites ways of writing a season or episode into the ones read below: "İkinci Sezon" → "2. Sezon", "Season IV" → "Season 4". */
     static String canonical(String t) {
         t = IPTV_PREFIX.matcher(t).replaceFirst("");
+        t = digits(t);   // Arabic and Persian digits
+        t = SERIES_PREFIX.matcher(t).replaceFirst("");   // "مسلسل …", "سریال …": the word "series" before the name
+        String before = t;
+        boolean filmLike = BRACKET_YEAR.matcher(t).find() || FILM_WORD.matcher(t).find() || PELICULA.matcher(t).find();
+        for (Pattern f : FOREIGN_SE) t = f.matcher(t).replaceAll(SE);
+        for (Pattern f : FOREIGN_SEASON) t = f.matcher(t).replaceAll(SN);
+        if (!filmLike) for (Pattern f : FOREIGN_EP) t = f.matcher(t).replaceAll(EP);
+        t = APPLE_SE.matcher(t).replaceAll("S$1E$2");
+        if (!t.equals(before)) t = SPACES.matcher(t).replaceAll(" ").trim();
+        Matcher we = WORD_EPISODE.matcher(t);   // "Stranger Things: Chapter Five: …", "Chernobyl – Episode One: …"
+        StringBuffer wb = new StringBuffer();
+        while (we.find()) {
+            int n = java.util.Arrays.asList(WORD_NUMBERS).indexOf(we.group(2).toLowerCase(Locale.ROOT)) + 1;
+            boolean named = !t.substring(0, we.start()).replaceAll("[\\s:|–—-]+$", "").trim().isEmpty();   // a show before it
+            we.appendReplacement(wb, n > 0 && named && !filmLike ? "Episode " + n : Matcher.quoteReplacement(we.group()));
+        }
+        we.appendTail(wb);
+        t = wb.toString();
         Matcher m = ORDINAL_SEASON.matcher(t);
         StringBuffer b = new StringBuffer();
         while (m.find()) {
@@ -233,6 +305,19 @@ final class TitleParser {
         t = S_COMMA_EP.matcher(t).replaceAll("S$1E$2");   // "S4, Ep2"
         t = HASH_EPISODE.matcher(t).replaceAll("$1 Bölüm $2");   // "Bizimkiler #5 | …"
         return t;
+    }
+
+    /** Arabic-Indic and Persian digits as 0–9. */
+    static String digits(String t) {
+        StringBuilder b = null;
+        for (int i = 0; i < t.length(); i++) {
+            char c = t.charAt(i);
+            int d = c >= '\u0660' && c <= '\u0669' ? c - '\u0660' : c >= '\u06F0' && c <= '\u06F9' ? c - '\u06F0' : -1;
+            if (d < 0) { if (b != null) b.append(c); continue; }
+            if (b == null) b = new StringBuilder(t.substring(0, i));
+            b.append((char) ('0' + d));
+        }
+        return b == null ? t : b.toString();
     }
 
     static int roman(String r) {
@@ -261,6 +346,7 @@ final class TitleParser {
             if (low.matches("[a-z0-9-]+\\.(com|net|org|tv|co|io|me|cc|xyz|live|site|pw|to)(\\.[a-z]{2})?")) continue;
             String norm = norm(s);
             if (!norm.isEmpty() && (CHANNELS.contains(norm) || (!host.isEmpty() && norm.equals(norm(host))))) continue;
+            if (BANNER.matcher(s).matches()) continue;   // "Yeni Sezon | Arka Sokaklar 680. Bölüm": a banner, not the name
             if (kept.length() > 0) kept.append(" - ");
             kept.append(s);
         }
@@ -271,8 +357,9 @@ final class TitleParser {
         // a file name: drop the extension, dots and underscores become spaces, all-lowercase gets capitals
         boolean scene = FILE_NAME.matcher(t).find();
         boolean file = scene || VIDEO_EXT.matcher(t).find();
-        boolean tagged = false;
+        boolean tagged = false, released = false;
         if (file) {
+            released = RELEASE_TAGS.matcher(t).find() || RESOLUTION.matcher(t).find();   // 720p, WEB-DL: a release
             tagged = scene || RELEASE_TAGS.matcher(t).find() || RESOLUTION.matcher(t).find();
             t = VIDEO_EXT.matcher(t).replaceAll("");
             if (scene) t = t.replace('.', ' ').replace('_', ' ');
@@ -302,6 +389,10 @@ final class TitleParser {
                 if (FILM_WORD.matcher(t).find()) { p.show = clean(t); return p; }   // "Eşkıya Filmi Bölüm 1": a film in parts
                 return series(p, t, m.start(), urlSeason(page), num(m.group(1)));
             }
+        }
+        if (scene && released) {   // a release file: "Ezel.E45.720p.WEB-DL.mkv" (not "BMW.E46.M3.Exhaust.Sound.mp4")
+            Matcher fe = FILE_EPISODE.matcher(t);
+            if (fe.find()) return series(p, t, fe.start(), urlSeason(page), num(fe.group(1)));
         }
         // anime releases come as files, or as titles that keep the group tag or the resolution
         boolean release = file || t.startsWith("[") || RESOLUTION.matcher(t).find();

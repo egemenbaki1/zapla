@@ -38,6 +38,12 @@ public class TitleParserCorpusTest {
     /** Sixth blind set (26 Dec 2026): written by an agent that never saw the parser; mixed sites, file names, sequels, anime. */
     @Test public void blind6() throws Exception { measure("basliklar-kor6.tsv"); }
 
+    /** Seventh blind set (27 Dec 2026): other languages' episode words, streaming services, Turkish platforms, home-server files, numbered names. */
+    @Test public void blind7() throws Exception { measure("basliklar-kor7.tsv"); }
+
+    /** Traps for the rules added after blind set 7: films with "Chapter", car codes like E46, podcasts, banners. */
+    @Test public void foreignTraps() throws Exception { measure("basliklar-tuzak-yabanci.tsv"); }
+
     /** Traps for the film-site cue (26 Dec 2026): episodes, lists, home pages and trailers on sites named "...film...". */
     @Test public void filmSiteTraps() throws Exception { measure("basliklar-tuzak-filmsite.tsv"); }
 
