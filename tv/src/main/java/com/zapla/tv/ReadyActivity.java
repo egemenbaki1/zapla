@@ -60,7 +60,30 @@ public class ReadyActivity extends Activity {
 
     private static final int BG = 0xFF0A0B0E;
     private static final int NAV_W = 340, CX = 384;   // menü genişliği, içeriğin sol kenarı
-    private static final String CONTINUE = "continue", NEXT = "next", FAV = "fav", DONE = "done", SERIES = "series";
+    private static final String CONTINUE = "continue", NEXT = "next", FAV = "fav", DONE = "done", SERIES = "series", LATER = "later", MATCH = "match";
+    /** The phone saved a page for later while Home is open: show it at once. Held here, the prefs keep only a weak reference. */
+    private final android.content.SharedPreferences.OnSharedPreferenceChangeListener laterListener = (p, k) -> {
+        if ("later".equals(k)) runOnUiThread(() -> { if (!isFinishing() && !isDestroyed()) { rebuild(); fetchLaterPosters(); } });
+    };
+
+    /** A page the phone just saved gets its poster now, not at the next visit (only pages still without one). */
+    private void fetchLaterPosters() {
+        final List<String> missing = new ArrayList<>();
+        for (JSONObject l : Library.later(this)) {
+            String p = l.optString("page");
+            if (!p.isEmpty() && !Library.artFile(this, p).exists()) missing.add(p);
+        }
+        if (missing.isEmpty()) return;
+        try {
+            io.execute(() -> {
+                for (String p : missing) {
+                    if (Thread.currentThread().isInterrupted()) return;
+                    Library.ensureArt(this, p);
+                    if (Library.artFile(this, p).exists()) runOnUiThread(() -> updatePosters(p));
+                }
+            });
+        } catch (java.util.concurrent.RejectedExecutionException closing) { /* the screen is closing */ }
+    }
     private static final int S_HOME = 0, S_SERIES = 1, S_FILMS = 2, S_FAVS = 3, S_DONE = 4, S_CONNECT = 5, S_EXIT = 6;
     private static String[] nav() { return new String[]{L.t("⌂    Ana Sayfa", "⌂    Home"), L.t("▤    Diziler", "▤    Series"), L.t("▶    Filmler", "▶    Films"), L.t("♡    Favoriler", "♡    Favourites"), L.t("✓    İzlenenler", "✓    Watched"), L.t("⇄    Bağlantı", "⇄    Connect"), L.t("✕    Çıkış", "✕    Exit")}; }
     private static String[] titles() { return new String[]{L.t("Ana Sayfa", "Home"), L.t("Diziler", "Series"), L.t("Filmler", "Films"), L.t("Favoriler", "Favourites"), L.t("İzlenenler", "Watched"), L.t("Bağlantı", "Connect"), ""}; }
@@ -72,6 +95,8 @@ public class ReadyActivity extends Activity {
         boolean done, started;
         JSONObject history, extras;
         Library.Name name;
+        String matchKind;   // MATCH cards: the TitleParser kind and year TMDB was asked with
+        int matchYear;
 
         String id() { return kind + "|" + (key != null ? key : page); }
     }
@@ -80,11 +105,13 @@ public class ReadyActivity extends Activity {
     private LinearLayout nav, content, info, buttons, rails, pairPanel, codeRow, connectPanel;
     private final List<TextView> navItems = new ArrayList<>();
     private int section = S_HOME;
-    private ImageView backdrop;
+    private ImageView backdrop, backdrop2;
+    private Ambient ambient;
+    private String heroShownId;   // the card the info strip last described: a new one slides in
     private TextView sectionTitle, sectionSub, statusText, eyebrow, infoTitle, infoEpisode, infoMeta, infoRemain;
     private LinearLayout infoProgress;
     private View infoFill, infoRest;
-    private TextView btnPlay, btnEpisodes, btnRestart, btnFav, btnWatched, btnRemove, dlgExit, dlgStay;
+    private TextView btnPlay, btnEpisodes, btnRestart, btnFav, btnWatched, btnMatch, btnRemove, dlgExit, dlgStay;
     private TextView loadingTitle, loadingText;
     private ScrollView railScroll;
     private String pendingSeries;
@@ -153,6 +180,8 @@ public class ReadyActivity extends Activity {
     @Override
     protected void onCreate(Bundle state) {
         super.onCreate(state);
+        LocalNet.ask(this);   // Android 17, target 37: the phone's connections to the TV need it
+        getSharedPreferences("library", MODE_PRIVATE).registerOnSharedPreferenceChangeListener(laterListener);
         if (android.os.Build.VERSION.SDK_INT >= 33) {
             getOnBackInvokedDispatcher().registerOnBackInvokedCallback(
                     android.window.OnBackInvokedDispatcher.PRIORITY_DEFAULT, this::backAction);
@@ -160,8 +189,9 @@ public class ReadyActivity extends Activity {
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN);
         Ui.init(this, Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels));
         CastService.start(this);
+        WatchNextSync.later(this);
         int restored = Backup.restorePending(this);   // zapla-backup.json left in Zapla's folder (moving to a new TV)
-        if (restored > 0) android.widget.Toast.makeText(this, L.t("Yedek geri yüklendi", "Backup restored"), android.widget.Toast.LENGTH_LONG).show();
+        if (restored > 0) Guide.toast(this, L.t("Yedek geri yüklendi", "Backup restored"), android.widget.Toast.LENGTH_LONG);
         NewEpisodes.schedule(this);
         if (getIntent() != null && getIntent().getBooleanExtra("noticetest", false))
             Notice.show(this, "WhatsApp", L.t("Deneme bildirimi", "Test notification"), L.t("Telefona gelen bildirimler TV'de böyle görünür.", "Notifications from your phone look like this on the TV."));
@@ -175,12 +205,18 @@ public class ReadyActivity extends Activity {
         FrameLayout backBox = new FrameLayout(this);
         backBox.setClipToOutline(true);
         backBox.setOutlineProvider(ViewOutlineProvider.BOUNDS);
+        // one background each: no offscreen layer needed while their alpha fades (a plain View would get one, full screen)
+        View room = new View(this) { @Override public boolean hasOverlappingRendering() { return false; } };
+        View room2 = new View(this) { @Override public boolean hasOverlappingRendering() { return false; } };
         backdrop = new ImageView(this);
-        backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        backdrop.setAlpha(0f);
-        if (android.os.Build.VERSION.SDK_INT >= 31)
-            backdrop.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(Ui.px(70), Ui.px(70), android.graphics.Shader.TileMode.CLAMP));
-        backBox.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
+        backdrop2 = new ImageView(this);
+        for (ImageView v : new ImageView[]{backdrop, backdrop2}) {
+            v.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            if (android.os.Build.VERSION.SDK_INT >= 31)
+                v.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(Ui.px(70), Ui.px(70), android.graphics.Shader.TileMode.CLAMP));
+            backBox.addView(v, new FrameLayout.LayoutParams(-1, -1));
+        }
+        ambient = new Ambient(backdrop, backdrop2, .45f, room, room2);
         root.addView(backBox, at(1000, 0, 920, 520));
         View fadeL = new View(this);
         fadeL.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{BG, 0xCC0A0B0E, 0x000A0B0E}));
@@ -188,6 +224,15 @@ public class ReadyActivity extends Activity {
         View fadeB = new View(this);
         fadeB.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x000A0B0E, BG}));
         root.addView(fadeB, at(1000, 300, 920, 220));
+        // ambiyans: the room's light in the poster's colour. Over the picture and its fades (under them, the fades'
+        // page-coloured edges drew a dark box in the lit room), under the text, the menu and the cards.
+        root.addView(room, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(room2, new FrameLayout.LayoutParams(-1, -1));
+        // the status line (dim text) sits over the picture's top edge: a bright poster left it at 3.8:1 even before the
+        // light; this shade keeps it readable over any picture and light (Ambient.TOP_SHADE)
+        View topShade = new View(this);
+        topShade.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, Ambient.TOP_SHADE));
+        root.addView(topShade, at(NAV_W, 0, 1920 - NAV_W, 170));   // full width: a box edge at x 1000 showed in the light
 
         buildNav();
         buildContent();
@@ -196,6 +241,8 @@ public class ReadyActivity extends Activity {
         buildDialog();
 
         setContentView(root);
+
+        Guide.attach(this);   // spoken guide (off unless turned on)
         restorePlace();
         handleResume(getIntent());
     }
@@ -238,6 +285,7 @@ public class ReadyActivity extends Activity {
             final int idx = i;
             TextView t = Ui.text(this, Ui.sans700, 25, Ui.INK_DIM);
             t.setText(NAV[i]);
+            t.setContentDescription(Spoken.nav(NAV[i]));   // a screen reader says the word, not the symbol
             t.setGravity(Gravity.CENTER_VERTICAL);
             t.setSingleLine(true);
             t.setPadding(Ui.px(24), 0, Ui.px(16), 0);
@@ -331,8 +379,9 @@ public class ReadyActivity extends Activity {
         btnRestart = button(L.t("↺   Baştan", "↺   From the start"), v -> { if (heroEntry != null) play(heroEntry, true); });
         btnFav = button(L.t("♡   Favori", "♡   Favourite"), v -> toggleFav());
         btnWatched = button(L.t("✓   İzlendi say", "✓   Mark as watched"), v -> markWatched());
+        btnMatch = button(L.t("✎   Eşleşmeyi düzelt", "✎   Fix the match"), v -> fixFilmMatch());
         btnRemove = button(L.t("Kaldır", "Remove"), v -> removeHero());
-        for (TextView b : new TextView[]{btnPlay, btnEpisodes, btnRestart, btnFav, btnWatched, btnRemove}) buttons.addView(b);
+        for (TextView b : new TextView[]{btnPlay, btnEpisodes, btnRestart, btnFav, btnWatched, btnMatch, btnRemove}) buttons.addView(b);
         LinearLayout.LayoutParams bl = new LinearLayout.LayoutParams(-2, -2);
         bl.topMargin = Ui.px(22);
         info.addView(buttons, bl);
@@ -457,6 +506,7 @@ public class ReadyActivity extends Activity {
     private TextView button(String text, View.OnClickListener l) {
         TextView b = Ui.text(this, Ui.sans700, 22, Ui.INK);
         b.setText(text);
+        Spoken.follow(b);   // a screen reader says "Play", not "▶ Play"
         b.setGravity(Gravity.CENTER);
         b.setSingleLine(true);
         b.setPadding(Ui.px(28), 0, Ui.px(28), 0);
@@ -481,7 +531,7 @@ public class ReadyActivity extends Activity {
         b.setShadowLayer(0, 0, 0, 0);
     }
 
-    private static int tint(String s) {
+    static int tint(String s) {   // also the series page's light without a poster
         int h = Math.abs((s == null ? "" : s).hashCode());
         return android.graphics.Color.HSVToColor(new float[]{h % 360, .55f, .42f});
     }
@@ -508,6 +558,11 @@ public class ReadyActivity extends Activity {
 
     /** Sedir'daki "İzlemeye devam et" kartı ya da oynatıcının "Sıradaki bölüm" isteği. */
     private void handleResume(Intent i) {
+        if (i != null && BuildConfig.DEBUG && i.getBooleanExtra("clipcheck", false)) {   // adb: focus clipping check
+            i.removeExtra("clipcheck");
+            ClipCheck.run(this, root);
+            return;
+        }
         // set the language from outside (tests, support): extra "lang" = "tr", "en" or "system"
         if (i != null && i.hasExtra("lang")) {
             String tag = i.getStringExtra("lang");
@@ -593,6 +648,8 @@ public class ReadyActivity extends Activity {
 
     @Override
     protected void onDestroy() {
+        getSharedPreferences("library", MODE_PRIVATE).unregisterOnSharedPreferenceChangeListener(laterListener);
+        ambient.release();
         grabber.cancel();
         io.shutdownNow();
         super.onDestroy();
@@ -763,13 +820,30 @@ public class ReadyActivity extends Activity {
         List<Entry> cont = new ArrayList<>(), done = new ArrayList<>(), favs = new ArrayList<>();
         Map<String, Entry> latestByPage = new HashMap<>();
         Set<String> seriesSeen = new HashSet<>();
+        final Map<String, Integer> watchRank = new HashMap<>();   // series key (or page) → place in history, 0 = newest
         for (JSONObject h : History.list(this)) {
             Entry e = fromHistory(h);
+            String rk = Library.seriesKey(e.page);
+            if (rk == null) rk = e.page;
+            if (!watchRank.containsKey(rk)) watchRank.put(rk, watchRank.size());
             if (!e.page.isEmpty() && !latestByPage.containsKey(e.page)) latestByPage.put(e.page, e);
             String sk = Library.seriesKey(e.page);
             boolean newest = sk == null || seriesSeen.add(sk);   // dizide yalnızca en son bölüm
             if (e.done) done.add(e);
             else if (newest && stillCurrent(e)) cont.add(e);
+        }
+        // saved on the phone for later: until it is played (then it is in the history and leaves this list)
+        List<Entry> later = new ArrayList<>();
+        for (JSONObject o : Library.later(this)) {
+            String pg = o.optString("page");
+            if (latestByPage.containsKey(pg)) { Library.removeLater(this, pg); continue; }
+            Entry e = new Entry();
+            e.kind = LATER;
+            e.page = pg;
+            e.title = o.optString("title");
+            if (e.title.isEmpty()) e.title = Library.host(pg);
+            e.name = Library.parse(e.title);
+            later.add(e);
         }
         for (JSONObject f : Library.favorites(this)) {
             Entry e = new Entry();
@@ -805,12 +879,18 @@ public class ReadyActivity extends Activity {
             railScroll.setVisibility(section == S_CONNECT ? View.GONE : View.VISIBLE);
             switch (section) {
                 case S_HOME:
-                    addRail(L.t("İzlemeye devam et", "Continue watching"), cont);
-                    addRail(L.t("Sıradaki bölümler", "Next episodes"), nextEps);
+                    // one card per series: the half-watched episode, or the next one once it is finished
+                    addRail(L.t("İzlemeye devam et", "Continue watching"), UpNext.merge(cont, nextEps, x -> Library.seriesKey(x.page), x -> {
+                        String rk = Library.seriesKey(x.page);
+                        Integer r = watchRank.get(rk != null ? rk : x.page);
+                        return r == null ? Integer.MAX_VALUE : r;
+                    }));
+                    addRail(L.t("Telefondan gelenler", "Sent from your phone"), later);
                     addRail(L.t("Dizilerim", "My series"), seriesEntries());
                     addRail(L.t("Favoriler", "Favourites"), favs);
                     addRail(L.t("Bilgisayarım", "My computer"), pcEntries);
                     addRail(L.t("Son izlenenler", "Recently watched"), done.size() > 12 ? done.subList(0, 12) : done);
+                    addRail(L.t("Eşleşme bekleyenler", "Waiting for a match"), unmatched());
                     break;
                 case S_SERIES:
                     addRail(L.t("Dizilerim", "My series"), seriesEntries());
@@ -854,6 +934,58 @@ public class ReadyActivity extends Activity {
             if (card != null) card.requestFocus();
             else if (section >= 0 && section < navItems.size()) navItems.get(section).requestFocus();
         });
+    }
+
+    /** Series and films TMDB found nothing for: no poster, no genre. One press opens "Fix the match". */
+    private List<Entry> unmatched() {
+        List<Entry> out = new ArrayList<>();
+        if (!Tmdb.enabled(this)) return out;
+        for (Catalog.Series cs : Catalog.all(this)) {
+            if (cs.name == null || cs.name.isEmpty() || !Tmdb.unmatched(this, TitleParser.SERIES, cs.name, 0)) continue;
+            out.add(matchEntry(TitleParser.SERIES, cs.name, 0, cs.key, cs.all().isEmpty() ? "" : cs.all().get(0).page));
+        }
+        for (Index.Show s : Index.shows(this, TitleParser.FILM)) {
+            if (s.name == null || s.name.isEmpty() || !Tmdb.unmatched(this, TitleParser.FILM, s.name, s.year)) continue;
+            out.add(matchEntry(TitleParser.FILM, s.name, s.year, s.key, s.items.get(0).optString("page")));
+        }
+        return out;
+    }
+
+    private static Entry matchEntry(String kind, String show, int year, String key, String page) {
+        Entry e = new Entry();
+        e.kind = MATCH;
+        e.key = kind + ":" + key;
+        e.page = page;
+        e.title = show;
+        e.name = new Library.Name();
+        e.name.show = show;
+        e.name.episode = TitleParser.SERIES.equals(kind) ? L.t("Dizi", "Series") : year > 0 ? L.t("Film · ", "Film · ") + year : L.t("Film", "Film");
+        e.matchKind = kind;
+        e.matchYear = year;
+        return e;
+    }
+
+    private void fixMatch(Entry e) {
+        MatchFixer.start(this, e.matchKind, e.name.show, e.matchYear, () -> {
+            rebuild();
+            if (heroEntry == null || byId.containsKey(heroEntry.id())) return;
+            // the card left its rail (matched now): the hero would keep describing it, so move to the first card
+            rails.postDelayed(() -> {   // after the dialog has gone and handed focus back (to the card that no longer exists)
+                if (isFinishing()) return;
+                View first = firstCard(rails);
+                if (first != null) first.requestFocus();
+                else showSectionInfo();
+            }, 300);
+        });
+    }
+
+    private static View firstCard(ViewGroup g) {
+        for (int i = 0; i < g.getChildCount(); i++) {
+            View c = g.getChildAt(i);
+            if (c.getTag() instanceof String && c.isFocusable()) return c;
+            if (c instanceof ViewGroup) { View f = firstCard((ViewGroup) c); if (f != null) return f; }
+        }
+        return null;
     }
 
     /** Films and other videos from the title index: unfinished first, then by genre (TMDB) or all, then the rest. */
@@ -928,7 +1060,8 @@ public class ReadyActivity extends Activity {
         infoProgress.setVisibility(View.GONE);
         infoRemain.setText("");
         buttons.setVisibility(View.GONE);
-        backdrop.animate().alpha(0f).setDuration(250).start();
+        ambient.clear();
+        heroShownId = null;
     }
 
     // ------------------------------------------------------------------ bağlantı bölümü
@@ -950,6 +1083,10 @@ public class ReadyActivity extends Activity {
         boolean granted = Settings.canDrawOverlays(this);
         TextView perm = button(granted ? L.t("●   Başka uygulama açıkken de yayın açılır", "●   Casts open even while another app is on") : L.t("Başka uygulama açıkken de yayın açılsın", "Open casts while another app is on"), v -> askOverlay());
         if (granted) { perm.setFocusable(false); perm.setTextColor(Ui.GREEN); perm.setBackground(null); perm.setPadding(0, 0, 0, 0); }
+        String permNote = L.t("İzin verilmezse telefondan yayın yalnızca " + Ui.BRAND + " açıkken gelir. İzin vermek için seçin.", "Without it, casts arrive only while " + Ui.BRAND + " is open. Select to allow.");
+        Spoken.live(perm, () -> Settings.canDrawOverlays(this)
+                ? Spoken.toggle(L.t("Başka uygulama açıkken de yayın açılması", "Opening casts while another app is on"), true, null)
+                : Spoken.toggle(L.t("Başka uygulama açıkken de yayın açılması", "Opening casts while another app is on"), false, permNote));
         connectPanel.addView(perm);
         if (!granted) {
             TextView note = Ui.text(this, Ui.sans500, 20, Ui.INK_DIM);
@@ -964,7 +1101,26 @@ public class ReadyActivity extends Activity {
             internalLaunch = true;
             startActivity(new android.content.Intent(this, LegalActivity.class));
         }));
-        options.addView(button(L.t("Telefon klavyesi", "Phone keyboard"), v -> keyboardConsent()));
+        TextView keyboard = button(L.t("Telefon klavyesi", "Phone keyboard"), v -> keyboardConsent());
+        Spoken.live(keyboard, () -> Spoken.toggle(L.t("Telefon klavyesi", "Phone keyboard"), TypeService.allowed(this) && TypeService.ready(),
+                TypeService.allowed(this) && TypeService.ready() ? L.t("Ayarlar için seçin", "Select for settings") : L.t("Açmak için seçin", "Select to turn on")));
+        options.addView(keyboard);
+        TextView guide = button(L.t("Sesli rehber", "Spoken guide"), v -> {
+            Guide.set(this, !Guide.on(this));
+            v.setContentDescription(Spoken.toggle(L.t("Sesli rehber", "Spoken guide"), Guide.on(this), null));
+        });
+        Spoken.live(guide, () -> Spoken.toggle(L.t("Sesli rehber", "Spoken guide"), Guide.on(this),
+                L.t("Odaktaki öğeyi sesli okur; TalkBack gerekmez", "Says what the focus is on; no TalkBack needed")));
+        options.addView(guide);
+        TextView voice = button(L.t("Net diyalog", "Clear dialogue"), v -> {
+            ClearVoice.set(this, !ClearVoice.on(this));
+            v.setContentDescription(Spoken.toggle(L.t("Net diyalog", "Clear dialogue"), ClearVoice.on(this), null));
+            Guide.toast(this, ClearVoice.on(this) ? L.t("Net diyalog açık: konuşmalar öne çıkar, ani yüksek sesler kısılır", "Clear dialogue on: voices stand out, sudden loud sounds are held down")
+                    : L.t("Net diyalog kapalı", "Clear dialogue off"), android.widget.Toast.LENGTH_SHORT);
+        });
+        Spoken.live(voice, () -> Spoken.toggle(L.t("Net diyalog", "Clear dialogue"), ClearVoice.on(this),
+                L.t("Konuşmaları öne çıkarır, ani yüksek sesleri kısar; az işitenler ve gece için", "Lifts voices and holds down sudden loud sounds; for hard of hearing and late nights")));
+        options.addView(voice);
         connectPanel.addView(options);
     }
 
@@ -985,8 +1141,8 @@ public class ReadyActivity extends Activity {
                     } catch (android.content.ActivityNotFoundException e) {
                         openingSettings = false;
                         TypeService.allow(this, allowed);
-                        android.widget.Toast.makeText(this, L.t("Ayarlar açılamadı", "Settings unavailable"),
-                                android.widget.Toast.LENGTH_SHORT).show();
+                        Guide.toast(this, L.t("Ayarlar açılamadı", "Settings unavailable"),
+                                android.widget.Toast.LENGTH_SHORT);
                     }
                 });
         if (allowed) prompt.setNeutralButton(L.t("İzni geri al", "Revoke access"), (dialog, which) -> TypeService.allow(this, false));
@@ -1016,7 +1172,7 @@ public class ReadyActivity extends Activity {
             int seen = 0;
             for (Catalog.Episode ep : eps) if (pr.watched(ep)) seen++;
             Catalog.Episode t = Catalog.resumeTarget(cs, pr);
-            e.name.episode = L.t(cs.seasons.size() + " Sezon · " + eps.size() + " Bölüm", cs.seasons.size() + " seasons · " + eps.size() + " episodes");
+            e.name.episode = L.t(cs.seasons.size() + " Sezon · " + eps.size() + " Bölüm", L.n(cs.seasons.size(), "season", "seasons") + " · " + L.n(eps.size(), "episode", "episodes"));
             e.pos = seen;
             e.dur = eps.size();
             e.done = t == null && !eps.isEmpty();
@@ -1063,6 +1219,7 @@ public class ReadyActivity extends Activity {
             byId.put(e.id(), e);
             row.addView(card(e, rail));
         }
+        if (row.getChildCount() == 0) return;   // every card already sits higher up (a film in two genres): no empty heading
         hs.addView(row);
         rail.addView(hs);
         rails.addView(rail);
@@ -1133,7 +1290,8 @@ public class ReadyActivity extends Activity {
                 railScroll.smoothScrollTo(0, rail.getTop());   // odaktaki raf görünür alanın en üstünde
             }
         });
-        card.setOnClickListener(v -> { if (e.kind.equals(SERIES)) openSeries(e); else play(e, false); });
+        card.setContentDescription(Spoken.card(e.name.show, e.name.episode, spokenState(e)));
+        card.setOnClickListener(v -> { if (e.kind.equals(MATCH)) fixMatch(e); else if (e.kind.equals(SERIES)) openSeries(e); else play(e, false); });
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(Ui.px(410), Ui.px(186));
         lp.rightMargin = Ui.px(26);
         card.setLayoutParams(lp);
@@ -1158,6 +1316,17 @@ public class ReadyActivity extends Activity {
         return seen + " / " + total + L.t(" bölüm izlendi", " episodes watched");
     }
 
+    /** The card's state as a screen reader says it: the same facts as its badge, in plain words. */
+    private String spokenState(Entry e) {
+        if (e.kind.equals(SERIES)) return seriesMetaText(e.done, e.pos, e.dur, e.started, e.title);
+        if (e.kind.equals(NEXT)) return L.t("yeni bölüm", "new episode");
+        if (e.done) return L.t("izlendi", "watched");
+        if (e.kind.equals(LATER)) return L.t("telefondan, sonra izle", "from your phone, watch later");
+        if (e.kind.equals(MATCH)) return L.t("eşleşme bekliyor, seçince düzelt", "needs a match, select to fix");
+        if (e.dur <= 0) return e.kind.equals(FAV) ? L.t("favori", "favourite") : "";
+        return Spoken.duration(History.time(Math.max(0, e.dur - e.pos))) + L.t(" kaldı", " left");
+    }
+
     private View footer(Entry e) {
         if (e.kind.equals(SERIES)) {
             int color = e.done ? Ui.GREEN : (e.pos == 0 && !e.started ? Ui.INK_DIM : Ui.RED);
@@ -1165,6 +1334,8 @@ public class ReadyActivity extends Activity {
         }
         if (e.kind.equals(NEXT)) return badge(L.t("YENİ BÖLÜM", "NEW EPISODE"), Ui.RED);
         if (e.done) return badge(L.t("İZLENDİ ✓", "WATCHED ✓"), Ui.GREEN);
+        if (e.kind.equals(LATER)) return badge(L.t("SONRA İZLE", "WATCH LATER"), Ui.INK_DIM);
+        if (e.kind.equals(MATCH)) return badge(L.t("✎ EŞLEŞTİR", "✎ FIX MATCH"), Ui.RED);
         if (e.dur <= 0) return badge(e.kind.equals(FAV) ? L.t("♡ FAVORİ", "♡ FAVOURITE") : Library.host(e.page).toUpperCase(java.util.Locale.ROOT), Ui.INK_DIM);
         LinearLayout box = new LinearLayout(this);
         box.setOrientation(LinearLayout.VERTICAL);
@@ -1195,16 +1366,21 @@ public class ReadyActivity extends Activity {
     // ------------------------------------------------------------------ bilgi şeridi (odaklanan içerik)
     private void showHero(Entry e) {
         heroEntry = e;
+        if (e.kind.equals(MATCH)) { showMatchHero(e); return; }
         boolean series = e.kind.equals(SERIES), next = e.kind.equals(NEXT);
         boolean partial = !series && !e.done && e.dur > 0 && e.pos > 0 && !next;
-        eyebrow.setText(series ? L.t("DİZİ", "SERIES") : next ? L.t("SIRADAKİ BÖLÜM", "NEXT EPISODE") : e.kind.equals(FAV) ? L.t("FAVORİ", "FAVOURITE") : e.done ? L.t("İZLENDİ", "WATCHED") : L.t("İZLEMEYE DEVAM ET", "CONTINUE WATCHING"));
+        eyebrow.setText(series ? L.t("DİZİ", "SERIES") : next ? L.t("SIRADAKİ BÖLÜM", "NEXT EPISODE") : e.kind.equals(FAV) ? L.t("FAVORİ", "FAVOURITE") : e.kind.equals(LATER) ? L.t("TELEFONDAN · SONRA İZLE", "FROM YOUR PHONE · WATCH LATER") : e.done ? L.t("İZLENDİ", "WATCHED") : L.t("İZLEMEYE DEVAM ET", "CONTINUE WATCHING"));
         eyebrow.setTextColor(e.done && !next ? Ui.GREEN : Ui.RED);
         infoTitle.setText(e.name.show);
         infoEpisode.setText(e.name.episode);
         infoEpisode.setVisibility(e.name.episode.isEmpty() ? View.GONE : View.VISIBLE);
         String host = Library.host(e.page);
         if (series) infoMeta.setText(host + "   ·   " + seriesMetaText(e.done, e.pos, e.dur, e.started, e.title));
-        else infoMeta.setText(host + (e.dur > 0 ? "   ·   " + History.time(e.dur) : ""));
+        else {
+            TitleParser.Parsed fp = filmOf(e);
+            String tm = fp == null ? null : MatchFixer.line(this, TitleParser.FILM, fp.show, fp.year);
+            infoMeta.setText(host + (e.dur > 0 ? "   ·   " + History.time(e.dur) : "") + (tm != null ? "   ·   " + tm : ""));
+        }
         boolean bar = partial || (series && e.pos > 0 && !e.done);
         infoProgress.setVisibility(bar ? View.VISIBLE : View.GONE);
         infoRemain.setText("");
@@ -1229,19 +1405,74 @@ public class ReadyActivity extends Activity {
         btnFav.setVisibility(!series && !e.page.isEmpty() ? View.VISIBLE : View.GONE);
         btnFav.setText(Library.isFavorite(this, e.page) ? L.t("✓   Favorilerde", "✓   In favourites") : L.t("♡   Favori", "♡   Favourite"));
         btnWatched.setVisibility(!series && (next || (!e.done && e.history != null)) ? View.VISIBLE : View.GONE);
-        btnRemove.setVisibility(!series && e.history != null && !next && !e.kind.equals(FAV) ? View.VISIBLE : View.GONE);
+        btnMatch.setVisibility(!series && Tmdb.enabled(this) && filmOf(e) != null ? View.VISIBLE : View.GONE);
+        btnRemove.setVisibility(!series && (e.kind.equals(LATER) || (e.history != null && !next && !e.kind.equals(FAV))) ? View.VISIBLE : View.GONE);
         buttons.setVisibility(View.VISIBLE);
 
-        Bitmap b = Library.art(this, e.page, 400);
-        backdrop.setImageBitmap(b);
-        backdrop.animate().alpha(b == null ? 0f : .45f).setDuration(300).start();
+        ambient.show(e.page, () -> Library.art(this, e.page, 400), tint(e.name.show));
+        arrive(e);
+    }
+
+    /**
+     * A new card in focus: its text comes in from a little to the right and brightens, so the eye sees that the strip
+     * now speaks of another card (it was rewritten in one frame). The same card refreshed (favourite toggled) does not
+     * move. With animations removed in the TV's settings the text is simply there.
+     */
+    private void arrive(Entry e) {
+        String id = e.id();
+        if (id.equals(heroShownId)) return;
+        heroShownId = id;
+        info.animate().cancel();
+        if (!android.animation.ValueAnimator.areAnimatorsEnabled()) { info.setAlpha(1f); info.setTranslationX(0); return; }
+        info.setAlpha(.25f);
+        info.setTranslationX(Ui.px(18));
+        info.animate().alpha(1f).translationX(0).setDuration(240)
+                .setInterpolator(new android.view.animation.DecelerateInterpolator(1.8f)).start();
+    }
+
+    /** A series or film TMDB found nothing for: say so, and make "Fix the match" the one action. */
+    private void showMatchHero(Entry e) {
+        eyebrow.setText(L.t("TMDB'DE BULUNAMADI", "NOT FOUND ON TMDB"));
+        eyebrow.setTextColor(Ui.RED);
+        infoTitle.setText(e.name.show);
+        infoEpisode.setText(e.name.episode);
+        infoEpisode.setVisibility(View.VISIBLE);
+        infoMeta.setText(L.t("Afiş, tür ve özet için doğru kaydı seçin ya da başka bir adla arayın.",
+                "Pick the right entry, or search under another name, to get the poster, genres and summary."));
+        infoProgress.setVisibility(View.GONE);
+        infoRemain.setText("");
+        btnPlay.setText(L.t("✎   Eşleştir", "✎   Fix the match"));
+        btnPlay.setOnClickListener(v -> { if (heroEntry != null && heroEntry.kind.equals(MATCH)) fixMatch(heroEntry); });
+        for (View b : new View[]{btnEpisodes, btnRestart, btnFav, btnWatched, btnMatch, btnRemove}) b.setVisibility(View.GONE);
+        buttons.setVisibility(View.VISIBLE);
+        ambient.clear();
+        arrive(e);
+    }
+
+    /** The film this card is, as the library parsed it; null for episodes and other videos. */
+    private static TitleParser.Parsed filmOf(Entry e) {
+        if (e == null) return null;
+        TitleParser.Parsed p = TitleParser.parse(e.title, e.page);
+        return TitleParser.FILM.equals(p.kind) && !p.show.isEmpty() ? p : null;
+    }
+
+    /** A film matched to the wrong TMDB entry (genres, where it streams): pick the right one; the Films rails follow. */
+    private void fixFilmMatch() {
+        Entry e = heroEntry;
+        TitleParser.Parsed p = filmOf(e);
+        if (p == null) return;
+        MatchFixer.start(this, TitleParser.FILM, p.show, p.year, () -> {
+            rebuild();
+            if (heroEntry != null) showHero(heroEntry);
+            btnMatch.requestFocus();
+        });
     }
 
     private void toggleFav() {
         Entry e = heroEntry;
         if (e == null || e.page.isEmpty()) return;
         boolean added = Library.toggleFavorite(this, e.page, e.title, e.extras);
-        android.widget.Toast.makeText(this, added ? L.t("Favorilere eklendi", "Added to favourites") : L.t("Favorilerden çıkarıldı", "Removed from favourites"), android.widget.Toast.LENGTH_SHORT).show();
+        Guide.toast(this, added ? L.t("Favorilere eklendi", "Added to favourites") : L.t("Favorilerden çıkarıldı", "Removed from favourites"), android.widget.Toast.LENGTH_SHORT);
         rebuild();
         btnFav.requestFocus();
     }
@@ -1252,14 +1483,21 @@ public class ReadyActivity extends Activity {
         History.markWatched(this, e.key, e.page, e.title);
         pendingSeries = Library.seriesKey(e.page);
         focusedId = "done|" + (e.key != null ? e.key : e.page);
-        android.widget.Toast.makeText(this, e.name.show + (e.name.episode.isEmpty() ? "" : " · " + e.name.episode) + L.t(" izlendi sayıldı", " marked as watched"),
-                android.widget.Toast.LENGTH_SHORT).show();
+        Guide.toast(this, e.name.show + (e.name.episode.isEmpty() ? "" : " · " + e.name.episode) + L.t(" izlendi sayıldı", " marked as watched"),
+                android.widget.Toast.LENGTH_SHORT);
         rebuild();
         refreshInBackground();
     }
 
     private void removeHero() {
         Entry e = heroEntry;
+        if (e != null && e.kind.equals(LATER)) {   // taken off the phone's list
+            Library.removeLater(this, e.page);
+            focusedId = null;
+            rebuild();
+            focusContent();
+            return;
+        }
         if (e == null || e.key == null) return;
         History.removeItem(this, e.key);
         focusedId = null;
@@ -1276,6 +1514,7 @@ public class ReadyActivity extends Activity {
                 @Override public void ready(Intent player) {
                     if (seq != loadSeq) return;
                     hideLoading();
+                    if (LATER.equals(e.kind)) Library.removeLater(ReadyActivity.this, e.page);   // it plays now: the catalog and history take over
                     internalLaunch = !fromOutside;
                     fromOutside = false;
                     startActivity(player.putExtra("fromStart", fromStart));
@@ -1331,8 +1570,11 @@ public class ReadyActivity extends Activity {
             if (sk != null && !latestBySeries.containsKey(sk)) latestBySeries.put(sk, e);
         }
         for (JSONObject f : Library.favorites(this)) if (!pages.contains(f.optString("page"))) pages.add(f.optString("page"));
+        // "sent from your phone" cards had no poster until they were played: they are looked up like the others
+        for (JSONObject l : Library.later(this)) { String lp = l.optString("page"); if (!lp.isEmpty() && !pages.contains(lp)) pages.add(lp); }
 
         io.execute(() -> {
+            Library.dropOldArtFails(this);
             for (String p : pages) {
                 if (Thread.currentThread().isInterrupted()) return;
                 boolean had = Library.artFile(this, p).exists();
@@ -1409,7 +1651,7 @@ public class ReadyActivity extends Activity {
             openingSettings = true;
             startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:" + getPackageName())));
         } catch (Exception e) {
-            android.widget.Toast.makeText(this, L.t("Bu cihaz izin ekranını desteklemiyor", "This device has no permission screen for this"), android.widget.Toast.LENGTH_LONG).show();
+            Guide.toast(this, L.t("Bu cihaz izin ekranını desteklemiyor", "This device has no permission screen for this"), android.widget.Toast.LENGTH_LONG);
         }
     }
 

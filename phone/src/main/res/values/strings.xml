@@ -117,6 +117,8 @@
     <string name="unreachable_body">Couldn’t reach your TV. %1$s TV closes when you leave it so it doesn’t use memory. Open %1$s TV on your TV and try again.\n\nIf it’s open, make sure your TV and phone are on the same Wi‑Fi.</string>
     <string name="appclosed_body">Your TV is in another app right now. Open %1$s TV on your TV and tap “Play on TV” again.\n\nTip: if you allow “Open casts over other apps” on the TV, you won’t need this step.</string>
     <string name="cast_ok">Playing on TV</string>
+    <string name="later_ok">Saved on the TV: open it from Home, under “Sent from your phone”</string>
+    <string name="later_no_page">Open a page with a video first</string>
     <string name="send_failed">Couldn’t send: %1$s</string>
     <string name="tv_unreachable_short">Couldn’t reach your TV</string>
     <string name="auto_quality">Auto (based on connection speed)</string>
@@ -135,6 +137,18 @@
     <string name="set_sub_size">Subtitle size</string>
     <string name="set_sub_pos">Subtitle position</string>
     <string name="set_sub_delay">Subtitle delay</string>
+    <string name="set_audio_delay">Audio delay</string>
+    <string name="set_frame_rate">Match frame rate</string>
+    <string name="set_guide">Spoken guide on the TV</string>
+    <string name="set_clear_voice">Clear dialogue</string>
+    <string name="set_mono">Mono sound</string>
+    <string name="mono_title">Mono sound (the whole sound in both ears; for viewers who hear with one ear)</string>
+    <string name="set_spoken_subs">Read subtitles aloud</string>
+    <string name="spoken_subs_title">Read subtitles aloud (the TV reads each subtitle line and lowers the film meanwhile; for viewers who cannot see or quickly read them)</string>
+    <string name="clear_voice_title">Clear dialogue (voices stand out, sudden loud sounds are held down; for hard of hearing and late nights)</string>
+    <string name="guide_title">Spoken guide (the TV says what the remote\'s focus is on, without TalkBack)</string>
+    <string name="frame_rate_title">Match frame rate (the TV switches to the video\'s rate, so films don\'t judder; the screen may go dark for a moment when a video starts)</string>
+    <string name="audio_delay_title">Audio delay (− if the sound comes after the picture: Bluetooth headphones, hearing aids, soundbars; + if before)</string>
     <string name="sec_fmt">%1$s s</string>
     <string name="set_aspect">Aspect ratio</string>
     <string name="settings_title">Playback settings</string>
@@ -147,6 +161,10 @@
     <string name="pos_bottom">At the bottom</string>
     <string name="pos_raised">Slightly raised</string>
     <string name="pos_high">Higher</string>
+    <string name="set_sub_look">Subtitle look</string>
+    <string name="look_outline">White outline</string>
+    <string name="look_box">Dark box</string>
+    <string name="look_yellow">Yellow outline</string>
     <string name="aspect_fit">Fit (normal)</string>
     <string name="aspect_zoom">Zoom (fill black bars)</string>
     <string name="aspect_stretch">Stretch to screen</string>
@@ -192,4 +210,10 @@
     <string name="lang_system_sub">Follows your device language</string>
     <string name="lang_untranslated">Not translated yet · shown in English</string>
     <string name="lang_translated">Translated</string>
+    <string name="library_restore_title">Bring your library to this TV?</string>
+    <string name="library_restore_msg">This TV has no watch history or favourites yet. Your phone kept a copy from your other TV (%1$d items). Nothing on this TV is replaced.</string>
+    <string name="library_restore_ok">Bring it over</string>
+    <string name="library_restore_no">Not now</string>
+    <string name="library_restored">Library brought over</string>
+    <string name="library_restore_failed">Couldn\'t bring the library over</string>
 </resources>

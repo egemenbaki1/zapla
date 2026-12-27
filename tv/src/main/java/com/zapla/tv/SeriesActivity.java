@@ -21,6 +21,8 @@ import android.widget.TextView;
 
 import java.util.List;
 
+import org.json.JSONObject;
+
 /**
  * Dizi sayfası (Netflix tarzı): afiş, konu, ilerleme, "Devam et", sezon sekmeleri ve bölüm kartları.
  * Bölümler telefona gerek kalmadan buradan açılır; kaldığı yerden devam eder.
@@ -34,8 +36,9 @@ public class SeriesActivity extends Activity {
     private int season;
     private Catalog.Episode focusedEp;
 
-    private ImageView backdrop, poster;
-    private TextView initial, title, meta, desc, progressText, btnResume, btnStart, btnFav, btnMark;
+    private ImageView backdrop, backdrop2, poster;
+    private Ambient ambient;   // the backdrop cross-fades in and the room takes the poster's colour, as on Home
+    private TextView initial, title, meta, where, match, desc, progressText, btnResume, btnStart, btnFav, btnMark, btnMatch;
     private LinearLayout tabs, episodes;
     private HorizontalScrollView epScroll;
     private FrameLayout root, loading;
@@ -71,11 +74,17 @@ public class SeriesActivity extends Activity {
         backBox.setClipToOutline(true);
         backBox.setOutlineProvider(ViewOutlineProvider.BOUNDS);
         backdrop = new ImageView(this);
-        backdrop.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        backdrop.setAlpha(.5f);
-        if (android.os.Build.VERSION.SDK_INT >= 31)
-            backdrop.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(Ui.px(60), Ui.px(60), android.graphics.Shader.TileMode.CLAMP));
-        backBox.addView(backdrop, new FrameLayout.LayoutParams(-1, -1));
+        backdrop2 = new ImageView(this);
+        for (ImageView v : new ImageView[]{backdrop, backdrop2}) {
+            v.setScaleType(ImageView.ScaleType.CENTER_CROP);
+            if (android.os.Build.VERSION.SDK_INT >= 31)
+                v.setRenderEffect(android.graphics.RenderEffect.createBlurEffect(Ui.px(60), Ui.px(60), android.graphics.Shader.TileMode.CLAMP));
+            backBox.addView(v, new FrameLayout.LayoutParams(-1, -1));
+        }
+        // one background each: no offscreen layer while their alpha fades
+        View room = new View(this) { @Override public boolean hasOverlappingRendering() { return false; } };
+        View room2 = new View(this) { @Override public boolean hasOverlappingRendering() { return false; } };
+        ambient = new Ambient(backdrop, backdrop2, .5f, room, room2);
         root.addView(backBox, at(760, 0, 1160, 760));
         View fadeL = new View(this);
         fadeL.setBackground(new GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT, new int[]{BG, 0xE60A0B0E, 0x660A0B0E, 0x000A0B0E}));
@@ -83,6 +92,9 @@ public class SeriesActivity extends Activity {
         View fadeB = new View(this);
         fadeB.setBackground(new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0x000A0B0E, 0xCC0A0B0E, BG}));
         root.addView(fadeB, at(0, 420, 1920, 360));
+        // ambiyans: over the picture and its fades, under the text, the poster and the episodes (as on Home)
+        root.addView(room, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(room2, new FrameLayout.LayoutParams(-1, -1));
 
         TextView brand = Ui.text(this, Ui.sans700, 22, Ui.INK);
         brand.setText(Ui.BRAND.toUpperCase(new java.util.Locale("tr", "TR")) + L.t("   ·   DİZİ", "   ·   SERIES"));
@@ -100,6 +112,14 @@ public class SeriesActivity extends Activity {
         meta = Ui.text(this, Ui.sans600, 25, Ui.INK);
         meta.setPadding(0, Ui.px(16), 0, 0);
         hero.addView(meta);
+        where = Ui.text(this, Ui.sans600, 21, Ui.INK_DIM);   // where it streams legally here (TMDB · JustWatch)
+        where.setPadding(0, Ui.px(10), 0, 0);
+        where.setVisibility(View.GONE);
+        hero.addView(where);
+        match = Ui.text(this, Ui.sans500, 19, Ui.INK_DIM);   // which TMDB entry this series was matched to
+        match.setPadding(0, Ui.px(8), 0, 0);
+        match.setVisibility(View.GONE);
+        hero.addView(match);
         desc = Ui.text(this, Ui.sans500, 23, Ui.INK_DIM);
         desc.setShadowLayer(0, 0, 0, 0);
         desc.setMaxLines(3);
@@ -120,6 +140,8 @@ public class SeriesActivity extends Activity {
         buttons.addView(btnResume);
         buttons.addView(btnStart);
         buttons.addView(btnFav);
+        btnMatch = button(L.t("✎   Eşleşmeyi düzelt", "✎   Fix the match"), v -> MatchFixer.start(this, TitleParser.SERIES, series.name, 0, this::fill));
+        buttons.addView(btnMatch);
         LinearLayout.LayoutParams blp = new LinearLayout.LayoutParams(-2, -2);
         blp.topMargin = Ui.px(30);
         hero.addView(buttons, blp);
@@ -164,7 +186,7 @@ public class SeriesActivity extends Activity {
         root.addView(epScroll, at(0, 756, 1920, 214));
 
         btnMark = button(L.t("✓   Buraya kadar izlendi say", "✓   Mark watched up to here"), v -> markFocused());
-        btnMark.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Ui.px(20));
+        btnMark.setTextSize(android.util.TypedValue.COMPLEX_UNIT_PX, Ui.sized(20));
         FrameLayout.LayoutParams mlp = new FrameLayout.LayoutParams(-2, Ui.px(56));
         mlp.leftMargin = Ui.px(96);
         mlp.topMargin = Ui.px(984);
@@ -195,6 +217,8 @@ public class SeriesActivity extends Activity {
         root.addView(loading, new FrameLayout.LayoutParams(-1, -1));
 
         setContentView(root);
+
+        Guide.attach(this);   // spoken guide (off unless turned on)
     }
 
     // ------------------------------------------------------------------ yardımcılar
@@ -214,6 +238,7 @@ public class SeriesActivity extends Activity {
     private TextView button(String text, View.OnClickListener l) {
         TextView b = Ui.text(this, Ui.sans700, 25, Ui.INK);
         b.setText(text);
+        Spoken.follow(b);   // a screen reader says "Play", not "▶ Play"
         b.setGravity(Gravity.CENTER);
         b.setSingleLine(true);
         b.setPadding(Ui.px(32), 0, Ui.px(32), 0);
@@ -255,7 +280,20 @@ public class SeriesActivity extends Activity {
         title.setText(series.name);
         int seasons = series.seasons.size(), total = series.count(), seen = 0;
         for (Catalog.Episode e : series.all()) if (progress.watched(e)) seen++;
-        meta.setText(L.t(seasons + " Sezon   ·   " + total + " Bölüm   ·   ", seasons + " seasons   ·   " + total + " episodes   ·   ") + series.site);
+        meta.setText(L.t(seasons + " Sezon   ·   " + total + " Bölüm   ·   ", L.n(seasons, "season", "seasons") + "   ·   " + L.n(total, "episode", "episodes") + "   ·   ") + series.site);
+        boolean tmdb = Tmdb.enabled(this);
+        btnMatch.setVisibility(tmdb ? View.VISIBLE : View.GONE);
+        JSONObject m = Tmdb.meta(this, TitleParser.SERIES, series.name, 0);
+        String ml = Tmdb.label(m);
+        match.setText(ml != null ? "TMDB:  " + ml + (m.optBoolean("manual") ? L.t("   ·   elle seçildi", "   ·   chosen by you") : "")
+                : L.t("TMDB:  eşleşme yok", "TMDB:  no match"));
+        match.setVisibility(tmdb ? View.VISIBLE : View.GONE);
+        where.setVisibility(View.GONE);
+        Tmdb.whereLater(this, TitleParser.SERIES, series.name, 0, line -> {
+            if (isDestroyed()) return;
+            where.setText(L.t("Yayında:  ", "Streaming on:  ") + line + "   ·   JustWatch");
+            where.setVisibility(View.VISIBLE);
+        });
         desc.setText(series.description == null ? "" : series.description);
         desc.setVisibility(series.description == null || series.description.isEmpty() ? View.GONE : View.VISIBLE);
         progressText.setText(seen == 0 ? L.t("HENÜZ İZLENMEDİ", "NOT STARTED YET") : seen == total ? L.t("TÜM BÖLÜMLER İZLENDİ ✓", "ALL EPISODES WATCHED ✓") : seen + " / " + total + L.t(" BÖLÜM İZLENDİ", " EPISODES WATCHED"));
@@ -276,7 +314,11 @@ public class SeriesActivity extends Activity {
         String artPage = first();
         Bitmap bm = Library.art(this, artPage, 400);
         poster.setImageBitmap(bm);
-        backdrop.setImageBitmap(bm);
+        // the same poster again (fill runs after every change) keeps the picture; a new one (the match was fixed, the
+        // poster arrived) cross-fades in. Without a poster the series' own tile colour lights the room.
+        java.io.File af = bm == null ? null : Library.artFile(this, artPage);
+        Object artKey = af == null ? null : af.getPath() + "@" + af.lastModified();
+        ambient.show(artKey, () -> bm, ReadyActivity.tint(series.name));
         initial.setText(series.name == null || series.name.isEmpty() ? "?" : series.name.substring(0, 1).toUpperCase(new java.util.Locale("tr")));
 
         if (season == 0) season = target != null ? target.season : series.seasons.firstKey();
@@ -391,6 +433,9 @@ public class SeriesActivity extends Activity {
             col.addView(track, new LinearLayout.LayoutParams(-1, Ui.px(5)));
         }
         card.addView(col, new FrameLayout.LayoutParams(-1, -1));
+        // read once, in words: "3. Bölüm, 1. Sezon, izlendi" (not the big number, then the same again)
+        card.setContentDescription(L.episode(e.number) + ", " + (e.finale ? L.t("sezon finali", "season finale") : L.season(e.season))
+                + (watched ? L.t(", izlendi", ", watched") : frac > 0 ? L.t(", yarım kaldı, yüzde ", ", part watched, ") + Math.round(frac * 100) + L.t("", " percent") : ""));
 
         View ring = new View(this);
         GradientDrawable rg = Ui.rounded(20, 0, 0);
@@ -507,6 +552,7 @@ public class SeriesActivity extends Activity {
     @Override
     protected void onDestroy() {
         if (grabber != null) grabber.cancel();
+        if (ambient != null) ambient.release();
         super.onDestroy();
     }
 }

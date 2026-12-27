@@ -1,0 +1,94 @@
+# Kör test seti 6 (26 Ara 2026): ayrıştırıcının koduna bakılmadan yazıldı.
+# Biçim: kind|show|season|episode|year<TAB>BAŞLIK<TAB>URL
+# Kural: sezon yazmayan bölümde sezon 1; filmde yıl yoksa 0.
+# Ölçüm: kör 88/90 = %97,8 (tür adı yazımı ayrı: yazara 'movie' denmişti, ayrıştırıcının adı 'film'; 35 satırda düzeltildi, içerik değişmedi). İki gerçek ıska: yılsız film, site adı "Yerli Film" kesiliyor; "Türkçe Dublaj Full HD İzle". Düzeltmeyle 90/90; diğer setler %100 kaldı.
+series|Yalı Çapkını|2|15|0	Yalı Çapkını 2. Sezon 15. Bölüm İzle | DiziBox	https://www.dizibox.example/yali-capkini-2-sezon-15-bolum-izle/
+series|Kuruluş Osman|5|164|0	Kuruluş Osman 5. Sezon 164. Bölüm Full HD İzle – Dizigom	https://dizigom.example/kurulus-osman-164-bolum-hd
+series|Teşkilat|1|105|0	Teşkilat Bölüm 105 Tek Parça İzle - TRT İzle	https://www.trtizle.example/dizi/teskilat/bolum-105
+series|Squid Game|2|3|0	Squid Game 2. Sezon 3. Bölüm Türkçe Dublaj İzle - Dizipal	https://dizipal.example/dizi/squid-game/sezon-2/bolum-3
+series|9-1-1|7|4|0	9-1-1 Season 7 Episode 4 Online Free - WatchSeries	https://watchseries.example/9-1-1-season-7-episode-4
+series|The Last of Us|1|3|0	The.Last.of.Us.S01E03.2160p.HMAX.WEB-DL.DDP5.1.Atmos.HDR.H.265-FLUX.mkv	http://192.168.1.20/diziler/The.Last.of.Us.S01E03.2160p.HMAX.WEB-DL.DDP5.1.Atmos.HDR.H.265-FLUX.mkv
+series|Severance|2|5|0	Severance - S02E05 - Trojan's Horse.mkv	http://192.168.1.20:32400/library/parts/48211/Severance%20-%20S02E05%20-%20Trojan%27s%20Horse.mkv
+series|Dark|1|2|0	Dark (2017) - S01E02 - Lies.mkv	http://192.168.1.20:8096/Videos/Dark%20(2017)%20-%20S01E02%20-%20Lies.mkv
+series|One Piece|1|1089|0	One Piece 1089. Bölüm Türkçe Altyazılı İzle - AnimeciX	https://animecix.example/one-piece-1089-bolum
+series|Jujutsu Kaisen|2|14|0	Jujutsu Kaisen 2. Sezon 14. Bölüm Türkçe Altyazılı – TurkAnime	https://www.turkanime.example/video/jujutsu-kaisen-2-sezon-14-bolum
+series|Attack on Titan|4|28|0	Attack on Titan Season 4 Episode 28 English Dub - AnimeFlix	https://animeflix.example/watch/shingeki-no-kyojin-final-season-ep-28
+series|Kızılcık Şerbeti|3|12|0	Kızılcık Şerbeti Sezon 3 Bölüm 12 izle | Show TV	https://www.showtv.example/dizi/kizilcik-serbeti/bolum/12
+series|Sıfırıncı Gün|1|6|0	Sıfırıncı Gün S1 B6 İzle - Dizilla	https://dizilla.example/sifirinci-gun-1-sezon-6-bolum
+series|Gibi|5|8|0	Gibi 5x08 Full İzle — Exxen	https://www.exxen.example/tr/dizi/gibi/5/8
+series|Leyla ile Mecnun|2|22|0	Leyla ile Mecnun 2. Sezon 22. Bölüm (Tek Parça) - Dizi İzle	https://diziizle.example/leyla-ile-mecnun-2-sezon-22-bolum
+series|Grey's Anatomy|20|5|0	Grey's Anatomy 20. Sezon 5. Bölüm Türkçe Altyazılı İzle - DiziMag	https://dizimag.example/dizi/greys-anatomy/20-sezon/5-bolum
+series|Avatar: The Last Airbender|1|4|0	Avatar: The Last Airbender 1. Sezon 4. Bölüm Türkçe Dublaj İzle - Dizipal	https://dizipal.example/dizi/avatar-the-last-airbender/sezon-1/bolum-4
+series|The Lord of the Rings: The Rings of Power|2|3|0	The Lord of the Rings: The Rings of Power 2x03 izle | DiziWatch	https://diziwatch.example/rings-of-power-2x03
+series|Breaking Bad|5|14|0	Breaking Bad – Season 5, Episode 14: Ozymandias | Streamify	https://streamify.example/shows/breaking-bad/s5/e14
+series|The Office|3|10|0	The.Office.S03E10.A.Benihana.Christmas.720p.AMZN.WEB-DL.mkv	http://192.168.1.20/diziler/The.Office.S03E10.A.Benihana.Christmas.720p.AMZN.WEB-DL.mkv
+series|Masumlar Apartmani|2|31|0	Masumlar.Apartmani.S02E31.1080p.WEB-DL.TR.mkv	http://192.168.1.20/diziler/Masumlar.Apartmani.S02E31.1080p.WEB-DL.TR.mkv
+series|Ezel|1|45|0	Ezel 45. Bölüm HD | Eski Diziler İzle	https://eskidiziler.example/ezel/45-bolum
+series|Behzat Ç.|3|7|0	Behzat Ç. 3. Sezon 7. Bölüm İzle - Dizifon	https://dizifon.example/behzat-c-3-sezon-7-bolum-izle
+series|Arka Sokaklar|1|680|0	Arka Sokaklar 680. Bölüm Full HD İzle - Kanal D	https://www.kanald.example/arka-sokaklar/bolumler/680-bolum
+series|Stranger Things|4|9|0	Stranger Things 4. Sezon 9. Bölüm Final Türkçe Dublaj 4K İzle	https://dizibox.example/stranger-things-4-sezon-9-bolum-final
+series|Wednesday|2|1|0	Wednesday S2 Ep. 1 Here We Woe Again 1080p NF WEB-DL	https://cdn.izle.example/wednesday/s2/ep1.m3u8
+series|Kara Sevda|2|74|0	Kara Sevda 2.Sezon 74.Bölüm izle	https://diziyo.example/kara-sevda-74-bolum-izle
+series|Ted Lasso|3|12|0	Ted.Lasso.3x12.2160p.ATVP.WEB-DL.DDP5.1.HDR.mkv	http://192.168.1.20/diziler/Ted.Lasso.3x12.2160p.ATVP.WEB-DL.DDP5.1.HDR.mkv
+series|The Bear|3|1|0	The Bear - 3x01 - Tomorrow.mkv	http://192.168.1.20:8096/Videos/The%20Bear%20-%203x01%20-%20Tomorrow.mkv
+series|Taşacak Bu Deniz|1|20|0	Taşacak Bu Deniz 20.Bölüm Full İzle | TRT 1	https://www.trt1.example/dizi/tasacak-bu-deniz/20-bolum
+series|La Casa de Papel|5|10|0	La Casa de Papel 5. Sezon 10. Bölüm Final İzle - Dizibox	https://www.dizibox.example/money-heist-5-sezon-10-bolum
+series|Peaky Blinders|6|6|0	Peaky Blinders S06 E06 Lock and Key Türkçe Altyazı	https://dizimom.example/peaky-blinders-6-sezon-6-bolum
+series|Planet Earth II|1|1|0	Planet Earth II 1. Bölüm Adalar Belgesel Türkçe Dublaj İzle	https://belgeselizle.example/planet-earth-2-bolum-1-adalar
+series|Our Planet|1|4|0	Our Planet S01E04 - Frozen Worlds - Belgesel İzle	https://belgeselizle.example/our-planet-s01e04
+series|Kurtlar Vadisi Pusu|1|250|0	Kurtlar Vadisi Pusu 250. Bölüm HD İzle - KVP Arşiv	https://kvparsiv.example/pusu/250-bolum
+series|1883|1|5|0	1883 1. Sezon 5. Bölüm Türkçe Altyazılı İzle - Dizilab	https://dizilab.example/1883-1-sezon-5-bolum
+series|1923|2|3|0	1923.S02E03.1080p.PMTP.WEB-DL.DDP5.1.H.264.mkv	http://192.168.1.20/diziler/1923.S02E03.1080p.PMTP.WEB-DL.DDP5.1.H.264.mkv
+series|The 100|3|7|0	The 100 3. Sezon 7. Bölüm - Dizimom	https://dizimom.example/the-100-3-sezon-7-bolum
+series|Mr. Robot|2|4|0	Mr. Robot 2. Sezon 4. Bölüm Türkçe Altyazılı İzle | DiziMag	https://dizimag.example/dizi/mr-robot/2-sezon/4-bolum
+series|Seksenler|1|112|0	Seksenler 112. Bölüm (Tek Parça Full HD)	https://www.youtube.com/watch?v=Qx7aP2kLm9s
+series|Çukur|4|33|0	Çukur 4. Sezon 33. Bölüm (Final) | Full HD	https://www.youtube.com/watch?v=Ht3kZr8wN1c
+series|Kardeşlerim|1|89|0	Kardeşlerim 89. Bölüm @atv	https://www.youtube.com/watch?v=Lm0bV5tYq2e
+series|Erkenci Kuş|1|51|0	Erkenci Kuş 51. Bölüm (Sezon Finali)	https://www.youtube.com/watch?v=Ek51sFn4aRw
+series|Bir Zamanlar Çukurova|4|132|0	Bir Zamanlar Çukurova 4. Sezon 132. Bölüm Full İzle - ATV	https://www.atv.example/bir-zamanlar-cukurova/132-bolum/izle
+series|House of the Dragon|2|8|0	House of the Dragon Sezon 2 Bölüm 8 Final Türkçe Dublaj 1080p İzle	https://dizipal.example/dizi/house-of-the-dragon/sezon-2/bolum-8
+series|The Witcher|3|5|0	The Witcher S3 B5 Türkçe Altyazılı – Dizipal	https://dizipal.example/dizi/the-witcher/sezon-3/bolum-5
+series|Rick and Morty|7|10|0	Rick and Morty 7x10 Fear No Mort TR-EN Altyazılı	https://dizigom.example/rick-and-morty-7-sezon-10-bolum
+series|Prison Break|4|22|0	Prison Break 4. Sezon 22. Bölüm Final (TR-EN) - DiziGom	https://dizigom.example/prison-break-4-sezon-22-bolum
+series|Naruto Shippuden|1|500|0	Naruto Shippuden 500. Bölüm Türkçe Altyazılı Final	https://animecix.example/naruto-shippuden-500-bolum
+series|Spy x Family|2|6|0	Spy x Family Season 2 Episode 6 Sub - AnimeFlix	https://animeflix.example/watch/spy-x-family-season-2-ep-6
+series|Kirli Sepeti|1|4|0	Kirli Sepeti 4. Bölüm Tek Parça HD İzle – NOW	https://www.nowtv.example/kirli-sepeti/bolumler/4-bolum
+series|Uzak Şehir|1|18|0	Uzak Şehir 18. Bölüm İzle | Kanal D	https://www.kanald.example/uzak-sehir/bolumler/18-bolum
+series|Law & Order: Special Victims Unit|25|1|0	Law & Order: Special Victims Unit S25E01 1080p WEB h264.mkv	http://192.168.1.20/diziler/Law.and.Order.SVU.S25E01.1080p.WEB.h264.mkv
+series|Black Mirror|7|1|0	Black Mirror – Sezon 7, Bölüm 1: Common People | Netflix Türkiye	https://www.netflix.example/tr/watch/81700001
+series|Şahsiyet|1|9|0	Şahsiyet 9. Bölüm Final 4K HDR İzle - puhutv	https://puhutv.example/sahsiyet-9-bolum-izle
+film|1917|0|0|2019	1917 (2019) Türkçe Altyazılı 4K İzle - FilmModu	https://www.filmmodu.example/1917-izle
+film|Recep İvedik 7|0|0|2022	Recep İvedik 7 (2022) Yerli Film Full HD İzle	https://yerlifilm.example/recep-ivedik-7-izle
+film|Ayla|0|0|2017	Ayla (2017) Full HD İzle | Yerli Film	https://yerlifilm.example/ayla-the-daughter-of-war
+film|Dune: Part Two|0|0|2024	Dune: Part Two (2024) 2160p WEB-DL HDR Türkçe Dublaj	https://hdfilmcehennemi.example/dune-part-two-izle
+film|Blade Runner 2049|0|0|2017	Blade Runner 2049 (2017) 1080p BluRay x264.mkv	http://192.168.1.20/filmler/Blade%20Runner%202049%20(2017)%201080p%20BluRay%20x264.mkv
+film|2001: A Space Odyssey|0|0|1968	2001: A Space Odyssey (1968) Türkçe Altyazılı İzle	https://www.filmmodu.example/2001-a-space-odyssey-izle
+film|Oppenheimer|0|0|2023	Oppenheimer.2023.2160p.UHD.BluRay.x265.HDR.DTS-HD.MA.mkv	http://192.168.1.20/filmler/Oppenheimer.2023.2160p.UHD.BluRay.x265.HDR.DTS-HD.MA.mkv
+film|Inception|0|0|0	Inception Türkçe Dublaj Full HD İzle - HDFilmCehennemi	https://hdfilmcehennemi.example/inception-baslangic-izle
+film|Hababam Sınıfı|0|0|1975	Hababam Sınıfı (1975) Full İzle - Yeşilçam Arşivi	https://yesilcam.example/hababam-sinifi-1975
+film|Kış Uykusu|0|0|2014	Kış Uykusu (2014) Full HD İzle - FilmMax	https://filmmax.example/kis-uykusu-izle
+film|Kis Uykusu|0|0|2014	Kis.Uykusu.2014.1080p.BluRay.x264.mkv	http://192.168.1.20/filmler/Kis.Uykusu.2014.1080p.BluRay.x264.mkv
+film|Toy Story 4|0|0|2019	Toy Story 4 (2019) Türkçe Dublaj Animasyon İzle	https://animasyonizle.example/toy-story-4-izle
+film|Spider-Man: No Way Home|0|0|2021	Spider-Man: No Way Home (2021) Türkçe Dublaj 1080p İzle	https://www.filmmodu.example/spider-man-no-way-home-izle
+film|The Godfather Part II|0|0|1974	The.Godfather.Part.II.1974.1080p.BluRay.x264.mkv	http://192.168.1.20/filmler/The.Godfather.Part.II.1974.1080p.BluRay.x264.mkv
+film|Ocean's Eleven|0|0|2001	Ocean's Eleven (2001) Türkçe Altyazılı İzle	https://filmmax.example/oceans-eleven-izle
+film|Schindler's List|0|0|1993	Schindler's List (1993) TR-EN Altyazılı Full HD İzle	https://www.filmmodu.example/schindlers-list-izle
+film|Fast X|0|0|2023	Fast X (2023) Türkçe Dublaj 4K İzle - FilmIzle	https://filmizle.example/hizli-ve-ofkeli-10-fast-x
+film|Yahşi Batı|0|0|2010	Yahşi Batı 2010 Full HD Tek Parça İzle	https://yerlifilm.example/yahsi-bati-izle
+film|Ölümlü Dünya 2|0|0|2023	Ölümlü Dünya 2 (2023) Yerli Komedi İzle - FilmMax	https://filmmax.example/olumlu-dunya-2-izle
+film|Avatar: The Way of Water|0|0|2022	Avatar: The Way of Water (2022) 2160p HDR Türkçe Dublaj İzle	https://hdfilmcehennemi.example/avatar-suyun-yolu-izle
+film|The Matrix|0|0|1999	The.Matrix.1999.REMASTERED.2160p.UHD.BluRay.x265-TERMiNAL.mkv	http://192.168.1.20/filmler/The.Matrix.1999.REMASTERED.2160p.UHD.BluRay.x265-TERMiNAL.mkv
+film|Parazit|0|0|2019	Parazit (2019) Türkçe Dublaj İzle	https://filmizle.example/parasite-gisaengchung-izle
+film|Joker|0|0|2019	Joker 2019 Türkçe Dublaj 1080p İzle | FilmIzle	https://filmizle.example/joker-2019-izle
+film|Interstellar|0|0|2014	Interstellar.2014.IMAX.2160p.WEB-DL.DDP5.1.mkv	http://192.168.1.20/filmler/Interstellar.2014.IMAX.2160p.WEB-DL.DDP5.1.mkv
+film|Free Solo|0|0|2018	Free Solo (2018) Belgesel Türkçe Altyazılı İzle	https://belgeselizle.example/free-solo-2018
+film|Senna|0|0|2010	Senna (2010) Belgesel Full HD İzle	https://belgeselizle.example/senna-belgesel
+film|Kurtlar Vadisi Irak|0|0|2006	Kurtlar Vadisi Irak (2006) Full HD İzle	https://yerlifilm.example/kurtlar-vadisi-irak-izle
+film|Rocky IV|0|0|1985	Rocky IV (1985) Türkçe Dublaj İzle - FilmModu	https://www.filmmodu.example/rocky-4-izle
+film|Up|0|0|2009	Up (2009) Türkçe Dublaj Animasyon İzle	https://animasyonizle.example/yukari-bak-up-izle
+film|Gladiator II|0|0|2024	Gladiator II 2024 Türkçe Altyazılı 4K İzle	https://hdfilmcehennemi.example/gladyator-2-izle
+film|Spirited Away|0|0|2001	Spirited Away (2001) Anime Film Türkçe Dublaj İzle	https://animecix.example/film/spirited-away
+film|The Batman|0|0|2022	The.Batman.2022.2160p.HMAX.WEB-DL.DDP5.1.Atmos.HDR10.mkv	http://192.168.1.20/filmler/The.Batman.2022.2160p.HMAX.WEB-DL.DDP5.1.Atmos.HDR10.mkv
+film|Eşkıya|0|0|1996	Eşkıya (1996) | Full Film	https://www.youtube.com/watch?v=Es96kYaFm3o
+film|Dağ II|0|0|0	Dağ II Full HD İzle - Yerli Film	https://yerlifilm.example/dag-2-izle
+film|Titanic|0|0|0	Titanic Türkçe Dublaj İzle | FilmModu	https://www.filmmodu.example/titanic-izle

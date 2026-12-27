@@ -1,0 +1,107 @@
+# Kör test seti 3 (23 Ara 2026): ayrıştırıcının koduna bakılmadan, önceki setlerde olmayan biçimlerle yazıldı.
+# Biçim: kind|show|season|episode|year<TAB>BAŞLIK<TAB>URL
+# --- Diziler: Türk kanalları, farklı yazımlar ---
+# Etiket düzeltmesi (ölçümden sonra): "Sen Çal Kapımı 52. Bölüm" başlığında sezon yok; kural gereği 1 (ilk ölçümde 2 yazılmıştı).
+series|Teşkilat|5|12|0	Teşkilat 5. Sezon 12. Bölüm @trt1
+series|Teşkilat|1|112|0	Teşkilat 112. Bölüm
+series|Bahar|2|45|0	Bahar 2.Sezon 45.Bölüm | Show TV
+series|Uzak Şehir|1|20|0	Uzak Şehir 20. Bölüm @Kanal D
+series|Kızılcık Şerbeti|3|92|0	Kızılcık Şerbeti 3. Sezon 92. Bölüm | Full Bölüm
+series|Kızılcık Şerbeti|1|7|0	Kızılcık Şerbeti 7.Bölüm HD
+series|Sakla Beni|1|14|0	Sakla Beni 14. Bölüm (Tek Parça)
+series|Aile|2|30|0	AİLE 2. SEZON 30. BÖLÜM
+series|Bir Gece Masalı|1|8|0	Bir Gece Masalı 8. Bölüm #BirGeceMasalı
+series|Arka Sokaklar|19|690|0	Arka Sokaklar 19. Sezon 690. Bölüm
+series|Leyla|1|25|0	Leyla 25. Bölüm - Full HD
+series|Kara Ağaç Destanı|2|40|0	Kara Ağaç Destanı 2. Sezon 40. Bölüm izle
+series|Kuruluş Orhan|1|3|0	Kuruluş Orhan 3. Bölüm | ATV
+series|Gassal|1|6|0	Gassal 6. Bölüm | Tabii
+series|Masumlar Apartmanı|2|63|0	Masumlar Apartmanı 63. Bölüm (2. Sezon)
+series|Seksenler|9|320|0	SEKSENLER 9. SEZON 320. BÖLÜM
+series|Kardeşlerim|4|120|0	Kardeşlerim 4. Sezon 120. Bölüm Full İzle
+series|Diriliş Ertuğrul|5|150|0	Diriliş Ertuğrul 150. Bölüm (5. Sezon Final)
+series|Behzat Ç.|2|88|0	Behzat Ç. 2.Sezon 88.Bölüm
+series|Leyla ile Mecnun|3|101|0	Leyla ile Mecnun 3. Sezon 101. Bölüm
+series|Avrupa Yakası|6|175|0	Avrupa Yakası 175. Bölüm - 6. Sezon
+series|Yeşilçam|1|4|0	Yeşilçam 4. Bölüm | BluTV
+series|Prens|2|9|0	Prens 2. Sezon 9. Bölüm | Gain
+series|Kulüp|1|10|0	Kulüp 1. Sezon 10. Bölüm | Netflix
+series|Bölük|1|5|0	Bölük 5. Bölüm
+series|Kral Kaybederse|1|9|0	kral kaybederse 9. bölüm
+series|Aşk-ı Memnu|1|79|0	Aşk-ı Memnu 79. Bölüm (Final)
+series|Sen Çal Kapımı|1|52|0	Sen Çal Kapımı 52. Bölüm ❤️
+series|Hekimoğlu|2|50|0	Hekimoğlu 2. Sezon 50. Bölüm 🔥
+# --- Diziler: SxxExx, 1x05, İngilizce kalıplar ---
+series|Breaking Bad|5|14|0	Breaking Bad S05E14 Ozymandias 1080p
+series|Breaking Bad|5|16|0	Breaking.Bad.S05E16.Felina.720p.BluRay.x264
+series|The Office|2|1|0	The Office 2x01 The Dundies
+series|Severance|2|3|0	Severance S02E03 WEB-DL 2160p
+series|The Last of Us|1|3|0	The Last of Us S01 E03 Long Long Time
+series|House of the Dragon|2|8|0	House of the Dragon Season 2 Episode 8
+series|Dark|3|8|0	Dark Season 3 Episode 8 | Netflix
+series|Friends|10|17|0	Friends S10E17 The Last One
+series|Shōgun|1|10|0	Shōgun S01E10 A Dream of a Dream
+series|The Bear|3|1|0	The.Bear.S03E01.1080p.WEB.h264
+series|Squid Game|2|7|0	Squid Game 2. Sezon 7. Bölüm Türkçe Dublaj
+series|Peaky Blinders|6|6|0	Peaky Blinders 6. Sezon 6. Bölüm Türkçe Altyazılı
+series|Game of Thrones|8|3|0	Game of Thrones S08E03 The Long Night
+series|Fallout|1|1|0	Fallout 1x01 The End
+series|Stranger Things|4|9|0	Stranger Things Season 4 Episode 9 Türkçe Altyazı
+series|Chernobyl|1|5|0	Chernobyl S01E05 Vichnaya Pamyat
+series|The Crown|6|10|0	The Crown 6.Sezon 10.Bölüm
+series|Better Call Saul|6|13|0	Better Call Saul S06E13 Saul Gone 1080p
+# --- Diziler: yalnızca adres bilgi veriyor ---
+series|Teşkilat|5|12|0	Teşkilat izle	https://www.trtizle.com/diziler/teskilat/teskilat-5-sezon-12-bolum
+series|Kızılcık Şerbeti|3|92|0	Kızılcık Şerbeti izle	https://www.showtv.com.tr/dizi/izle/kizilcik-serbeti-3-sezon-92-bolum
+series|Bahar|2|45|0	Show TV	https://www.showtv.com.tr/dizi/izle/bahar/2-sezon-45-bolum
+series|Arka Sokaklar|19|690|0	Kanal D canlı	https://www.kanald.com.tr/arka-sokaklar/bolumler/19-sezon-690-bolum
+series|Breaking Bad|5|14|0	Breaking Bad	https://example.org/dizi/breaking-bad/sezon-5/bolum-14
+# --- Filmler ---
+film|Fast X|0|0|2023	Fast X (2023) 1080p
+film|Mission: Impossible - Fallout|0|0|2018	Mission: Impossible - Fallout (2018) Türkçe Dublaj
+film|Oppenheimer|0|0|2023	Oppenheimer.2023.IMAX.2160p.WEB-DL
+film|Gladiator II|0|0|2024	Gladiator II (2024) [4K]
+film|Joker: Folie à Deux|0|0|2024	Joker: Folie à Deux (2024)
+film|Inside Out 2|0|0|2024	Inside Out 2 (2024) Türkçe Dublaj
+film|Deadpool & Wolverine|0|0|2024	Deadpool & Wolverine 2024 1080p WEBRip
+film|Toy Story 3|0|0|2010	Toy Story 3 (2010) Full HD
+film|The Godfather Part II|0|0|1974	The Godfather Part II (1974)
+film|Rocky IV|0|0|1985	Rocky IV 1985 1080p BluRay
+film|Apollo 13|0|0|1995	Apollo 13 (1995)
+film|21 Grams|0|0|2003	21 Grams (2003) Altyazılı
+film|Blade Runner|0|0|1982	Blade.Runner.1982.The.Final.Cut.1080p
+film|The Matrix|0|0|1999	The Matrix (1999) [1080p]
+film|Hababam Sınıfı|0|0|1975	Hababam Sınıfı (1975) | Tek Parça
+film|Hababam Sınıfı Sınıfta Kaldı|0|0|1975	Hababam Sınıfı Sınıfta Kaldı 1975 Full HD
+film|Tosun Paşa|0|0|1976	Tosun Paşa (1976) | Kemal Sunal - Şener Şen
+film|Selvi Boylum Al Yazmalım|0|0|1977	Selvi Boylum Al Yazmalım (1977) Restorasyonlu
+film|G.O.R.A.|0|0|2004	G.O.R.A. (2004) Full HD
+film|Organize İşler 2: Sazan Sarmalı|0|0|2019	Organize İşler 2: Sazan Sarmalı (2019)
+film|Bergen|0|0|2022	Bergen (2022) Yerli Film
+film|Kurtlar Vadisi Irak|0|0|2006	Kurtlar Vadisi Irak (2006) Tek Parça
+film|Cep Herkülü: Naim Süleymanoğlu|0|0|2019	Cep Herkülü: Naim Süleymanoğlu (2019)
+film|Babamın Ceketi|0|0|2018	Babamın Ceketi 2018 izle
+film|Amélie|0|0|2001	Amélie (2001) Altyazılı
+film|Parasite|0|0|2019	Parasite.2019.KOREAN.1080p.BluRay.x264
+film|Spirited Away|0|0|2001	Spirited Away 2001 Türkçe Dublaj
+film|Interstellar|0|0|2014	Interstellar (2014) IMAX 4K HDR
+film|Dune|0|0|2021	Dune (2021) 2160p
+film|Tears of Steel|0|0|2012	Tears of Steel (2012) - Blender Open Movie
+film|The General|0|0|1926	The General (1926) Buster Keaton full movie	https://archive.org/details/TheGeneral1926
+# --- Other: fragman, tanıtım, kamera arkası, haber, müzik ---
+other|||0|0	Teşkilat 5. Sezon 13. Bölüm Fragmanı
+other|||0|0	Kızılcık Şerbeti 93. Bölüm 2. Fragman
+other|||0|0	Bahar 46. Bölüm Fragman | Show TV
+other|||0|0	Uzak Şehir Yeni Sezon Tanıtımı
+other|||0|0	Severance Season 2 | Official Trailer | Apple TV+
+other|||0|0	Dune: Part Two | Official Trailer 3
+other|||0|0	Gladiator II - Official Teaser Trailer (2024)
+other|||0|0	Kuruluş Orhan Kamera Arkası
+other|||0|0	Sakla Beni 15. Bölüm Ön İzleme
+other|||0|0	Ana Haber Bülteni 22 Aralık 2026
+other|||0|0	Tarkan - Kuzu Kuzu (Official Video)
+other|||0|0	Sezen Aksu - Firuze | Canlı Performans
+other|||0|0	Galatasaray 2-1 Fenerbahçe | Maç Özeti
+other|||0|0	Kızılcık Şerbeti Sezon Finali Fragmanı
+other|||0|0	Arka Sokaklar 691. Bölüm Fragmanı
+other|||0|0	Masterchef Türkiye 150. Bölüm Fragmanı

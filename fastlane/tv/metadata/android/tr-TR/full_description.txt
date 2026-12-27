@@ -1,0 +1,24 @@
+Zapla TV, telefonunuzdaki Zapla uygulamasından gönderdiğiniz videoları televizyonda oynatır ve hatırlar.
+
+GÖNDER, İZLE, DEVAM ET
+• Telefonda bulduğunuz videoyu tek dokunuşla TV'ye gönderin; TV başka bir uygulamadayken bile açılır.
+• Nerede kaldığınızı Zapla hatırlar. Dizide sıradaki bölüm hazır bekler.
+• "Sonra izle" ile telefondan seçtikleriniz TV'de "Telefondan gönderilenler" rafında durur.
+
+KENDİLİĞİNDEN DÜZENLENEN KATALOG
+• Gönderdikleriniz dizi, sezon, bölüm ve film olarak ayrılır.
+• TMDB eşleşmesiyle afiş, tür ve özet gelir. Yanlış eşleşmeyi uzaktan kumandayla düzeltebilirsiniz.
+• Dizi sayfasında yayında olduğu yerler (JustWatch verisi) gösterilir.
+
+OYNATICI
+• HLS, DASH, MP4 ve MKV; SRT ve VTT altyazılar, MKV'deki gömülü altyazılar.
+• Ses izi ve altyazı seçimi, altyazı gecikmesi, boyutu ve konumu, oynatma hızı, uyku zamanlayıcısı.
+• Google TV "İzlemeye devam" satırına yarım kalanlar eklenir.
+
+GİZLİLİK
+• Hesap yok, sunucu yok, reklam ve izleme yok.
+• Kitaplığınız ve izleme geçmişiniz yalnızca telefonunuzda ve TV'nizde kalır.
+
+Telefon tarafı için Google Play'den "Zapla" uygulamasını kurun. İki cihaz aynı ev ağında olmalıdır.
+
+Zapla açık kaynaklıdır (GPL-3.0). Yalnızca izleme hakkınız olan içerikleri gönderin.

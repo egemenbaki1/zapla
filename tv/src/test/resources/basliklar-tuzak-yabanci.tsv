@@ -1,0 +1,36 @@
+# Tuzak seti (27 Ara 2026): kör set 7'den sonra eklenen yabancı dil, kelimeyle bölüm ve "E05" kurallarının yanlış yakalayabileceği başlıklar.
+# Biçim: kind|show|season|episode|year<TAB>BAŞLIK<TAB>URL
+film|It Chapter Two|0|0|2019	It Chapter Two (2019) Türkçe Altyazılı İzle	https://film.example/it-chapter-two-izle
+film|John Wick: Chapter 4|0|0|2023	John Wick: Chapter 4 (2023) 1080p	https://film.example/john-wick-chapter-4
+other|BMW E46 M3 Sound - Cold Start|0|0|0	BMW E46 M3 Sound | Cold Start	https://www.youtube.com/watch?v=abc
+other|Mercedes E200 inceleme|0|0|0	Mercedes E200 inceleme | Otohaber	https://www.youtube.com/watch?v=def
+film|Der Untergang|0|0|2004	Der Untergang (2004) Stream Deutsch	https://kino.example/der-untergang
+film|La La Land|0|0|2016	La La Land (2016) - Ver Película Completa	https://peliculas.example/la-la-land
+other|Ertuğrul Diriliş Podcast Bölüm 12|0|0|0	Ertuğrul Diriliş Podcast Bölüm 12 | Spotify	https://spotify.example/episode/x
+other|Yeni Sezon Fragmanı - Arka Sokaklar|0|0|0	Yeni Sezon Fragmanı | Arka Sokaklar | Kanal D	https://kanald.example/arka-sokaklar/fragman
+series|Dark|1|1|0	Dark Folge 1 | Netflix	https://netflix.example/watch/1
+film|Star Wars: Episode IV - A New Hope|0|0|1977	Star Wars: Episode IV - A New Hope (1977) 4K	https://film.example/star-wars-4
+film|Harry Potter and the Deathly Hallows: Part 1|0|0|2010	Harry Potter and the Deathly Hallows: Part 1 (2010) Türkçe Dublaj	https://film.example/hp7
+series|Babylon Berlin|1|2|0	Babylon Berlin Episode 2 | ARD	https://ard.example/babylon-berlin/2
+# Bağımsız incelemenin denemelerinden (27 Ara): araba ve yol kodları, film adlarında bölüm sözcükleri, Doğu Asya'da "N.'si" (tören).
+other|Mercedes E200 - Otohaber|0|0|0	Mercedes E200 | Otohaber	https://www.youtube.com/watch?v=1
+other|BMW E46 - Restorasyon Projesi|0|0|0	BMW E46 - Restorasyon Projesi	https://www.youtube.com/watch?v=2
+other|Opel Astra E10 - Yakıt Tüketimi|0|0|0	Opel Astra E10 - Yakıt Tüketimi	https://www.youtube.com/watch?v=3
+other|TEM E80 - Trafik Kazası Son Dakika|0|0|0	TEM E80 - Trafik Kazası Son Dakika	https://haber.example/tem-e80
+other|Gıda katkı maddesi E621 - Sağlık|0|0|0	Gıda katkı maddesi E621 | Sağlık	https://www.youtube.com/watch?v=4
+other|Kia Ceed E200 4K|0|0|0	Kia Ceed E200 4K	https://www.youtube.com/watch?v=5
+film|Star Wars Episode One: The Phantom Menace|0|0|1999	Star Wars Episode One: The Phantom Menace (1999)	https://film.example/star-wars-1
+other|Chapter Two: A New Beginning - Vlog|0|0|0	Chapter Two: A New Beginning | Vlog	https://www.youtube.com/watch?v=6
+film|It: Capítulo 2|0|0|2019	It: Capítulo 2 (2019) - Película Completa	https://peliculas.example/it-capitulo-2
+film|Star Wars, épisode 1 : La Menace fantôme|0|0|1999	Star Wars, épisode 1 : La Menace fantôme (1999)	https://film.example/menace
+other|제59회 백상예술대상 시상식|0|0|0	제59회 백상예술대상 시상식	https://www.youtube.com/watch?v=7
+other|第75回NHK紅白歌合戦|0|0|0	第75回NHK紅白歌合戦	https://www.youtube.com/watch?v=8
+other|Обзор BMW 3 серии G20|0|0|0	Обзор BMW 3 серии G20	https://www.youtube.com/watch?v=9
+other|Galaxy S24: E3 Sızıntıları|0|0|0	Galaxy S24: E3 Sızıntıları	https://www.youtube.com/watch?v=10
+series|Dark|2|5|0	Dark Staffel 2 | Folge 5	https://serien.example/dark
+series|오징어 게임|2|3|0	오징어 게임 시즌2 - 3화	https://tving.example/x
+series|La Reina del Sur|1|5|0	La Reina del Sur Cap. 5	https://series.example/reina
+other|BMW E46 M3 Exhaust Sound|0|0|0	BMW.E46.M3.Exhaust.Sound.mp4	http://192.168.1.20/video/BMW.E46.M3.Exhaust.Sound.mp4
+other|Mercedes E200 Test Surusu|0|0|0	Mercedes_E200_Test_Surusu.mp4	http://192.168.1.20/video/Mercedes_E200_Test_Surusu.mp4
+other|Película completa en español latino|0|0|0	Película completa en español latino	https://peliculas.example/
+series|Ezel|1|45|0	Ezel.E45.720p.WEB-DL.mkv	http://192.168.1.20/dizi/Ezel.E45.720p.WEB-DL.mkv

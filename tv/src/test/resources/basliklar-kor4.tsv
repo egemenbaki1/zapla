@@ -1,0 +1,102 @@
+# Kör test seti 4 (23 Ara 2026): ayrıştırıcının koduna bakılmadan, önceki üç sette olmayan biçimlerle yazıldı.
+# Biçim: kind|show|season|episode|year<TAB>BAŞLIK<TAB>URL
+# Kural: sezon yazmayan bölümde sezon 1; filmde yıl yoksa 0.
+# Ölçüm: kör 78/90 = %86,7. Etiket düzeltmeleri (ölçümden sonra, iki satır): "Şakir Paşa Ailesi: Mucizeler ve Skandallar" dizinin tam adı;
+#   yalnızca adresten gelen Yalı Çapkını'nda adreste sezon yok (1) ve slug Türkçe harf taşımıyor ("Yali Capkini").
+# --- Diziler: boşluksuz ve kısaltmalı Türkçe ---
+series|Yalı Çapkını|3|70|0	Yalı Çapkını 3.Sezon 70.Bölüm
+series|Yalı Çapkını|1|71|0	Yalı Çapkını 71.Bölüm İzle
+series|Kirli Sepeti|1|12|0	Kirli Sepeti Bölüm 12
+series|Kirli Sepeti|2|3|0	Kirli Sepeti Sezon 2 Bölüm 3
+series|Gaddar|1|9|0	Gaddar 9. Bölüm Full HD
+series|Ruhun Duymaz|1|4|0	Ruhun Duymaz - 4. Bölüm
+series|Deha|1|15|0	Deha 15.Bölüm | Show TV
+series|Taş Kağıt Makas|1|6|0	Taş Kağıt Makas 6. Bölüm (Final)
+series|Şakir Paşa Ailesi: Mucizeler ve Skandallar|1|19|0	Şakir Paşa Ailesi: Mucizeler ve Skandallar 19. Bölüm
+series|Kızıl Goncalar|2|25|0	Kızıl Goncalar 2. Sezon 25. Bölüm HD izle
+series|Kuruluş Osman|6|180|0	Kuruluş Osman 180. Bölüm 6. Sezon
+series|Annem Ankara|1|10|0	Annem Ankara 10.bölüm
+series|Siyah Kalp|1|30|0	Siyah Kalp 30. bölüm izle - Show TV
+series|Bahar|1|2|0	BAHAR 2. Bölüm
+series|Sandık Kokusu|2|48|0	Sandık Kokusu S2 B48
+series|Gelin|1|120|0	Gelin 120. Bölüm Fragmansız Tek Parça
+series|Hudutsuz Sevda|2|40|0	Hudutsuz Sevda 2.sezon 40.bölüm
+series|Mehmed: Fetihler Sultanı|2|35|0	Mehmed: Fetihler Sultanı 2. Sezon 35. Bölüm
+series|Ben Bu Cihana Sığmazam|1|22|0	Ben Bu Cihana Sığmazam 22. Bölüm @atvturkiye
+series|Ateş Kuşları|1|50|0	Ateş Kuşları 50. Bölüm ▶️
+# --- Diziler: İngilizce sezonsuz ve kısaltmalar ---
+series|One Piece|1|1100|0	One Piece Episode 1100
+series|The Boys|4|8|0	The Boys S4E8
+series|The Boys|4|1|0	The Boys - S04 - E01
+series|Reacher|2|5|0	Reacher Season 2 Ep 5
+series|Andor|2|12|0	Andor S2 Ep12
+series|Slow Horses|4|6|0	Slow Horses s04e06 1080p
+series|Ted Lasso|3|12|0	Ted Lasso 3x12 So Long, Farewell
+series|Arcane|2|9|0	Arcane: Season 2 - Episode 9
+series|Silo|2|10|0	Silo.S02E10.2160p.ATVP.WEB-DL
+series|Wednesday|1|4|0	Wednesday | Episode 4 | Netflix
+series|The Penguin|1|8|0	The Penguin Ep. 8 "A Great or Little Thing"
+series|Dexter: Resurrection|1|2|0	Dexter: Resurrection S01E02
+series|The White Lotus|3|1|0	The White Lotus S03E01 Same Spirits, New Forms
+series|Yellowstone|5|14|0	Yellowstone (2018) S05E14
+series|Doctor Who|1|5|0	Doctor Who (2023) S01E05 Dot and Bubble
+series|Blue Eye Samurai|1|3|0	Blue Eye Samurai - E03
+# --- Diziler: anime yayın biçimleri ---
+series|Frieren|1|12|0	[SubsPlease] Frieren - 12 (1080p) [ABCD1234].mkv
+series|Jujutsu Kaisen|1|47|0	[Erai-raws] Jujutsu Kaisen - 47 [1080p][Multiple Subtitle]
+series|Dandadan|1|5|0	Dandadan - 05 [720p]
+series|Solo Leveling|2|3|0	Solo Leveling S2 - 03 (1080p)
+series|Kaiju No. 8|1|9|0	[SubsPlease] Kaiju No. 8 - 09 (1080p)
+# --- Diziler: yalnızca adres ---
+series|Yali Capkini|1|70|0	Star TV	https://www.startv.com.tr/dizi/yali-capkini/bolumler/70-bolum
+series|Kirli Sepeti|1|12|0	NOW	https://www.nowtv.com.tr/kirli-sepeti/izle/12-bolum
+series|Deha|1|15|0	Show TV - Deha	https://www.showtv.com.tr/dizi/izle/deha/15-bolum
+series|The Boys|4|8|0	Watch	https://example.org/tv/the-boys/season/4/episode/8
+series|Silo|2|10|0	Player	https://example.org/watch/silo-s02e10
+# --- Filmler: yıl köşeli parantez, başta, noktalı ---
+film|Parasite|0|0|2019	Parasite [2019] 1080p
+film|Dune: Part Two|0|0|2024	Dune: Part Two [2024] [2160p] [HDR]
+film|Furiosa: A Mad Max Saga|0|0|2024	Furiosa: A Mad Max Saga (2024) WEB-DL
+film|The Substance|0|0|2024	The.Substance.2024.1080p.MUBI.WEB-DL.DDP5.1
+film|Anora|0|0|2024	Anora 2024 Altyazılı izle
+film|Kuru Otlar Üstüne|0|0|2023	Kuru Otlar Üstüne (2023) Yerli Film
+film|Ayla|0|0|2017	Ayla (2017) Full HD Tek Parça
+film|Kış Uykusu|0|0|2014	Kış Uykusu 2014 izle
+film|Hababam Sınıfı|0|0|1975	Hababam Sınıfı (1975) | Türk Filmi
+film|Spirited Away|0|0|2001	Spirited Away (2001) Türkçe Dublaj
+film|Back to the Future|0|0|1985	Back.to.the.Future.1985.REMASTERED.1080p.BluRay
+film|Blade Runner|0|0|1982	Blade Runner (1982) The Final Cut
+film|2001: A Space Odyssey|0|0|1968	2001: A Space Odyssey (1968) 4K
+film|1917|0|0|2019	1917 (2019) 1080p
+film|Se7en|0|0|1995	Se7en 1995 BluRay
+film|Wall-E|0|0|2008	Wall-E (2008) Türkçe Dublaj Full HD
+film|The Wild Robot|0|0|2024	The Wild Robot (2024) - Vahşi Robot
+film|Inception|0|0|2010	Inception 2010 IMAX Edition 2160p
+film|Godzilla Minus One|0|0|2023	Godzilla Minus One (2023) [Japanese] 1080p
+film|Perfect Days|0|0|2023	Perfect Days 2023 Türkçe Altyazı
+film|Big Buck Bunny|0|0|2008	Big Buck Bunny (2008) - Blender Open Movie
+film|Tears of Steel|0|0|2012	Tears of Steel [2012] 4K
+# --- Filmler: yılsız ---
+film|Elephants Dream|0|0|0	Elephants Dream - Blender Foundation Open Movie
+film|Cosmos Laundromat|0|0|0	Cosmos Laundromat Full Film
+film|Leyla ile Mecnun|0|0|0	Leyla ile Mecnun Filmi Full HD izle
+# --- Diğer: fragman, klip, haber, canlı, maç, tanıtım ---
+other|||0|0	Yalı Çapkını 71. Bölüm 1. Fragman
+other|||0|0	Kirli Sepeti 13. Bölüm Fragmanı | "Gerçekler ortaya çıkıyor"
+other|||0|0	The Boys Season 5 | Official Teaser | Prime Video
+other|||0|0	Dune: Part Three - Teaser Trailer (2026)
+other|||0|0	Andor Season 2 | Behind the Scenes
+other|||0|0	Gaddar 10. Bölüm Ön İzleme
+other|||0|0	Galatasaray 2-1 Fenerbahçe | Maç Özeti
+other|||0|0	Şampiyonlar Ligi Canlı Yayın
+other|||0|0	Ana Haber 23 Aralık 2026
+other|||0|0	Hava Durumu - 24 Aralık
+other|||0|0	Sezen Aksu - Gidiyorum (Official Audio)
+other|||0|0	Duman - Bu Akşam (Akustik)
+other|||0|0	Lofi Hip Hop Radio - beats to relax/study to
+other|||0|0	Kuruluş Osman 181. Bölüm 2. Fragman
+other|||0|0	Squid Game 3 | Teaser | Netflix
+other|||0|0	Minecraft Survival Bölüm 5 Canlı Yayın
+other|||0|0	Kadın Sağlığı Programı 12. Bölüm Özet
+other|||0|0	Masterchef Türkiye Yeni Sezon Tanıtımı
+other|||0|0	Big Buck Bunny 60fps Trailer

@@ -33,4 +33,13 @@ public class TitleParserTest {
     @Test public void showKeyIgnoresCaseAndPunctuation() {
         assertEquals(TitleParser.showKey("series", "The Office"), TitleParser.showKey("series", "the office!"));
     }
+
+    @Test public void canonicalSeasonForms() {
+        org.junit.Assert.assertEquals("Gibi 2. Sezon 4. Bölüm", TitleParser.canonical("Gibi İkinci Sezon 4. Bölüm"));
+        org.junit.Assert.assertEquals("Vikings Season 4 Episode 15", TitleParser.canonical("Vikings Season IV Episode 15"));
+        org.junit.Assert.assertEquals("Kuruluş Osman S06 E05", TitleParser.canonical("TR | Kuruluş Osman S06 E05"));
+        org.junit.Assert.assertEquals("Dune: Part 2 (2024)", TitleParser.canonical("Dune: Part 2 (2024)"));   // a film's part stays
+        org.junit.Assert.assertEquals(9, TitleParser.roman("IX"));
+        org.junit.Assert.assertEquals(4, TitleParser.roman("iv"));
+    }
 }

@@ -155,6 +155,22 @@ final class Sheet {
         return d;
     }
 
+    /** Evet/hayır: iki tuş; pencere tuşsuz kapanırsa "hayır" sayılmaz. */
+    static Dialog confirm(Activity a, String title, String message, String yes, String no, Runnable onYes, Runnable onNo) {
+        if (gone(a)) return null;
+        LinearLayout col = header(a, title, message);
+        Dialog d = base(a, col);
+        LinearLayout btns = new LinearLayout(a);
+        btns.setPadding(0, Look.dp(a, 14), 0, 0);
+        LinearLayout.LayoutParams l1 = new LinearLayout.LayoutParams(0, -2, 1);
+        l1.rightMargin = Look.dp(a, 10);
+        btns.addView(button(a, no, false, v -> { d.dismiss(); if (onNo != null) onNo.run(); }), l1);
+        btns.addView(button(a, yes, true, v -> { d.dismiss(); onYes.run(); }), new LinearLayout.LayoutParams(0, -2, 1.4f));
+        col.addView(btns);
+        d.show();
+        return d;
+    }
+
     /** Metin girişi (eşleştirme kodu, IP adresi). */
     static Dialog input(Activity a, String title, String message, String hint, int inputType, String prefill,
                         String ok, Input done, Runnable cancelled) {

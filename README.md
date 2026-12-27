@@ -20,7 +20,7 @@ Every video you send is sorted on the TV by itself:
 - **Films**: by name and year.
 - **Other**: everything else.
 
-Genres, posters and summaries are optional: create a free account on [themoviedb.org](https://www.themoviedb.org/settings/api), enter your API key (v3) in Zapla on the phone (Settings › Catalog) or on the TV (Catalog › TMDB key). Only the series or film name is sent to TMDB. Zapla ships with no key of its own.
+Posters, genres and summaries come from [TMDB](https://www.themoviedb.org) by themselves; only the series or film name is sent, and you can turn it off in Zapla on the phone (Settings › Catalog). Release builds carry Zapla's own key, read at build time from `tmdb.key` in `local.properties` or the `TMDB_KEY` environment variable and never committed; a build without one asks for the user's own key.
 
 ## With Sedir Launcher
 
@@ -54,7 +54,7 @@ Web Video Caster'ın ücretsiz, açık kaynak (GPL-3.0) alternatifi. Hesap yok, 
 
 - **Zapla (telefon):** Sayfadaki videoyu bulup TV'ye gönderen, reklam engelleyen tarayıcı; telefondaki videolar; klavyeli tam kumanda.
 - **Zapla TV:** Oynatıcı (her biçim için yedek libVLC), kaldığın yerden devam, ses ve altyazı seçimi, **katalog**.
-- **Katalog:** Gönderilen her video kendiliğinden **Diziler** (dizi, sezon, bölüm), **Filmler** (ad, yıl) ve **Diğer** olarak ayrılır. Tür, afiş ve özet için isteğe bağlı olarak themoviedb.org'dan ücretsiz API anahtarınızı girin; TMDB'ye yalnızca dizi/film adı gider.
+- **Katalog:** Gönderilen her video kendiliğinden **Diziler** (dizi, sezon, bölüm), **Filmler** (ad, yıl) ve **Diğer** olarak ayrılır. Afiş, tür ve özet TMDB'den kendiliğinden gelir; TMDB'ye yalnızca dizi/film adı gider, telefondaki Ayarlar › Katalog'dan kapatılabilir.
 - **Sedir Launcher ile:** İkisi birlikte kuruluysa Sedir ana ekranı Zapla'nın "izlemeye devam et" rafını ve kataloğunu gösterir. Biri yoksa diğeri tek başına eksiksiz çalışır.
 
 Kurulum: [Sürümler](../../releases/latest) sayfasından `Zapla.apk` (telefon) ve `Zapla-TV.apk` (TV) dosyalarını indirin. TV'ye telefondan kurmak için TV'de *USB hata ayıklama*yı açıp Zapla'da *Ayarlar › TV'ye kur*'u kullanın.

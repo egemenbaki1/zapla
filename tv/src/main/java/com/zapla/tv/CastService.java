@@ -199,7 +199,7 @@ public class CastService extends Service {
                 respondPage(sock.getOutputStream());   // bilgisayardan gönderme sayfası (tarayıcıda açılır)
                 return;
             }
-            else if (path.startsWith("/info")) res = new JSONObject().put("name", deviceName(this)).put("v", 4).put("remote", true).put("keyboard", TypeService.ready()).put("tmdb", Tmdb.enabled(this)).put("pairing", true).put("ready", canOpenPlayer()).put("sedir", sedirInstalled());
+            else if (path.startsWith("/info")) res = new JSONObject().put("name", deviceName(this)).put("v", 4).put("remote", true).put("keyboard", TypeService.ready()).put("tmdb", Tmdb.enabled(this)).put("tmdbBuiltin", Tmdb.builtIn()).put("pairing", true).put("ready", canOpenPlayer()).put("sedir", sedirInstalled());
             else if (path.startsWith("/pair/start")) res = pairStart();
             else if (path.startsWith("/pair/confirm") && method.equals("POST")) res = pairConfirm(new JSONObject(bodyStr));
             else if (!trusted(token)) { code = 401; res = new JSONObject().put("error", L.t("eşleştirme gerekli", "pairing needed")).put("pair", true); }
@@ -223,18 +223,31 @@ public class CastService extends Service {
                 res = new JSONObject().put("ok", ok);
                 if (!ok) res.put("error", valid ? "sedir_update" : "invalid_song");
             }
+            else if (path.equals("/backup")) res = Backup.toJson(this);
+            else if (path.equals("/restore") && method.equals("POST")) {
+                JSONObject b = new JSONObject(bodyStr);
+                if (b.optInt("zapla_backup") != 1) { code = 400; res = new JSONObject().put("error", "not a Zapla backup"); }
+                else res = new JSONObject().put("merged", Backup.restore(this, b));
+            }
             else if (path.startsWith("/status")) res = PlayerActivity.status();
             else if (path.startsWith("/tracks")) res = PlayerActivity.tracks();
-            else if (path.startsWith("/play") && method.equals("POST")) res = play(new JSONObject(bodyStr));
+            else if (path.startsWith("/play") && method.equals("POST")) { Watching.touch(); PlayerActivity.sentAt = android.os.SystemClock.elapsedRealtime(); PlayerActivity.firstFrameMs = -1; res = play(new JSONObject(bodyStr)); }
+            else if (path.startsWith("/later") && method.equals("POST")) res = later(new JSONObject(bodyStr));
             else if (path.startsWith("/sendstatus")) res = sendState;
-            else if (path.startsWith("/send") && method.equals("POST")) res = send(new JSONObject(bodyStr));
+            else if (path.startsWith("/send") && method.equals("POST")) { Watching.touch(); res = send(new JSONObject(bodyStr)); }
             else if (path.startsWith("/youtube") && method.equals("POST")) res = youtube(new JSONObject(bodyStr));
-            else if (path.startsWith("/control") && method.equals("POST")) res = control(new JSONObject(bodyStr));
+            else if (path.startsWith("/control") && method.equals("POST")) { Watching.touch(); res = control(new JSONObject(bodyStr)); }
             else if (path.startsWith("/tmdb") && method.equals("POST")) {
-                String k = new JSONObject(bodyStr).optString("key").trim();
-                boolean ok = k.isEmpty() || Tmdb.test(k);
-                if (ok) Tmdb.setKey(this, k);
-                res = new JSONObject().put("ok", ok).put("enabled", Tmdb.enabled(this));
+                JSONObject tb = new JSONObject(bodyStr);
+                boolean ok = true;
+                if (tb.has("off")) Tmdb.setEnabled(this, !tb.optBoolean("off"));
+                if (tb.has("key")) {
+                    String k = tb.optString("key").trim();
+                    ok = k.isEmpty() || Tmdb.test(k);
+                    if (ok) Tmdb.setKey(this, k);
+                }
+                res = new JSONObject().put("ok", ok).put("enabled", Tmdb.enabled(this))
+                        .put("builtin", Tmdb.builtIn()).put("own", !Tmdb.ownKey(this).isEmpty());
             }
             else if (path.startsWith("/catalog")) {
                 org.json.JSONArray a = new org.json.JSONArray();
@@ -413,7 +426,7 @@ public class CastService extends Service {
             main.postDelayed(() -> {
                 // Hazır ekranı açıksa kod zaten orada büyük gösteriliyor
                 if (!ReadyActivity.visible && shown.equals(pin) && System.currentTimeMillis() < pinUntil)
-                    android.widget.Toast.makeText(this, Ui.BRAND + L.t(" eşleştirme kodu:  ", " pairing code:  ") + shown, android.widget.Toast.LENGTH_LONG).show();
+                    Guide.toast(this, Ui.BRAND + L.t(" eşleştirme kodu:  ", " pairing code:  ") + shown, android.widget.Toast.LENGTH_LONG);
             }, i * 3500L);
         }
         return new JSONObject().put("ok", true);
@@ -442,7 +455,7 @@ public class CastService extends Service {
         java.util.Set<String> set = new java.util.HashSet<>(getSharedPreferences("pair", MODE_PRIVATE).getStringSet("tokens", new java.util.HashSet<>()));
         set.add(token);
         getSharedPreferences("pair", MODE_PRIVATE).edit().putStringSet("tokens", set).apply();
-        main.post(() -> android.widget.Toast.makeText(this, L.t("Telefon eşleştirildi ✓", "Phone paired ✓"), android.widget.Toast.LENGTH_SHORT).show());
+        main.post(() -> Guide.toast(this, L.t("Telefon eşleştirildi ✓", "Phone paired ✓"), android.widget.Toast.LENGTH_SHORT));
         return new JSONObject().put("ok", true).put("token", token);
     }
 
@@ -476,7 +489,7 @@ public class CastService extends Service {
         if (!url.startsWith("http")) return new JSONObject().put("ok", false).put("error", L.t("geçersiz adres", "invalid address"));
         if (!canOpenPlayer()) {
             // TV'de başka bir uygulama açık ve "üstte göster" izni yok: kullanıcıya bildir
-            main.post(() -> android.widget.Toast.makeText(this, L.t("Telefondan yayın geldi — " + Ui.BRAND + " TV'yi açın", "A cast arrived from your phone — open " + Ui.BRAND + " TV"), android.widget.Toast.LENGTH_LONG).show());
+            main.post(() -> Guide.toast(this, L.t("Telefondan yayın geldi — " + Ui.BRAND + " TV'yi açın", "A cast arrived from your phone — open " + Ui.BRAND + " TV"), android.widget.Toast.LENGTH_LONG));
             return new JSONObject().put("ok", false).put("error", "tv_app_closed");
         }
         HashMap<String, String> headers = new HashMap<>();
@@ -544,18 +557,31 @@ public class CastService extends Service {
      *  - Dizi bölümü sayfası: sitedeki tüm sezon ve bölümler çıkarılır, TV'de dizi ekranı açılır (play=true ise bölüm hemen oynar).
      *  - Diğer sayfalar (film vb.): TV sayfayı kendisi açıp videoyu yakalar ve oynatır.
      */
+    /** "Watch later on TV": the phone saves a page; the TV lists it on Home and plays it from the page when chosen. */
+    private JSONObject later(JSONObject req) throws Exception {
+        String page = req.optString("page", "").trim();
+        if (!page.matches("(?i)^https?://[^\\s]+$") || page.length() > 2000)
+            return new JSONObject().put("ok", false).put("error", "page");
+        String title = req.optString("title", "").trim();
+        if (title.length() > 300) title = title.substring(0, 300);
+        Library.addLater(this, page, title);
+        final String shown = title.isEmpty() ? Library.host(page) : title;
+        main.post(() -> Guide.toast(this, L.t("Sonra izle: ", "Watch later: ") + shown, android.widget.Toast.LENGTH_SHORT));
+        return new JSONObject().put("ok", true);
+    }
+
     private JSONObject send(JSONObject req) throws Exception {
         String url = req.optString("url", "").trim();
         if (!url.matches("(?i)^https?://[^\\s]+$") || url.length() > 2000)
             return new JSONObject().put("ok", false).put("error", L.t("Geçerli bir http(s) bağlantısı yapıştırın", "Paste a valid http(s) link"));
         if (!canOpenPlayer()) {
-            main.post(() -> android.widget.Toast.makeText(this, L.t("Bilgisayardan video geldi — " + Ui.BRAND + " TV'yi açın", "A video arrived from your computer — open " + Ui.BRAND + " TV"), android.widget.Toast.LENGTH_LONG).show());
+            main.post(() -> Guide.toast(this, L.t("Bilgisayardan video geldi — " + Ui.BRAND + " TV'yi açın", "A video arrived from your computer — open " + Ui.BRAND + " TV"), android.widget.Toast.LENGTH_LONG));
             return new JSONObject().put("ok", false).put("error", Ui.BRAND + L.t(" TV açık değil. TV'de uygulamayı açıp yeniden gönderin.", " TV isn't open. Open the app on the TV and send again."));
         }
         final int id = ++sendSeq;
         final boolean playNow = req.optBoolean("play", false);
         sendState = state(id, "work", L.t("Bağlantı TV'ye ulaştı", "The link reached the TV"), null);
-        main.post(() -> android.widget.Toast.makeText(this, L.t("Bilgisayardan bağlantı geldi — hazırlanıyor…", "A link arrived from your computer — preparing…"), android.widget.Toast.LENGTH_SHORT).show());
+        main.post(() -> Guide.toast(this, L.t("Bilgisayardan bağlantı geldi — hazırlanıyor…", "A link arrived from your computer — preparing…"), android.widget.Toast.LENGTH_SHORT));
         pool.execute(() -> {
             try { doSend(id, url, playNow); }
             catch (Exception e) {

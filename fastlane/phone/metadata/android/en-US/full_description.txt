@@ -1,0 +1,21 @@
+Zapla plays the video you found on your phone on the Android TV or Google TV at home. The TV needs the "Zapla TV" app.
+
+FIND AND SEND
+• Zapla's browser finds the video on the page you open; send it to the TV with one tap.
+• You can send video files from your phone too.
+• Long-press for "Watch later": the video waits for you on the TV.
+
+RUN THE TV FROM YOUR PHONE
+• Play, pause, skip back and forward, pick subtitles and audio tracks.
+• Remote: arrows, back, home and volume.
+• Type into the TV's search boxes from your phone (optional, if you allow it on the TV).
+
+A CATALOG THAT SORTS ITSELF
+• The TV sorts what you send into series, seasons, episodes and films, and remembers where you stopped.
+• Back up your library and move it to a new TV.
+
+PRIVACY
+• No account, no servers, no ads, no tracking.
+• Pairing and library stay on your own devices.
+
+Phone and TV must be on the same home network. Zapla is open source (GPL-3.0). Only send content you have the right to watch.

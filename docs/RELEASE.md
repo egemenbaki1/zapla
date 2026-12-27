@@ -51,3 +51,19 @@ Sedir Launcher and Zapla are signed with **the same key**: Sedir reads Zapla's s
 
 `MAJOR.MINOR.PATCH`. Patch: fixes. Minor: new features, compatible. Major: a change that breaks the Sedir ↔ Zapla link
 or the theme format (`docs/THEME-SPEC.md` `format`).
+
+## Google Play build
+
+`store` is a build type next to `release`: the same code and signing, without the ADB paths. Play's device-abuse policy rejects them.
+- **Zapla TV** (`BuildConfig.SELF_ADB` false):
+  - `/key` answers `"error":"noadb"` for every key except volume, and the phone then asks to pair the remote (Settings › Remote, the TV's own remote service).
+  - `/text` types only through the accessibility helper and otherwise answers `"mode":"helper"`.
+- **Zapla phone** (`BuildConfig.ADB_TOOLS` false): no "Install on TV" section, because Zapla TV comes from Play.
+
+R8 removes the ADB connection code from both store APKs.
+
+```sh
+./gradlew -Pdistribution=true :phone:bundleStore :tv:bundleStore   # AABs for Play; assembleStore for test installs
+```
+
+GitHub releases stay on `release`, with every feature.

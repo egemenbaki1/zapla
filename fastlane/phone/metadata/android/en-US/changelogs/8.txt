@@ -1,0 +1,3 @@
+• "Watch later": long-press on the phone and the video waits on the TV.
+• "Waiting for a match" row on the TV: match what TMDB couldn't find, with the remote.
+• Subtitle delay now works for embedded subtitles too.

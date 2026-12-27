@@ -191,6 +191,8 @@ public class HubActivity extends Activity implements Tv.Listener {
         top.addView(play, new LinearLayout.LayoutParams(dp(48), dp(48)));
         nowStrip.addView(top);
         nowSeek = new Scale(this, 0, 100, 0);
+        nowSeek.setContentDescription(t("Konum", "Position"));
+        nowSeek.spoken = v -> time(v) + " / " + time(nowSeek.max);
         nowSeek.onChange((v, released) -> {
             nowTime.setText(time(v) + " / " + time(nowSeek.max));
             if (released) control("seek", v);
@@ -346,6 +348,16 @@ public class HubActivity extends Activity implements Tv.Listener {
 
     /** One remote key; Zapla TV turns it into a key press on the TV. */
     private void key(String name) {
+        RemoteLink link = RemoteLink.get(this);
+        if (link.paired() && RemoteLink.code(name) >= 0) {   // straight to the TV's own remote service
+            link.key(name, (ok, err) -> {
+                if (!ok && System.currentTimeMillis() - lastKeyWarning > 4000) {
+                    lastKeyWarning = System.currentTimeMillis();
+                    ui.post(() -> toast(t("TV'nin kumanda servisine ulaşılamadı", "Could not reach the TV's remote service")));
+                }
+            });
+            return;
+        }
         if (!tv.connected()) {
             if (System.currentTimeMillis() - lastKeyWarning > 3000) { lastKeyWarning = System.currentTimeMillis(); toast(t("Zapla TV bulunamadı", "Zapla TV not found")); }
             return;
@@ -353,6 +365,10 @@ public class HubActivity extends Activity implements Tv.Listener {
         try {
             tv.post("/key", new JSONObject().put("key", name), (r, e) -> {
                 if (e != null && System.currentTimeMillis() - lastKeyWarning > 3000) { lastKeyWarning = System.currentTimeMillis(); fail(e); }
+                else if (r != null && "noadb".equals(r.optString("error")) && System.currentTimeMillis() - lastKeyWarning > 5000) {
+                    lastKeyWarning = System.currentTimeMillis();   // a Play build of Zapla TV: keys go through the TV's own remote service
+                    toast(t("Ayarlar › Kumanda'dan kumandayı eşleştirin", "Pair the remote in Settings › Remote"));
+                }
                 else if (r != null && !r.optString("error").isEmpty() && System.currentTimeMillis() - lastKeyWarning > 5000) {
                     lastKeyWarning = System.currentTimeMillis();
                     toast(t("TV'de hata ayıklama iznini onaylayın", "Accept the debugging prompt on the TV"));
@@ -378,6 +394,22 @@ public class HubActivity extends Activity implements Tv.Listener {
         r.addView(text(this, label, 15, INK, 500), new LinearLayout.LayoutParams(0, -2, 1f));
         r.addView(value);
         return r;
+    }
+
+    /**
+     * A key sent on touch-down and repeated while held, which a screen reader can press too: TalkBack's double tap is
+     * a click, not a touch, and these keys had no click, so with TalkBack the arrows, OK and volume did nothing.
+     */
+    private void holdKey(View k, String key) {
+        k.setOnTouchListener(repeat(key));
+        k.setClickable(true);
+        k.setFocusable(true);
+        k.setAccessibilityDelegate(new View.AccessibilityDelegate() {
+            @Override public boolean performAccessibilityAction(View host, int action, android.os.Bundle args) {
+                if (action == android.view.accessibility.AccessibilityNodeInfo.ACTION_CLICK) { key(key); return true; }
+                return super.performAccessibilityAction(host, action, args);
+            }
+        });
     }
 
     /** Key that repeats while held (arrows, volume, delete). */
@@ -409,7 +441,7 @@ public class HubActivity extends Activity implements Tv.Listener {
     private LinearLayout held(int icon, String label, String key) {
         LinearLayout k = Hifi.key(this, icon, label, false, null);
         k.setContentDescription(label != null ? label : key);
-        k.setOnTouchListener(repeat(key));
+        holdKey(k, key);
         return k;
     }
 
@@ -444,12 +476,23 @@ public class HubActivity extends Activity implements Tv.Listener {
         Runnable send = () -> {
             String s = tx.getText().toString();
             if (s.isEmpty()) return;
-            if (!tv.connected()) { toast(t("Zapla TV bulunamadı", "Zapla TV not found")); return; }
+            if (!tv.connected()) {   // without Zapla TV: the TV's own remote service, once paired
+                if (RemoteLink.get(this).paired()) {
+                    RemoteLink.get(this).text(s, (ok, err) -> runOnUiThread(() -> {
+                        if (ok) tx.setText(""); else toast(t("TV'ye yazılamadı", "Couldn't type on the TV"));
+                    }));
+                } else toast(t("Zapla TV bulunamadı", "Zapla TV not found"));
+                return;
+            }
             try {
                 tv.post("/text", new JSONObject().put("text", s), (r, e) -> {
                     if (e != null) { fail(e); return; }
                     if ("unavailable".equals(r.optString("mode"))) {
                         toast(t("TV’de düzenlenebilir bir alan seçin", "Select an editable field on TV"));
+                        return;
+                    }
+                    if ("helper".equals(r.optString("mode"))) {   // a Play build of Zapla TV types only through its helper
+                        toast(t("Zapla TV’de Bağlantı › Telefon klavyesi bölümünü açın", "Open Connect › Phone keyboard in Zapla TV"));
                         return;
                     }
                     tx.setText("");
@@ -506,7 +549,7 @@ public class HubActivity extends Activity implements Tv.Listener {
                 k.setBackground(sl);
                 k.addView(icon(c, icons[i], INK, 28), new FrameLayout.LayoutParams(dp(28), dp(28), Gravity.CENTER));
                 k.setContentDescription(a[i][1]);
-                k.setOnTouchListener(repeat(a[i][0]));
+                holdKey(k, a[i][0]);
                 k.setTag(i);
                 addView(k);
             }
@@ -521,7 +564,7 @@ public class HubActivity extends Activity implements Tv.Listener {
             os.addState(new int[]{android.R.attr.state_pressed}, down);
             os.addState(new int[]{}, up);
             ok.setBackground(os);
-            ok.setOnTouchListener(repeat("ok"));
+            holdKey(ok, "ok");
             ok.setTag(4);
             addView(ok);
         }
@@ -704,28 +747,33 @@ public class HubActivity extends Activity implements Tv.Listener {
         col.addView(pn);
 
         col.addView(heading(this, t("Kumanda", "Remote")));
-        col.addView(note(this, t("Kumanda, TV’nin ağ hata ayıklama özelliğini kullanır. Tanımadığınız izin isteklerini reddedin. Türkçe harfler için Zapla TV’de Bağlantı › Telefon klavyesi bölümünü açın.",
-                "Remote keys use network debugging on the TV. Reject unfamiliar permission requests. For accented letters, open Connect › Phone keyboard in Zapla TV.")));
+        remoteNote = note(this, "");
+        col.addView(remoteNote);
+        remoteKey = Hifi.key(this, R.drawable.i_link, t("Kumandayı eşleştir", "Pair the remote"), false, v -> { if (RemoteLink.get(this).paired()) forgetRemote(); else pairRemote(); });
+        col.addView(row(this, remoteKey));
+        fillRemote();
+        TextView kn = note(this, t("Türkçe harfler için Zapla TV’de Bağlantı › Telefon klavyesi bölümünü açın.",
+                "For accented letters, open Connect › Phone keyboard in Zapla TV."));
+        kn.setPadding(0, dp(10), 0, 0);
+        col.addView(kn);
 
         col.addView(heading(this, t("Katalog", "Catalog")));
-        col.addView(note(this, t("Gönderdiğiniz videolar TV'de dizi, film ve diğer olarak ayrılır. Tür ve afiş için themoviedb.org'dan ücretsiz bir API anahtarı (v3) alıp buraya yazın; TMDB'ye yalnızca dizi ya da film adı gider.",
-                "Videos you send are sorted on the TV into series, films and other. For genres and posters, get a free API key (v3) on themoviedb.org and enter it here; only the series or film name is sent to TMDB.")));
-        EditText tmdb = input(this, t("TMDB API anahtarı (isteğe bağlı)", "TMDB API key (optional)"));
+        col.addView(note(this, t("Gönderdiğiniz videolar TV'de dizi, film ve diğer olarak ayrılır. Afiş, tür ve özetler themoviedb.org'dan kendiliğinden gelir; TMDB'ye yalnızca dizi ya da film adı gider.",
+                "Videos you send are sorted on the TV into series, films and other. Posters, genres and summaries come from themoviedb.org by themselves; only the series or film name is sent to TMDB.")));
+        col.addView(row(this,
+                Hifi.key(this, R.drawable.i_check, t("Afişleri aç", "Turn posters on"), false, v -> tmdbPost("off", false, null)),
+                Hifi.key(this, 0, t("Afişleri kapat", "Turn posters off"), false, v -> tmdbPost("off", true, null))));
+        TextView own = note(this, t("İsterseniz kendi TMDB anahtarınızı (v3) kullanın; gerekmez. Boş kaydederseniz Zapla'nın anahtarına dönülür.",
+                "You may use your own TMDB key (v3); it is not needed. Saving it empty goes back to Zapla's key."));
+        own.setPadding(0, dp(14), 0, 0);
+        col.addView(own);
+        EditText tmdb = input(this, t("Kendi TMDB anahtarınız (gerekmez)", "Your own TMDB key (not needed)"));
         tmdb.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
         LinearLayout.LayoutParams tl = fill();
         tl.topMargin = dp(12);
         col.addView(tmdb, tl);
-        col.addView(row(this, Hifi.key(this, R.drawable.i_check, t("TV'ye kaydet", "Save on the TV"), false, v -> {
-            if (!tv.connected()) { toast(t("Zapla TV bulunamadı", "Zapla TV not found")); return; }
-            try {
-                tv.post("/tmdb", new JSONObject().put("key", tmdb.getText().toString().trim()), (r, e) -> {
-                    if (e != null) { fail(e); return; }
-                    if (!r.optBoolean("ok")) { toast(t("Anahtar çalışmadı", "That key did not work")); return; }
-                    tmdb.setText("");
-                    toast(r.optBoolean("enabled") ? t("Tür ve afişler açıldı", "Genres and posters are on") : t("TMDB kapatıldı", "TMDB is off"));
-                });
-            } catch (Exception ignored) { }
-        })));
+        col.addView(row(this, Hifi.key(this, R.drawable.i_check, t("Anahtarı TV'ye kaydet", "Save the key on the TV"), false,
+                v -> tmdbPost("key", tmdb.getText().toString().trim(), tmdb))));
 
         col.addView(heading(this, t("Sedir alarmı", "Sedir alarm")));
         col.addView(note(this, t("Bir şarkı söyle veya YouTube’da Paylaş → Zapla’yı seç. TV’de Alarm → Telefondan seç ile devam et.", "Say a song name or share from YouTube to Zapla. On TV use Alarm → From phone.")));
@@ -743,20 +791,39 @@ public class HubActivity extends Activity implements Tv.Listener {
         col.addView(themeMsg);
         col.addView(row(this, Hifi.key(this, R.drawable.i_plus, t("Sedir'e tema gönder", "Send theme to Sedir"), false, v -> pickTheme())));
 
-        col.addView(heading(this, t("TV'ye kur", "Install on TV")));
-        installMsg = note(this, t("Zapla TV'yi bu telefondan TV'ye kurar. TV'de Ayarlar › Cihaz Tercihleri › Geliştirici seçenekleri › USB hata ayıklama açık olmalı.",
-                "Installs Zapla TV on the TV from this phone. On the TV, turn on Settings › Device Preferences › Developer options › USB debugging."));
-        col.addView(installMsg);
-        col.addView(row(this,
-                Hifi.key(this, R.drawable.i_down, t("İndir ve kur", "Download and install"), false, v -> askTvIp(null)),
-                Hifi.key(this, R.drawable.i_plus, t("APK seç", "Choose APK"), false, v -> pickApks())));
-
         col.addView(heading(this, t("Dil", "Language")));
         TextView tr = chip(this, "Türkçe", v -> Lang.set(this, "tr")), en = chip(this, "English", v -> Lang.set(this, "en"));
         boolean isTr = Lang.current(this).startsWith("tr");
         select(tr, isTr);
         select(en, !isTr);
         col.addView(row(this, tr, en));
+
+        if (BuildConfig.ADB_TOOLS) {   // over network ADB: left out of the Play build, where Zapla TV comes from Play
+            // "İleri": USB debugging is not for everyday users, so it stays folded until asked for
+            col.addView(heading(this, t("İleri", "Advanced")));
+            LinearLayout adv = new LinearLayout(this);
+            adv.setOrientation(LinearLayout.VERTICAL);
+            adv.setVisibility(View.GONE);
+            LinearLayout[] advKey = new LinearLayout[1];
+            advKey[0] = Hifi.key(this, 0, t("Geliştirici seçeneklerini göster", "Show developer options"), false, v -> {
+                boolean show = adv.getVisibility() != View.VISIBLE;
+                adv.setVisibility(show ? View.VISIBLE : View.GONE);
+                View lab = advKey[0].getChildAt(advKey[0].getChildCount() - 1);
+                advKey[0].setContentDescription(show ? t("Geliştirici seçeneklerini gizle", "Hide developer options") : t("Geliştirici seçeneklerini göster", "Show developer options"));
+                if (lab instanceof TextView) ((TextView) lab).setText(show ? t("Geliştirici seçeneklerini gizle", "Hide developer options") : t("Geliştirici seçeneklerini göster", "Show developer options"));
+            });
+            col.addView(note(this, t("Çoğu kişiye gerekmez: Zapla TV Play'den kurulur, kumanda kodla eşleşir. Bunlar TV'de USB hata ayıklama ister.",
+                    "Most people don't need these: Zapla TV installs from Play and the remote pairs with a code. These need USB debugging on the TV.")));
+            col.addView(row(this, advKey[0]));
+            adv.addView(heading(this, t("TV'ye kur", "Install on TV")));
+            installMsg = note(this, t("Zapla TV'yi bu telefondan TV'ye kurar. TV'de Ayarlar › Cihaz Tercihleri › Geliştirici seçenekleri › USB hata ayıklama açık olmalı.",
+                    "Installs Zapla TV on the TV from this phone. On the TV, turn on Settings › Device Preferences › Developer options › USB debugging."));
+            adv.addView(installMsg);
+            adv.addView(row(this,
+                    Hifi.key(this, R.drawable.i_down, t("İndir ve kur", "Download and install"), false, v -> askTvIp(null)),
+                    Hifi.key(this, R.drawable.i_plus, t("APK seç", "Choose APK"), false, v -> pickApks())));
+            col.addView(adv);
+        }
 
         col.addView(heading(this, t("Hakkında", "About")));
         String ver = "";
@@ -807,14 +874,78 @@ public class HubActivity extends Activity implements Tv.Listener {
                 .setPositiveButton(t("Devam", "Continue"), (d, w) -> {
                     String ip = in.getText().toString().trim();
                     if (!ip.matches("[0-9A-Za-z.:-]+")) { toast(t("Geçersiz adres", "Invalid address")); return; }
-                    if (then != null) { installMsg.setText(t("TV'ye bağlanılıyor…", "Connecting to the TV…")); then.run(ip); return; }
+                    if (then != null) { if (installMsg != null) installMsg.setText(t("TV'ye bağlanılıyor…", "Connecting to the TV…")); then.run(ip); return; }
+                    if (!BuildConfig.ADB_TOOLS) return;   // Play build: no code is fetched from outside the store, and this lets R8 drop the installer entirely
                     installing = true;
                     List<Uri> p = pickedApks;
                     pickedApks = null;
-                    installMsg.setText(t("Başlıyor…", "Starting…"));
+                    if (installMsg != null) installMsg.setText(t("Başlıyor…", "Starting…"));
                     TvInstaller.run(this, ip, p, installListener());
                 })
                 .setNegativeButton(t("Vazgeç", "Cancel"), (d, w) -> pickedApks = null).show();
+    }
+
+    // ------------------------------------------------------------------ the TV's own remote service
+    private TextView remoteNote;
+    private LinearLayout remoteKey;
+
+    private void fillRemote() {
+        if (remoteNote == null) return;
+        RemoteLink link = RemoteLink.get(this);
+        boolean on = link.paired();
+        remoteNote.setText(on
+                ? t("Tuşlar doğrudan TV'nin kendi kumanda servisine gidiyor (" + link.host() + "). USB hata ayıklama gerekmez.",
+                    "Keys go straight to the TV's own remote service (" + link.host() + "). No USB debugging needed.")
+                : t("Google TV ve Android TV'nin kendi kumandasına bir kez kodla eşleşin: USB hata ayıklama gerekmez. Eşleşmezseniz tuşlar Zapla TV üzerinden, ağ hata ayıklamasıyla gider.",
+                    "Pair once with a code to the built-in remote of Google TV and Android TV: no USB debugging. Without it, keys go through Zapla TV using network debugging."));
+        View label = remoteKey.getChildAt(remoteKey.getChildCount() - 1);
+        if (label instanceof TextView) ((TextView) label).setText(on ? t("Kumanda eşleşmesini kaldır", "Unpair the remote") : t("Kumandayı eşleştir", "Pair the remote"));
+    }
+
+    private void pairRemote() {
+        String h = tv.host == null ? null : tv.host.replaceAll(":.*$", "");
+        if (h == null) { askTvIp(this::pairRemoteAt); return; }
+        pairRemoteAt(h);
+    }
+
+    private void pairRemoteAt(String host) {
+        RemoteLink link = RemoteLink.get(this);
+        toast(t("TV'ye bağlanılıyor…", "Connecting to the TV…"));
+        link.startPairing(host, (ok, err) -> ui.post(() -> {
+            if (isFinishing()) { link.cancelPairing(); return; }
+            if (!ok) {
+                toast("noservice".equals(err)
+                        ? t("TV'nin kumanda servisi yanıt vermedi. Yalnızca Google TV ve Android TV'de bulunur.", "The TV's remote service didn't answer. Only Google TV and Android TV have it.")
+                        : t("TV'ye ulaşılamadı", "Could not reach the TV"));
+                return;
+            }
+            EditText in = input(this, "A1B2C3");
+            in.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_CHARACTERS | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+            in.setFilters(new android.text.InputFilter[]{new android.text.InputFilter.LengthFilter(6), new android.text.InputFilter.AllCaps()});
+            FrameLayout box = new FrameLayout(this);
+            box.setPadding(dp(20), dp(8), dp(20), 0);
+            box.addView(in);
+            new AlertDialog.Builder(this, R.style.ZaplaDialog)
+                    .setTitle(t("TV'deki kodu yazın", "Type the code on the TV"))
+                    .setMessage(t("TV ekranında 6 karakterlik bir kod göründü.", "A 6-character code is showing on the TV."))
+                    .setView(box)
+                    .setPositiveButton(t("Eşleştir", "Pair"), (d, w) -> link.finishPairing(host, in.getText().toString(), (ok2, err2) -> ui.post(() -> {
+                        toast(ok2 ? t("Kumanda eşleşti", "Remote paired")
+                                : "code".equals(err2) ? t("Kod tutmadı, yeniden deneyin", "The code didn't match, try again")
+                                : t("Eşleşme tamamlanamadı", "Pairing didn't finish"));
+                        fillRemote();
+                    })))
+                    .setNegativeButton(t("Vazgeç", "Cancel"), (d, w) -> link.cancelPairing())
+                    .setOnCancelListener(d -> link.cancelPairing())
+                    .show();
+        }));
+    }
+
+    private void forgetRemote() {
+        confirm(t("Kumanda eşleşmesi kaldırılsın mı? Tuşlar yeniden Zapla TV üzerinden gider.", "Unpair the remote? Keys go through Zapla TV again."), () -> {
+            RemoteLink.get(this).forget();
+            fillRemote();
+        });
     }
 
     private TvInstaller.Listener installListener() {
@@ -914,6 +1045,21 @@ public class HubActivity extends Activity implements Tv.Listener {
     }
 
     // ---- player pairing (PIN shown on the TV)
+    /** Posters on/off or the user's own TMDB key, saved on the TV. */
+    private void tmdbPost(String field, Object value, EditText clear) {
+        if (!tv.connected()) { toast(t("Zapla TV bulunamadı", "Zapla TV not found")); return; }
+        try {
+            tv.post("/tmdb", new JSONObject().put(field, value), (r, e) -> {
+                if (e != null) { fail(e); return; }
+                if (!r.optBoolean("ok")) { toast(t("Anahtar çalışmadı", "That key did not work")); return; }
+                if (clear != null) clear.setText("");
+                if (r.optBoolean("enabled")) toast(t("Afiş ve özetler açık", "Posters and summaries are on"));
+                else if (!r.optBoolean("builtin", true) && !r.optBoolean("own")) toast(t("Bu sürümde TMDB anahtarı yok; kendi anahtarınızı girin", "This build has no TMDB key; enter your own"));
+                else toast(t("Afişler kapatıldı", "Posters are off"));
+            });
+        } catch (Exception ignored) { }
+    }
+
     private void pairPlayer() {
         if (!tv.connected()) { toast(t("Oynatıcı bulunamadı", "Player not found")); return; }
         tv.pairStart((r, e) -> {
@@ -971,7 +1117,7 @@ public class HubActivity extends Activity implements Tv.Listener {
             if (data.getData() != null) sendTheme(data.getData());
             return;
         }
-        if (req != REQ_APKS) return;
+        if (req != REQ_APKS || !BuildConfig.ADB_TOOLS) return;
         List<Uri> uris = new ArrayList<>();
         if (data.getClipData() != null) for (int i = 0; i < data.getClipData().getItemCount(); i++) uris.add(data.getClipData().getItemAt(i).getUri());
         else if (data.getData() != null) uris.add(data.getData());

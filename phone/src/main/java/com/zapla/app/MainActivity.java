@@ -137,8 +137,15 @@ public class MainActivity extends Activity implements Tv.Listener {
     }
 
     @Override
+    public void onRequestPermissionsResult(int code, String[] perms, int[] results) {
+        super.onRequestPermissionsResult(code, perms, results);
+        if (code == LocalNet.REQUEST && results.length > 0 && results[0] == android.content.pm.PackageManager.PERMISSION_GRANTED) tv.start();
+    }
+
+    @Override
     protected void onResume() {
         super.onResume();
+        LocalNet.ask(this);   // Android 17, target 37: without it the TV can't be found or reached
         tv.start();
         onTvChanged(tv.name, tv.host);
         if (web != null) web.onResume();
@@ -345,6 +352,7 @@ public class MainActivity extends Activity implements Tv.Listener {
         castHint = text(12, DIM, true);
         key.addView(castHint);
         key.setOnClickListener(v -> castClicked());
+        key.setOnLongClickListener(v -> { watchLater(); return true; });   // save the page on the TV, play it later from there
         Look.pressable(key);
         castKey = key;
         d.addView(key, new LinearLayout.LayoutParams(-1, -2));
@@ -1083,6 +1091,7 @@ public class MainActivity extends Activity implements Tv.Listener {
         tvChip.setText(host == null ? L.s(R.string.tv_searching) : L.s(R.string.tv_connected, name == null ? "TV" : name));
         tvChip.setTextColor(host == null ? DIM : Look.INK);
         Look.setLed(tvLed, host == null ? Look.OFF : Look.GREEN);
+        if (host != null) LibraryCopy.onConnected(this, tv);
     }
 
     private boolean pairing;
@@ -1166,6 +1175,22 @@ public class MainActivity extends Activity implements Tv.Listener {
     }
 
     private void send(Sniffer.Video v) { send(v, new ArrayList<>(), new ArrayList<>()); }
+
+    /** "Watch later on TV": only the page goes; the TV finds the video on it when the viewer picks it there. */
+    private void watchLater() {
+        if (pageUrl == null || !pageUrl.startsWith("http")) { Toast.makeText(this, L.s(R.string.later_no_page), Toast.LENGTH_SHORT).show(); return; }
+        if (!tv.connected()) { askManualIp(); return; }
+        try {
+            JSONObject body = new JSONObject().put("page", pageUrl).put("title", web.getTitle() == null ? "" : web.getTitle());
+            tv.post("/later", body, (res, err) -> {
+                if (err instanceof Tv.PairingRequired) return;
+                if (err != null || res == null || !res.optBoolean("ok")) { tvUnreachable(); return; }
+                Toast.makeText(this, L.s(R.string.later_ok), Toast.LENGTH_LONG).show();
+            });
+        } catch (Exception e) {
+            Toast.makeText(this, L.s(R.string.send_failed, e.getMessage()), Toast.LENGTH_LONG).show();
+        }
+    }
 
     /** TV cevap vermedi: Zapla TV kapalıdır (çıkınca kapanır) ya da ağ farklıdır. */
     private void tvUnreachable() {
@@ -1277,24 +1302,38 @@ public class MainActivity extends Activity implements Tv.Listener {
             double speed = st == null ? 1 : st.optDouble("speed", 1);
             long sleep = st == null ? 0 : st.optLong("sleepMin", 0);
             double delay = st == null ? 0 : st.optDouble("subDelay", 0);
+            final int look = st == null ? 1 : st.optInt("subLook", 1);
+            final double aDelay = st == null ? 0 : st.optDouble("audioDelay", 0);
+            final boolean fps = st != null && st.optBoolean("frameRate", false);
+            final boolean guide = st != null && st.optBoolean("guide", false);
+            final boolean voice = st != null && st.optBoolean("clearVoice", false);
+            final boolean spoken = st != null && st.optBoolean("spokenSubs", false);
+            final boolean mono = st != null && st.optBoolean("mono", false);
             String[][] items = {
                     {L.s(R.string.set_speed), num(speed) + "×"},
                     {L.s(R.string.set_sleep), sleep > 0 ? L.s(R.string.min_left, (int) sleep) : L.s(R.string.tag_off)},
                     {L.s(R.string.set_sub_size), null},
                     {L.s(R.string.set_sub_pos), null},
                     {L.s(R.string.set_sub_delay), L.s(R.string.sec_fmt, (delay > 0 ? "+" : "") + num(delay))},
-                    {L.s(R.string.set_aspect), null}};
+                    {L.s(R.string.set_aspect), null},
+                    {L.s(R.string.set_sub_look), null},
+                    {L.s(R.string.set_audio_delay), aDelay == 0 ? L.s(R.string.tag_off) : L.s(R.string.sec_fmt, (aDelay > 0 ? "+" : "") + num(aDelay))},
+                    {L.s(R.string.set_frame_rate), fps ? L.s(R.string.tag_on) : L.s(R.string.tag_off)},
+                    {L.s(R.string.set_guide), guide ? L.s(R.string.tag_on) : L.s(R.string.tag_off)},
+                    {L.s(R.string.set_clear_voice), voice ? L.s(R.string.tag_on) : L.s(R.string.tag_off)},
+                    {L.s(R.string.set_spoken_subs), spoken ? L.s(R.string.tag_on) : L.s(R.string.tag_off)},
+                    {L.s(R.string.set_mono), mono ? L.s(R.string.tag_on) : L.s(R.string.tag_off)}};
             final int aspect = st == null ? 0 : st.optInt("aspect", 0);
             List<Sheet.Row> rows = new ArrayList<>();
             for (int i = 0; i < items.length; i++) {
                 final int w = i;
-                rows.add(new Sheet.Row(items[i][0], null, () -> settingsPick(w, speed, aspect, delay)).tag(items[i][1]));
+                rows.add(new Sheet.Row(items[i][0], null, () -> { if (w == 7) audioDelayPick(aDelay); else if (w == 8) choose(L.s(R.string.frame_rate_title), new String[]{L.s(R.string.tag_off), L.s(R.string.tag_on)}, new double[]{0, 1}, fps ? 1 : 0, "framerate"); else if (w == 9) choose(L.s(R.string.guide_title), new String[]{L.s(R.string.tag_off), L.s(R.string.tag_on)}, new double[]{0, 1}, guide ? 1 : 0, "guide"); else if (w == 10) choose(L.s(R.string.clear_voice_title), new String[]{L.s(R.string.tag_off), L.s(R.string.tag_on)}, new double[]{0, 1}, voice ? 1 : 0, "clearvoice"); else if (w == 11) choose(L.s(R.string.spoken_subs_title), new String[]{L.s(R.string.tag_off), L.s(R.string.tag_on)}, new double[]{0, 1}, spoken ? 1 : 0, "spokensubs"); else if (w == 12) choose(L.s(R.string.mono_title), new String[]{L.s(R.string.tag_off), L.s(R.string.tag_on)}, new double[]{0, 1}, mono ? 1 : 0, "mono"); else settingsPick(w, speed, aspect, delay, look); }).tag(items[i][1]));
             }
             Sheet.list(this, L.s(R.string.settings_title), null, rows);
         });
     }
 
-    private void settingsPick(int w, double speed, int aspect, double delay) {
+    private void settingsPick(int w, double speed, int aspect, double delay, int look) {
                         if (w == 0) choose(L.s(R.string.set_speed), new String[]{num(0.75) + "×", L.s(R.string.speed_normal), num(1.25) + "×", num(1.5) + "×", "2×"},
                                 new double[]{0.75, 1, 1.25, 1.5, 2}, speed, "speed");
                         else if (w == 1) choose(L.s(R.string.set_sleep), new String[]{L.s(R.string.tag_off), L.s(R.string.minutes, 15), L.s(R.string.minutes, 30), L.s(R.string.minutes, 45), L.s(R.string.minutes, 60), L.s(R.string.minutes, 90)},
@@ -1305,9 +1344,18 @@ public class MainActivity extends Activity implements Tv.Listener {
                                 new double[]{0.04, 0.10, 0.18}, -1, "subPos");
                         else if (w == 5) choose(L.s(R.string.set_aspect), new String[]{L.s(R.string.aspect_fit), L.s(R.string.aspect_zoom), L.s(R.string.aspect_stretch)},
                                 new double[]{0, 1, 2}, aspect, "aspect");
+                        else if (w == 6) choose(L.s(R.string.set_sub_look), new String[]{L.s(R.string.look_outline), L.s(R.string.look_box), L.s(R.string.look_yellow)},
+                                new double[]{1, 0, 2}, look, "subLook");
                         else choose(L.s(R.string.delay_title),
                                 new String[]{"−2 sn", "−1 sn", "−0,5 sn", "0 (normal)", "+0,5 sn", "+1 sn", "+2 sn"},
                                 new double[]{-2, -1, -0.5, 0, 0.5, 1, 2}, delay, "subDelay");
+    }
+
+    /** Bluetooth headphones, hearing aids and soundbars play the sound late: bring it earlier (−). */
+    private void audioDelayPick(double now) {
+        choose(L.s(R.string.audio_delay_title),
+                new String[]{"−1 sn", "−0,5 sn", "−0,3 sn", "−0,2 sn", "−0,1 sn", "0 (normal)", "+0,2 sn", "+0,5 sn"},
+                new double[]{-1, -0.5, -0.3, -0.2, -0.1, 0, 0.2, 0.5}, now, "audioDelay");
     }
 
     private void choose(String title, String[] labels, double[] values, double current, String action) {
@@ -1350,6 +1398,15 @@ public class MainActivity extends Activity implements Tv.Listener {
             if (remoteBox.getVisibility() == View.VISIBLE) {
                 tv.status((res, err) -> {
                     if (res == null) return;
+                    String errNow = res.optString("error", ""), whyNow = res.optString("why", "");
+                    if (!res.optBoolean("active") && !errNow.isEmpty()) {   // the TV refused before playing: say why, not "ended"
+                        String adv = res.optString("whyAdvice", "");
+                        remoteTime.setText(whyNow.isEmpty() ? L.s(R.string.tv_failed) : whyNow + (adv.isEmpty() ? "" : "\n" + adv));
+                        remoteTag.setText(L.s(R.string.ended_tag));
+                        remoteTag.setBackground(round(Look.OFF, 7));
+                        castingActive = false;
+                        return;
+                    }
                     if (!res.optBoolean("active")) {
                         remoteTime.setText(L.s(R.string.playback_ended));
                         remoteTag.setText(L.s(R.string.ended_tag));
@@ -1372,7 +1429,8 @@ public class MainActivity extends Activity implements Tv.Listener {
                     long sl = res.optLong("sleepMin", 0);
                     setVal.setText(num(sp) + "×" + (sl > 0 ? L.s(R.string.sleep_status, (int) sl) : L.s(R.string.sleep_off)));
                     String err2 = res.optString("error", "");
-                    remoteTime.setText(!err2.isEmpty() ? L.s(R.string.tv_failed)
+                    String why = res.optString("why", ""), whyAdv = res.optString("whyAdvice", "");
+                    remoteTime.setText(!err2.isEmpty() ? (why.isEmpty() ? L.s(R.string.tv_failed) : why + (whyAdv.isEmpty() ? "" : "\n" + whyAdv))
                             : (q.isEmpty() ? "" : q)
                               + (res.optBoolean("buffering") ? (q.isEmpty() ? "" : "  ·  ") + L.s(R.string.loading) : "")
                               + ("yok".equals(au) ? L.s(R.string.no_audio_hint) : ""));
